@@ -223,6 +223,7 @@ def test_old_jobs_and_certificate_files_do_not_imply_confirmation(case, status):
 
 
 def test_legacy_gateway_success_waits_then_confirmation_resumes_release(case, django_capture_on_commit_callbacks):
+    from apps.api.models import AuditTrail
     from apps.payment.models import PaymentHistory
     from apps.payment.services import verify_paymongo_session
     from apps.permits.models import IssuedPermit
@@ -237,6 +238,7 @@ def test_legacy_gateway_success_waits_then_confirmation_resumes_release(case, dj
     permit.refresh_from_db()
     history.refresh_from_db()
     assert history.status == "SUCCESS" and permit.is_paid
+    assert AuditTrail.objects.filter(what_performed__contains="[PAYMENT_VERIFY_SUCCESS]").exists()
     assert app.status == "PAYMENT_PENDING"
     assert not permit.mao_certificate_number
     with mock.patch("apps.documents.services.generate_mao_certificate_pdf") as task:

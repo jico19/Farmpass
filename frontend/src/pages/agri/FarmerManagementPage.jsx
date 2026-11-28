@@ -67,8 +67,12 @@ const FarmerManagementPage = () => {
         },
         onError: (err) => {
             console.error(err);
-            const detail = parseValidationError(err, "Failed to update verification status.");
-            toast.error(detail);
+            const error = err?.response?.data?.error;
+            const description = error?.startsWith("Both current standing credentials")
+                ? "This farmer needs both current standing credentials on file before verification. Ask them to upload a valid handler's license and transport carrier registration, then review again."
+                : "We could not update this farmer's verification. Check the records and try again.";
+
+            toast.error("Verification not completed", { description });
         }
     });
 

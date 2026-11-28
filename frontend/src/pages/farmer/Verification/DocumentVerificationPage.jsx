@@ -157,7 +157,12 @@ const DocumentVerificationPage = () => {
         </div>
     );
 
-    const status = docData?.verification_status || user?.verification_status || 'UNVERIFIED';
+    const status = docData
+        ? docData.verification_status
+        : (documentsLoading ? null : user?.verification_status || 'UNVERIFIED');
+    const storedStatus = docData
+        ? docData.stored_verification_status
+        : (documentsLoading ? null : user?.verification_status);
     const remarks = docData?.verification_remarks || user?.verification_remarks;
 
     const existingDocsMap = {};
@@ -166,6 +171,10 @@ const DocumentVerificationPage = () => {
             existingDocsMap[d.document_type] = d;
         });
     }
+
+    const verifiedDocs = DOC_CONFIG
+        .map((cfg) => ({ cfg, doc: existingDocsMap[cfg.type] }))
+        .filter(({ doc }) => doc?.is_verified && doc?.file);
 
     return (
         <div className="p-3 sm:p-6 md:p-8 max-w-4xl mx-auto space-y-4 sm:space-y-6">
@@ -192,17 +201,74 @@ const DocumentVerificationPage = () => {
             {status === 'VERIFIED' && (
                 <div className="bg-green-50 border border-green-600 p-3.5 sm:p-5 flex items-start gap-3 sm:gap-4 rounded-md">
                     <CheckCircle2 className="text-green-700 mt-0.5 flex-shrink-0" size={22} />
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-black uppercase tracking-widest text-green-800">
-                                Fully Verified Account
-                            </span>
-                            <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-green-200 text-green-900 rounded">
-                                Active
-                            </span>
+                    <div className="space-y-3 w-full min-w-0">
+                        <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs font-black uppercase tracking-widest text-green-800">
+                                    Fully Verified Account
+                                </span>
+                                <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-green-200 text-green-900 rounded">
+                                    Active
+                                </span>
+                            </div>
+                            <p className="text-xs text-green-700">
+                                Your standing credentials have been verified by the Municipal Agriculture Office. You are authorized to create and submit livestock transport permits. Your verified licenses are automatically attached to all future applications.
+                            </p>
                         </div>
-                        <p className="text-xs text-green-700">
-                            Your standing credentials have been verified by the Municipal Agriculture Office. You are authorized to create and submit livestock transport permits. Your verified licenses are automatically attached to all future applications.
+                        {verifiedDocs.length > 0 && (
+                            <div className="border border-green-200 bg-white">
+                                {verifiedDocs.map(({ cfg, doc }) => (
+                                    <div
+                                        key={cfg.type}
+                                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 border-b border-green-100 last:border-b-0"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="text-xs font-bold text-stone-900 uppercase tracking-tight truncate">
+                                                {cfg.title}
+                                            </p>
+                                            <p className="text-[10px] text-stone-600 truncate">
+                                                {doc.license_number ? `License: ${doc.license_number}` : 'License number unavailable'}, {expirationLabel(doc.expiration_date)}
+                                            </p>
+                                        </div>
+                                        <div className="flex shrink-0 gap-4">
+                                            <button
+                                                type="button"
+                                                onClick={() => setViewerDoc({
+                                                    url: doc.file,
+                                                    title: cfg.title,
+                                                    subtitle: doc.license_number ? `Reg/License: ${doc.license_number}` : undefined,
+                                                })}
+                                                className="text-xs font-bold text-green-700 hover:underline"
+                                            >
+                                                Preview
+                                            </button>
+                                            <a
+                                                className="text-xs font-bold text-green-700 hover:underline"
+                                                href={getAuthenticatedMediaUrl(doc.file)}
+                                                download
+                                                target="_blank"
+                                                rel="noreferrer"
+                                            >
+                                                Download
+                                            </a>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {storedStatus === 'VERIFIED' && status !== 'VERIFIED' && !documentsLoading && (
+                <div className="bg-amber-50 border border-amber-500 p-3.5 sm:p-5 flex items-start gap-3 sm:gap-4 rounded-md">
+                    <AlertTriangle className="text-amber-600 mt-0.5 flex-shrink-0" size={22} />
+                    <div className="space-y-1">
+                        <span className="text-xs font-black uppercase tracking-widest text-amber-800">
+                            Verification records incomplete
+                        </span>
+                        <p className="text-xs text-amber-700">
+                            MAO records show this account as verified, but the required credentials are missing, expired, or not verified. Upload both documents to restore verification.
                         </p>
                     </div>
                 </div>
@@ -249,7 +315,7 @@ const DocumentVerificationPage = () => {
                 </div>
             )}
 
-            {!documentsLoading && status === 'UNVERIFIED' && (
+            {!documentsLoading && status === 'UNVERIFIED' && storedStatus !== 'VERIFIED' && (
                 <div className="bg-stone-100 border border-stone-300 p-3.5 sm:p-5 flex items-start gap-3 sm:gap-4 rounded-md">
                     <AlertTriangle className="text-stone-700 mt-0.5 flex-shrink-0" size={22} />
                     <div className="space-y-1">
@@ -271,6 +337,8 @@ const DocumentVerificationPage = () => {
                     const currentFile = files[cfg.type];
                     const preview = previews[cfg.type];
                     const expiry = expirations[cfg.type] || existing?.expiration_date || '';
+                    const docIssues = docData?.verification_issues?.[cfg.type] || [];
+                    const hasDocIssue = docIssues.length > 0;
 
                     const isUploaded = !!currentFile || !!existing;
 
@@ -287,7 +355,11 @@ const DocumentVerificationPage = () => {
                                         <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">
                                             Document {index + 1} of {DOC_CONFIG.length}
                                         </span>
-                                        {existing?.is_verified ? (
+                                        {hasDocIssue && existing ? (
+                                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 bg-red-100 text-red-800">
+                                                <AlertCircle size={10} /> Needs attention
+                                            </span>
+                                        ) : existing?.is_verified ? (
                                             <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 bg-green-100 text-green-800">
                                                 <CheckCircle2 size={10} /> Verified
                                             </span>
@@ -311,7 +383,9 @@ const DocumentVerificationPage = () => {
                             </div>
 
                             <p className="text-xs text-stone-600">{cfg.description}</p>
-                            <p className="text-sm font-semibold text-amber-800">{expirationLabel(existing?.expiration_date)}</p>
+                            <p className={`text-sm font-semibold ${docIssues.includes('Expired') ? 'text-red-700' : 'text-amber-800'}`}>
+                                {expirationLabel(existing?.expiration_date)}
+                            </p>
                             {existing?.file && <div className="flex gap-4"><button type="button" onClick={() => setViewerDoc({ url: existing.file, title: cfg.title })} className="text-sm font-semibold text-green-700">View saved document</button><a className="text-sm font-semibold text-green-700" href={getAuthenticatedMediaUrl(existing.file)} download target="_blank" rel="noreferrer">Download</a></div>}
                             {existing?.ocr_status === 'FAILED' && <p role="status">Automatic extraction failed. Your document is saved for MAO review.</p>}
 

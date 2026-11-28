@@ -883,6 +883,38 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                                     sent_at=scan_time
                                 )
 
+            # Seeded gateway attempts give the payment timeline failed-attempt entries too.
+            if random.random() < 0.18:
+                attempt_time = issued_time + timedelta(minutes=random.randint(1, 14))
+                AuditTrail.objects.create(
+                    who_performed=farmer,
+                    target_user=farmer,
+                    action_type=AuditTrail.ActionType.UPDATE,
+                    what_performed=(
+                        f"[PAYMENT_GATEWAY_ERROR] - PayMongo returned HTTP 401 (account_not_enabled) "
+                        f"while opening checkout for Application #{app.application_id} "
+                        f"(Permit #{permit_number}). Payment not released; farmer retried."
+                    ),
+                    ip_address="127.0.0.1",
+                    user_agent="FarmPass Seed Engine/2.0",
+                    when_performed=attempt_time
+                )
+
+            if is_paid and random.random() < 0.5:
+                verify_time = payment_time - timedelta(minutes=random.randint(1, 10))
+                AuditTrail.objects.create(
+                    who_performed=farmer,
+                    target_user=farmer,
+                    action_type=AuditTrail.ActionType.UPDATE,
+                    what_performed=(
+                        f"[PAYMENT_VERIFY_SUCCESS] - PayMongo confirmed payment for "
+                        f"Application #{app.application_id} / Permit #{permit_number}."
+                    ),
+                    ip_address="127.0.0.1",
+                    user_agent="FarmPass Seed Engine/2.0",
+                    when_performed=verify_time
+                )
+
             # Update auto_now timestamps to match the realistic timeline
             final_updated = created_at
             if submitted_at:

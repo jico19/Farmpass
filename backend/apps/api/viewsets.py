@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.fields import EmailField
 from .base import BaseModelViewSet
 from .emails import send_branded_email
+from .ordering import LatestFirstFilterBackend
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ def safe_parse_date(val):
 
 class UserViewSet(BaseModelViewSet):
     queryset = models.User.objects.all()
-    filter_backends = [filters.SearchFilter]
+    filter_backends = [filters.SearchFilter, LatestFirstFilterBackend]
     search_fields = ["username", "first_name", "last_name", "phone_no"]
 
     def get_permissions(self):
@@ -218,8 +219,11 @@ class UserViewSet(BaseModelViewSet):
         if request.method == "GET":
             docs = models.FarmerDocument.objects.filter(user=user)
             serializer = serializers.FarmerDocumentSerializer(docs, many=True, context={"request": request})
+            kyc_state = services.get_farmer_kyc_state(user)
             return Response({
-                "verification_status": user.verification_status,
+                "verification_status": kyc_state["effective_status"],
+                "stored_verification_status": kyc_state["stored_status"],
+                "verification_issues": kyc_state["issues"],
                 "verification_remarks": user.verification_remarks,
                 "verified_at": user.verified_at,
                 "documents": serializer.data,
@@ -310,8 +314,11 @@ class UserViewSet(BaseModelViewSet):
 
         docs = models.FarmerDocument.objects.filter(user=user)
         serializer = serializers.FarmerDocumentSerializer(docs, many=True, context={"request": request})
+        kyc_state = services.get_farmer_kyc_state(user)
         return Response({
-            "verification_status": user.verification_status,
+            "verification_status": kyc_state["effective_status"],
+            "stored_verification_status": kyc_state["stored_status"],
+            "verification_issues": kyc_state["issues"],
             "verification_remarks": user.verification_remarks,
             "documents": serializer.data,
             "message": "Documents updated successfully.",
@@ -349,6 +356,20 @@ class UserViewSet(BaseModelViewSet):
                                 up_fields.append("license_number")
                             if up_fields:
                                 fdoc.save(update_fields=up_fields)
+
+            issues = services.get_farmer_document_issues(
+                target_user,
+                require_mao_verification=False,
+            )
+            if any(issues.values()):
+                return Response(
+                    {
+                        "error": "Both current standing credentials are required before MAO verification.",
+                        "verification_issues": issues,
+                        "verification_status": target_user.verification_status,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             target_user.verification_status = models.User.VerificationStatus.VERIFIED
             target_user.verification_remarks = remarks

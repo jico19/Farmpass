@@ -2,11 +2,14 @@ import pytest
 from rest_framework.test import APIClient
 from rest_framework.exceptions import ValidationError
 from django.contrib.auth import get_user_model
+from apps.api.models import FarmerDocument
 from apps.permits.models import PermitApplication, IssuedPermit
 from apps.permits.services import handle_application_status_change
 from apps.maps.models import Barangay
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
+from datetime import timedelta
 import io
 from PIL import Image
 
@@ -18,18 +21,32 @@ def api_client():
 
 @pytest.fixture
 def farmer_user(db):
-    return User.objects.create_user(
+    user = User.objects.create_user(
         username='farmer', 
+        email='workflow_farmer@example.com',
         password='password', 
         role='Farmer', 
         phone_no='09111111111',
         verification_status='VERIFIED'
     )
+    for document_type in (
+        FarmerDocument.DocumentType.HANDLERS_LICENSE,
+        FarmerDocument.DocumentType.TRANSPORT_CARRIER_REG,
+    ):
+        FarmerDocument.objects.create(
+            user=user,
+            document_type=document_type,
+            file=f"farmer_licenses/{document_type}.jpg",
+            is_verified=True,
+            expiration_date=timezone.now().date() + timedelta(days=365),
+        )
+    return user
 
 @pytest.fixture
 def agri_user(db):
     return User.objects.create_user(
         username='agri', 
+        email='workflow_agri@example.com',
         password='password', 
         role='Agri', 
         phone_no='09222222222'
@@ -39,6 +56,7 @@ def agri_user(db):
 def opv_user(db):
     return User.objects.create_user(
         username='opv', 
+        email='workflow_opv@example.com',
         password='password', 
         role='Opv', 
         phone_no='09333333333'

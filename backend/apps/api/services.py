@@ -1,8 +1,80 @@
 from django.core.cache import cache
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from . import models
 from .utils import generate_otp, normalize_phone_number
 from apps.sms.services import send_sms
+
+REQUIRED_FARMER_DOCUMENTS = (
+    models.FarmerDocument.DocumentType.HANDLERS_LICENSE,
+    models.FarmerDocument.DocumentType.TRANSPORT_CARRIER_REG,
+)
+
+KYC_INCOMPLETE_REMARKS = "Standing credentials are missing, expired, or not verified by MAO."
+
+
+def _farmer_document_issues(doc, require_mao_verification=True):
+    if doc is None:
+        return ["Missing document"]
+
+    issues = []
+    if not doc.file:
+        issues.append("Missing file")
+    if require_mao_verification and not doc.is_verified:
+        issues.append("Not verified by MAO")
+    if not doc.expiration_date:
+        issues.append("No expiration date")
+    elif doc.expiration_date < timezone.now().date():
+        issues.append("Expired")
+    return issues
+
+
+def get_farmer_document_issues(user, require_mao_verification=True):
+    docs_by_type = {doc.document_type: doc for doc in user.farmer_documents.all()}
+    return {
+        document_type: _farmer_document_issues(
+            docs_by_type.get(document_type),
+            require_mao_verification=require_mao_verification,
+        )
+        for document_type in REQUIRED_FARMER_DOCUMENTS
+    }
+
+
+def get_farmer_kyc_state(user):
+    stored_status = user.verification_status
+
+    if user.role != "Farmer":
+        return {
+            "stored_status": stored_status,
+            "effective_status": stored_status,
+            "is_fully_verified": False,
+            "can_create_application": False,
+            "mismatch": False,
+            "issues": {},
+        }
+
+    issues = get_farmer_document_issues(user)
+    complete = not any(issues.values())
+
+    if stored_status == models.User.VerificationStatus.VERIFIED and complete:
+        effective_status = stored_status
+    elif stored_status in (
+        models.User.VerificationStatus.PENDING_REVIEW,
+        models.User.VerificationStatus.REJECTED,
+    ):
+        effective_status = stored_status
+    else:
+        effective_status = models.User.VerificationStatus.UNVERIFIED
+
+    is_fully_verified = effective_status == models.User.VerificationStatus.VERIFIED
+    return {
+        "stored_status": stored_status,
+        "effective_status": effective_status,
+        "is_fully_verified": is_fully_verified,
+        "can_create_application": is_fully_verified,
+        "mismatch": stored_status == models.User.VerificationStatus.VERIFIED and not is_fully_verified,
+        "issues": issues,
+    }
 
 def verify_otp(phone_no, otp_input):
     if not phone_no or not otp_input:

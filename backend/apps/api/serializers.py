@@ -3,6 +3,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, Toke
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import InvalidToken
 from . import models
+from .services import get_farmer_kyc_state
 
 
 class FarmerDocumentSerializer(serializers.ModelSerializer):
@@ -29,6 +30,9 @@ class UserListSerializer(serializers.ModelSerializer):
     barangay_name = serializers.CharField(source='barangay.name', read_only=True)
     verified_by_name = serializers.CharField(source='verified_by.username', read_only=True)
     farmer_documents = serializers.SerializerMethodField()
+    verification_status = serializers.SerializerMethodField()
+    stored_verification_status = serializers.SerializerMethodField()
+    verification_issues = serializers.SerializerMethodField()
 
     class Meta:
         model = models.User
@@ -47,12 +51,30 @@ class UserListSerializer(serializers.ModelSerializer):
             'receive_sms',
             'is_active',
             'verification_status',
+            'stored_verification_status',
+            'verification_issues',
             'verification_remarks',
             'verified_at',
             'verified_by',
             'verified_by_name',
             'farmer_documents',
         ]
+
+    def _kyc_state(self, obj):
+        cache = self.__dict__.setdefault("_kyc_cache", {})
+        key = obj.pk or id(obj)
+        if key not in cache:
+            cache[key] = get_farmer_kyc_state(obj)
+        return cache[key]
+
+    def get_verification_status(self, obj):
+        return self._kyc_state(obj)["effective_status"]
+
+    def get_stored_verification_status(self, obj):
+        return self._kyc_state(obj)["stored_status"]
+
+    def get_verification_issues(self, obj):
+        return self._kyc_state(obj)["issues"]
 
     def get_farmer_documents(self, obj):
         if obj.role != 'Farmer':
@@ -134,6 +156,11 @@ class UserWriteSerializer(serializers.ModelSerializer):
                         raise serializers.ValidationError({"role": "Agri can only assign Farmer or Barangay roles."})
             attrs.pop('verification_status', None)
             attrs.pop('is_active', None)
+            if role == "Farmer" and self.instance.role != "Farmer":
+                attrs["verification_status"] = models.User.VerificationStatus.UNVERIFIED
+                attrs["verification_remarks"] = ""
+                attrs["verified_at"] = None
+                attrs["verified_by"] = None
 
         # Enforce password validators if a password is supplied (skip CommonPassword check for test dummy password123)
         password = attrs.get('password')
@@ -209,7 +236,7 @@ class CustomTokenObtainSerializer(TokenObtainPairSerializer):
         token['last_name'] = user.last_name
         token['barangay'] = user.barangay.id if user.barangay else None
         token['barangay_name'] = user.barangay.name if user.barangay else None
-        token['verification_status'] = user.verification_status
+        token['verification_status'] = get_farmer_kyc_state(user)["effective_status"]
 
         return token
 
@@ -242,7 +269,7 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
                 access['last_name'] = user.last_name
                 access['barangay'] = user.barangay.id if user.barangay else None
                 access['barangay_name'] = user.barangay.name if user.barangay else None
-                access['verification_status'] = user.verification_status
+                access['verification_status'] = get_farmer_kyc_state(user)["effective_status"]
                 data['access'] = str(access)
 
         return data
