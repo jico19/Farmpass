@@ -16,6 +16,7 @@ const AgriMapPage = () => {
     const [detailsOpen, setDetailsOpen] = useState(false);
     const [wideScreen, setWideScreen] = useState(() => window.matchMedia('(min-width: 1280px)').matches);
     const [tabletScreen, setTabletScreen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+
     useEffect(() => {
         const media = window.matchMedia('(min-width: 1280px)');
         const tablet = window.matchMedia('(min-width: 768px)');
@@ -37,6 +38,7 @@ const AgriMapPage = () => {
         if (name && !wideScreen) setDetailsOpen(true);
     };
     const displayFilters = { ...filters, setSelectedBarangay: selectBarangay };
+
     const {
         data: transportVolume = [],
         isFetching: transportLoading,
@@ -61,21 +63,32 @@ const AgriMapPage = () => {
         isError: comparisonError,
     } = useGetHogSurvey(filters.isCompareMode ? filters.baselineYear : null, filters.isCompareMode ? filters.selectedQuarter : null);
 
-    const { 
-        comparisonStats, 
-        operationalTakeaway, 
+    const {
+        comparisonStats,
+        operationalTakeaway,
         secondaryTakeaway,
         topHotspots,
-        totalPigs, 
-        isMapDataUpdating 
+        topOutflows,
+        topShifts,
+        unreportedBarangays,
+        totalPigs,
+        isMapDataUpdating,
     } = useMapInsights({
         map,
         survey,
         compareSurvey,
+        transportVolume,
         surveyFetching,
         compareSurveyFetching,
-        filters
+        filters,
     });
+
+    const selectedRecord = filters.selectedBarangay
+        ? (survey || []).find(row => row.barangay.toLowerCase() === filters.selectedBarangay.toLowerCase())
+        : null;
+    const selectedTransport = filters.selectedBarangay
+        ? (transportVolume || []).find(row => row.barangay.toLowerCase() === filters.selectedBarangay.toLowerCase())
+        : null;
 
     const details = (
         <CensusStatusPanel
@@ -96,9 +109,13 @@ const AgriMapPage = () => {
             survey={survey || []}
             compareSurvey={compareSurvey || []}
             topHotspots={topHotspots}
+            topOutflows={topOutflows}
+            topShifts={topShifts}
+            unreportedBarangays={unreportedBarangays}
             transportVolume={transportVolume || []}
         />
     );
+
     const unavailableMessage = mapError ? 'Barangay boundaries could not be loaded. Refresh to try again.'
         : filters.activeMapLayer === 'transport'
             ? transportLoading ? 'Updating permit outflows…' : transportError ? 'Permit outflows could not be loaded. Refresh to try again.' : !transportVolume.length ? 'No transport figures available for this period.' : null
@@ -109,17 +126,16 @@ const AgriMapPage = () => {
 
     return (
         <div className="flex-1 min-w-0 p-3 md:p-5 lg:p-6 space-y-4 bg-stone-100 min-h-full font-sans">
-            
             {/* Page actions and period filters */}
-            <MapToolbar 
-                map={map} 
+            <MapToolbar
+                map={map}
+                survey={survey || []}
                 filters={displayFilters}
                 onOpenUpload={() => setIsUploadModalOpen(true)}
             />
 
             {/* Map-first workspace */}
             <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-
                 <div className="flex min-w-0 flex-col bg-white rounded-xl border border-stone-200 relative h-[max(420px,65dvh)] xl:h-[max(480px,calc(100dvh-260px))] overflow-hidden shadow-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 p-2">
                         <div className="flex flex-wrap gap-1" role="group" aria-label="Map layer">
@@ -128,21 +144,41 @@ const AgriMapPage = () => {
                                 ['transport', 'Permit outflows'],
                                 ...(filters.isCompareMode ? [['growth', 'Population change']] : []),
                             ].map(([layer, label]) => (
-                                <button key={layer} type="button" aria-pressed={filters.activeMapLayer === layer} onClick={() => filters.setActiveMapLayer(layer)}
-                                    className={`min-h-11 rounded-lg px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-green-700 ${filters.activeMapLayer === layer ? 'bg-green-50 text-green-700' : 'text-stone-600 hover:bg-stone-100'}`}>{label}</button>
+                                <button
+                                    key={layer}
+                                    type="button"
+                                    aria-pressed={filters.activeMapLayer === layer}
+                                    onClick={() => filters.setActiveMapLayer(layer)}
+                                    className={`min-h-11 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
+                                        filters.activeMapLayer === layer
+                                            ? 'border-green-700/20 bg-green-50 text-green-700'
+                                            : 'border-transparent text-stone-600 hover:bg-stone-100 hover:text-stone-800'
+                                    }`}
+                                >
+                                    {label}
+                                </button>
                             ))}
                         </div>
-                        {!wideScreen && <button type="button" onClick={() => setDetailsOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-green-700"><PanelRightOpen size={16} /> View details</button>}
-                    
-                    {/* Non-Intrusive Syncing Indicator */}
-                    {isMapDataUpdating && (
-                        <div role="status" className="px-2 flex items-center gap-2">
-                            <Loader2 size={16} className="animate-spin motion-reduce:animate-none text-green-700" />
-                            <span className="text-xs font-bold text-stone-800">
-                                Updating…
-                            </span>
+
+                        <div className="flex items-center gap-2">
+                            {isMapDataUpdating && (
+                                <div role="status" className="px-2 flex items-center gap-2">
+                                    <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none text-green-700" />
+                                    <span className="text-xs font-bold text-stone-800">
+                                        Updating…
+                                    </span>
+                                </div>
+                            )}
+                            {!wideScreen && (
+                                <button
+                                    type="button"
+                                    onClick={() => setDetailsOpen(true)}
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold text-green-700 hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700"
+                                >
+                                    <PanelRightOpen size={16} aria-hidden="true" /> View details
+                                </button>
+                            )}
                         </div>
-                    )}
                     </div>
 
                     {/* Interactive Map */}
@@ -152,6 +188,7 @@ const AgriMapPage = () => {
                         surveyData={survey}
                         activeFilters={filters.activeFilters}
                         toggleFilter={filters.toggleFilter}
+                        onResetDensityFilters={filters.resetDensityFilters}
                         selectedBarangay={filters.selectedBarangay}
                         setSelectedBarangay={selectBarangay}
                         isCompareMode={filters.isCompareMode}
@@ -160,27 +197,70 @@ const AgriMapPage = () => {
                         transportVolumeData={transportVolume}
                         unavailableMessage={unavailableMessage}
                     />
-                </div>
-                {wideScreen && <aside aria-label="Census details" className="min-w-0 overflow-y-auto rounded-xl border border-stone-200 bg-white xl:h-[max(480px,calc(100dvh-260px))]">{details}</aside>}
-                <AnimatedSheet open={!wideScreen && detailsOpen} side={tabletScreen ? 'right' : 'bottom'} onDismiss={() => setDetailsOpen(false)}>
-                    <div aria-label={filters.selectedBarangay ? `${filters.selectedBarangay} details` : 'Sariaya overview'}
-                        className="fixed inset-0 z-[2000] flex items-end justify-end bg-stone-900/40" onClick={event => { if (event.target === event.currentTarget) setDetailsOpen(false); }}>
-                    <section
-                        className="max-h-[85dvh] w-full overflow-auto rounded-t-xl border border-stone-200 bg-white text-stone-800 md:h-full md:max-h-none md:w-[380px] md:rounded-none">
-                        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-white px-4 py-2">
-                            <span className="text-sm font-semibold">Map details</span>
-                            <button type="button" autoFocus onClick={() => setDetailsOpen(false)} aria-label="Close details" className="flex size-11 items-center justify-center rounded-lg hover:bg-stone-100"><X size={20} /></button>
+
+                    {/* Mobile / Tablet floating selection summary chip when details sheet is closed */}
+                    {!wideScreen && filters.selectedBarangay && !detailsOpen && (
+                        <div className="absolute bottom-[88px] inset-x-3 z-20 flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white p-2 pl-3 shadow-sm sm:inset-x-auto sm:left-1/2 sm:min-w-[300px] sm:max-w-[400px] sm:-translate-x-1/2">
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-bold text-stone-800">{filters.selectedBarangay}</p>
+                                <p className="text-xs tabular-nums text-stone-600">
+                                    {filters.activeMapLayer === 'transport'
+                                        ? `${Number(selectedTransport?.total_transported || 0).toLocaleString()} shipped`
+                                        : selectedRecord?.has_observations
+                                            ? `${Number(selectedRecord.total_pigs || 0).toLocaleString()} pigs`
+                                            : 'No observations'}
+                                </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setDetailsOpen(true)}
+                                    className="min-h-11 rounded-lg bg-green-700 px-3 text-xs font-bold text-white hover:bg-green-600 focus-visible:outline-2 focus-visible:outline-green-700"
+                                >
+                                    Details
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label="Clear selected barangay"
+                                    onClick={() => selectBarangay(null)}
+                                    className="flex size-11 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-green-700"
+                                >
+                                    <X size={16} aria-hidden="true" />
+                                </button>
+                            </div>
                         </div>
+                    )}
+                </div>
+
+                {wideScreen && (
+                    <aside aria-label="Census details" className="min-w-0 overflow-y-auto rounded-xl border border-stone-200 bg-white shadow-xs xl:h-[max(480px,calc(100dvh-260px))]">
                         {details}
-                    </section>
+                    </aside>
+                )}
+
+                <AnimatedSheet open={!wideScreen && detailsOpen} side={tabletScreen ? 'right' : 'bottom'} onDismiss={() => setDetailsOpen(false)}>
+                    <div
+                        aria-label={filters.selectedBarangay ? `${filters.selectedBarangay} details` : 'Sariaya overview'}
+                        className="fixed inset-0 z-[2000] flex items-end justify-end bg-stone-900/40"
+                        onClick={event => { if (event.target === event.currentTarget) setDetailsOpen(false); }}
+                    >
+                        <section className="max-h-[85dvh] w-full overflow-auto rounded-t-xl border border-stone-200 bg-white text-stone-800 md:h-full md:max-h-none md:w-[380px] md:rounded-none">
+                            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-white px-4 py-2">
+                                <span className="text-sm font-semibold text-stone-800">Map details</span>
+                                <button type="button" autoFocus onClick={() => setDetailsOpen(false)} aria-label="Close details" className="flex size-11 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-green-700">
+                                    <X size={20} aria-hidden="true" />
+                                </button>
+                            </div>
+                            {details}
+                        </section>
                     </div>
                 </AnimatedSheet>
             </div>
-            
+
             {/* Survey CSV Upload Modal */}
-            <HogSurveyUploadModal 
-                isOpen={isUploadModalOpen} 
-                onClose={() => setIsUploadModalOpen(false)} 
+            <HogSurveyUploadModal
+                isOpen={isUploadModalOpen}
+                onClose={() => setIsUploadModalOpen(false)}
             />
         </div>
     );

@@ -4,13 +4,34 @@ import { ArrowLeft, ArrowUpRight, Truck } from "lucide-react";
 
 const PERIOD_LABELS = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
 
+const HERD_GROUPS = [
+    {
+        title: 'Breeding stock',
+        barClass: 'bg-green-700',
+        stages: [
+            { key: 'inahin', label: 'Breeding sows' },
+            { key: 'barako', label: 'Breeding boars' },
+        ],
+    },
+    {
+        title: 'Market & growing stock',
+        barClass: 'bg-stone-600',
+        stages: [
+            { key: 'fattener', label: 'Market fatteners' },
+            { key: 'grower', label: 'Growing stock' },
+            { key: 'starter', label: 'Piglets / starters' },
+            { key: 'bulaw', label: 'Bulaw' },
+        ],
+    },
+];
+
 const CensusStatusPanel = ({
     filters, totalPigs, operationalTakeaway, secondaryTakeaway, comparisonStats,
     survey = [], transportVolume = [], isMapDataUpdating = false,
     surveyLoading = false, surveyPlaceholder = false, surveyError = false,
     comparisonLoading = false, comparisonPlaceholder = false, comparisonError = false,
     transportLoading = false, transportError = false,
-    compareSurvey = [], topHotspots = [],
+    compareSurvey = [], topHotspots = [], topOutflows = [], topShifts = [], unreportedBarangays = [],
 }) => {
     const { isCompareMode, selectedYear, selectedQuarter, baselineYear, selectedBarangay, setSelectedBarangay, activeMapLayer } = filters;
     const headingRef = useRef(null);
@@ -38,24 +59,27 @@ const CensusStatusPanel = ({
             month: 'short', day: 'numeric', year: 'numeric',
         }) : null;
 
+    const selectAndFocus = (name) => {
+        setSelectedBarangay(name);
+        headingRef.current?.focus();
+    };
+
     return (
         <section aria-label={selectedBarangay ? `${selectedBarangay} census` : 'Sariaya census'}
-            className="min-w-0 bg-white p-4 font-sans text-sm text-stone-800 sm:p-5">
+            className="min-w-0 bg-white p-4 font-sans text-xs text-stone-800">
             {selectedBarangay && (
-                <button type="button" onClick={() => {
-                    setSelectedBarangay(null);
-                    headingRef.current?.focus();
-                }} className="mb-4 flex min-h-10 w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
-                    <ArrowLeft size={16} aria-hidden="true" className="shrink-0" />
+                <button type="button" onClick={() => selectAndFocus(null)}
+                    className="mb-3 flex min-h-10 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
+                    <ArrowLeft size={15} aria-hidden="true" className="shrink-0" />
                     Back to Sariaya overview
                 </button>
             )}
 
-            <header className="space-y-2 border-b border-stone-200 pb-4">
-                <p className="text-xs font-medium text-green-700">{selectedBarangay ? 'Barangay census' : 'Municipal census'}</p>
+            <header className="space-y-1 border-b border-stone-200 pb-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-green-700">{selectedBarangay ? 'Barangay census' : 'Municipal census'}</p>
                 <h2 ref={headingRef} tabIndex={-1}
-                    className="rounded-md text-lg font-bold leading-snug tracking-tight wrap-break-word focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
-                    {selectedBarangay || 'Sariaya census'}
+                    className="rounded-md text-base font-bold leading-snug tracking-tight text-stone-800 wrap-break-word focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
+                    {selectedBarangay || 'Sariaya overview'}
                 </h2>
                 <p className="text-xs leading-relaxed text-stone-600">
                     {censusReady && periodRecord?.quarter
@@ -65,25 +89,30 @@ const CensusStatusPanel = ({
             </header>
 
             {activeMapLayer === 'transport' && (
-                <div className="space-y-2 border-b border-stone-200 py-5">
-                    <h3 className="flex items-center gap-2 text-sm font-semibold"><Truck size={16} className="text-sky-700" /> Permit outflows</h3>
+                <div className="space-y-1.5 border-b border-stone-200 py-4">
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-stone-800">
+                        <Truck size={15} aria-hidden="true" className="text-sky-700" /> Permit outflows
+                    </h3>
                     <p className="text-xs text-stone-600">{PERIOD_LABELS[selectedQuarter]} {selectedYear}</p>
-                    {transportLoading ? <p role="status">Loading transport figures…</p>
-                        : transportError ? <p role="alert">Transport figures could not be loaded. Refresh to try again.</p>
-                            : outflows != null ? <p className="text-4xl font-semibold tabular-nums">{Number(outflows).toLocaleString()} <span className="text-sm font-normal text-stone-600">pigs</span></p>
+                    {transportLoading ? <p role="status" className="text-xs text-stone-600">Loading transport figures…</p>
+                        : transportError ? <p role="alert" className="text-xs text-red-700">Transport figures could not be loaded. Refresh to try again.</p>
+                            : outflows != null ? <p className="text-2xl font-bold tabular-nums text-stone-800">{Number(outflows).toLocaleString()} <span className="text-xs font-medium text-stone-600">pigs</span></p>
                                 : <p className="text-stone-600">Transport figures unavailable.</p>}
                 </div>
             )}
+
             {activeMapLayer === 'growth' && selectedBarangay && (
-                <div className="space-y-2 border-b border-stone-200 py-5">
-                    <h3 className="text-sm font-semibold">Population change</h3>
-                    <p className="text-xs text-stone-600">{baselineYear} → {selectedYear} · {PERIOD_LABELS[selectedQuarter]}</p>
-                    {comparisonError || surveyError ? <p role="alert">Comparison could not be loaded.</p>
-                        : censusUpdating ? <p role="status">Updating comparison…</p>
-                            : selectedComparison === null ? <p>No observations in both periods for this barangay.</p>
+                <div className="space-y-1.5 border-b border-stone-200 py-4">
+                    <h3 className="text-sm font-bold text-stone-800">Population change</h3>
+                    <p className="text-xs text-stone-600">{baselineYear} to {selectedYear} · {PERIOD_LABELS[selectedQuarter]}</p>
+                    {comparisonError || surveyError ? <p role="alert" className="text-xs text-red-700">Comparison could not be loaded.</p>
+                        : censusUpdating ? <p role="status" className="text-xs text-stone-600">Updating comparison…</p>
+                            : selectedComparison === null ? <p className="text-xs text-stone-600">No observations in both periods for this barangay.</p>
                                 : <>
-                                    <p className="text-3xl font-semibold tabular-nums">{selectedComparison > 0 ? '+' : ''}{selectedComparison.toLocaleString()} <span className="text-sm font-normal text-stone-600">pigs</span></p>
-                                    <p className="text-xs text-stone-600">{Number(baselineRecord.total_pigs).toLocaleString()} → {Number(selectedRecord.total_pigs).toLocaleString()} recorded pigs</p>
+                                    <p className={`text-xl font-bold tabular-nums ${selectedComparison > 0 ? 'text-green-700' : selectedComparison < 0 ? 'text-red-700' : 'text-stone-800'}`}>
+                                        {selectedComparison > 0 ? '+' : ''}{selectedComparison.toLocaleString()} <span className="text-xs font-medium text-stone-600">pigs</span>
+                                    </p>
+                                    <p className="text-xs tabular-nums text-stone-600">{Number(baselineRecord.total_pigs).toLocaleString()} to {Number(selectedRecord.total_pigs).toLocaleString()} recorded pigs</p>
                                     <p className="text-xs text-stone-600">{Number(baselineRecord.total_pigs) > 0 ? `${(selectedComparison / Number(baselineRecord.total_pigs) * 100).toFixed(1)}% change` : 'Percentage change unavailable because the baseline is zero.'}</p>
                                 </>}
                 </div>
@@ -91,100 +120,130 @@ const CensusStatusPanel = ({
 
             {censusReady && periodRecord?.period_status === 'in_progress' && (
                 <div role="status" className="mt-4 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sky-900">
-                    <p className="text-xs font-semibold">In progress</p>
+                    <p className="text-xs font-semibold">Census in progress</p>
                     <p className="mt-1 text-xs leading-relaxed">
                         The {PERIOD_LABELS[periodRecord.quarter]} census is still open. {coverage?.observed_barangays || 0} of {coverage?.total_barangays || 0} barangays reporting.
                     </p>
                 </div>
             )}
 
-            <div aria-busy={censusUpdating} className="flex flex-col gap-5 py-5">
+            <div aria-busy={censusUpdating} className="flex flex-col gap-4 py-4">
                 <p role="status" className={censusUpdating ? 'text-xs text-stone-600' : 'sr-only'}>
                     {censusUpdating ? (surveyLoading ? 'Loading census…' : 'Updating census…') : ''}
                 </p>
+
                 {censusUpdating ? (
                     <div aria-hidden="true" className="space-y-3">
                         <Skeleton width={96} height={12} />
-                        <Skeleton width={144} height={40} />
+                        <Skeleton width={120} height={28} />
                         <Skeleton width="75%" height={12} />
                     </div>
                 ) : surveyError ? (
                     <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 leading-relaxed">
-                        <p className="font-semibold">Census could not be loaded</p>
+                        <p className="font-semibold text-stone-800">Census could not be loaded</p>
                         <p className="mt-1 text-stone-600">Refresh the page to try again.</p>
                     </div>
                 ) : !hasObservations ? (
-                    <div className="space-y-2 leading-relaxed">
-                        <p className="font-semibold">No census observations for this period</p>
-                        <p className="text-stone-600">Try another year or date filter. Missing observations do not mean zero pigs.</p>
+                    <div className="space-y-1.5 leading-relaxed">
+                        <p className="font-semibold text-stone-800">No census observations for this period</p>
+                        <p className="text-stone-600">Try another year or quarter. Missing observations do not mean zero pigs.</p>
                     </div>
                 ) : (
                     <>
-                        <div className="space-y-2">
+                        <div className="space-y-1.5">
                             <p className="text-xs font-medium text-stone-600">Recorded pigs</p>
-                            <p className="text-4xl font-semibold tracking-tight tabular-nums">{pigs.toLocaleString()}</p>
+                            <p className="text-2xl font-bold tracking-tight tabular-nums text-stone-800">{pigs.toLocaleString()}</p>
                             {selectedBarangay ? (
                                 <div className="space-y-1 text-xs leading-relaxed text-stone-600">
                                     {share !== null && <p>{share}% of the recorded municipal total</p>}
                                     <p>{selectedRecord.raiser_count.toLocaleString()} reporting raisers</p>
-                                    <p>Population level: <span className="font-medium text-stone-800">{selectedRecord.density_level}</span></p>
+                                    <p>Population tier: <span className="font-semibold text-stone-800">{selectedRecord.density_level}</span></p>
                                 </div>
                             ) : coverage && (
-                                <p className="text-xs leading-relaxed text-stone-600">
-                                    {coverage.observed_barangays} of {coverage.total_barangays} barangays reporting
-                                </p>
+                                <div className="space-y-2">
+                                    <p className="text-xs leading-relaxed text-stone-600">
+                                        {coverage.observed_barangays} of {coverage.total_barangays} barangays reporting
+                                    </p>
+                                    {unreportedBarangays.length > 0 && (
+                                        <details className="rounded-lg border border-stone-200 bg-stone-50 p-2.5">
+                                            <summary className="cursor-pointer text-xs font-semibold text-stone-700 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-green-700">
+                                                View {unreportedBarangays.length} unreported barangay{unreportedBarangays.length === 1 ? '' : 's'}
+                                            </summary>
+                                            <div className="mt-2 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pt-1">
+                                                {unreportedBarangays.map(name => (
+                                                    <button
+                                                        key={name}
+                                                        type="button"
+                                                        onClick={() => selectAndFocus(name)}
+                                                        className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-700 transition-colors hover:border-green-700/30 hover:bg-green-50 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-green-700"
+                                                    >
+                                                        {name}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </details>
+                                    )}
+                                </div>
                             )}
                         </div>
+
                         {selectedBarangay && (
-                            <div className="space-y-3 border-t border-stone-200 pt-4">
-                                <h3 className="text-base font-semibold">Herd breakdown</h3>
-                                <dl className="space-y-3">
-                                    {[
-                                        { key: 'inahin', label: 'Breeding sows' },
-                                        { key: 'fattener', label: 'Market fatteners' },
-                                        { key: 'grower', label: 'Growing stock' },
-                                        { key: 'starter', label: 'Piglets / starters' },
-                                        { key: 'barako', label: 'Breeding boars' },
-                                        { key: 'bulaw', label: 'Bulaw' },
-                                    ].map(stage => {
-                                        const count = Number(selectedRecord.breakdown?.[stage.key] ?? 0);
-                                        const percentage = pigs > 0 ? Math.round(count / pigs * 100) : null;
-                                        return (
-                                            <div key={stage.key} className="space-y-1.5">
-                                                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                                                    <dt className="text-stone-600">{stage.label}</dt>
-                                                    <dd className="font-medium tabular-nums">
-                                                        {count.toLocaleString()}
-                                                        {percentage !== null && <span className="ml-2 text-xs font-normal text-stone-600">{percentage}%</span>}
-                                                    </dd>
-                                                </div>
-                                                <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-stone-100">
-                                                    <div className="h-full rounded-full bg-stone-500" style={{ width: `${percentage ?? 0}%` }} />
-                                                </div>
+                            <div className="space-y-3.5 border-t border-stone-200 pt-4">
+                                <h3 className="text-sm font-bold tracking-tight text-stone-800">Herd breakdown</h3>
+                                {HERD_GROUPS.map(group => {
+                                    const groupTotal = group.stages.reduce((sum, s) => sum + Number(selectedRecord.breakdown?.[s.key] ?? 0), 0);
+                                    const groupPct = pigs > 0 ? Math.round(groupTotal / pigs * 100) : null;
+                                    return (
+                                        <div key={group.title} className="space-y-2.5">
+                                            <div className="flex items-baseline justify-between gap-2">
+                                                <h4 className="text-xs font-semibold text-stone-700">{group.title}</h4>
+                                                <span className="text-xs font-medium tabular-nums text-stone-600">
+                                                    {groupTotal.toLocaleString()}{groupPct !== null ? ` (${groupPct}%)` : ''}
+                                                </span>
                                             </div>
-                                        );
-                                    })}
-                                </dl>
+                                            <dl className="space-y-2.5">
+                                                {group.stages.map(stage => {
+                                                    const count = Number(selectedRecord.breakdown?.[stage.key] ?? 0);
+                                                    const percentage = pigs > 0 ? Math.round(count / pigs * 100) : null;
+                                                    return (
+                                                        <div key={stage.key} className="space-y-1">
+                                                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                                                <dt className="text-xs text-stone-600">{stage.label}</dt>
+                                                                <dd className="text-xs font-semibold tabular-nums text-stone-800">
+                                                                    {count.toLocaleString()}
+                                                                    {percentage !== null && <span className="ml-2 font-normal text-stone-600">{percentage}%</span>}
+                                                                </dd>
+                                                            </div>
+                                                            <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-stone-100">
+                                                                <div className={`h-full rounded-full ${group.barClass}`} style={{ width: `${percentage ?? 0}%` }} />
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </dl>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         )}
                     </>
                 )}
 
                 {censusReady && !selectedBarangay && isCompareMode && (
-                    <div className={`space-y-3 border-t border-stone-200 pt-4 ${activeMapLayer === 'growth' ? 'order-first' : ''}`}>
-                        <h3 className="text-base font-semibold">{baselineYear} to {selectedYear}</h3>
+                    <div className={`space-y-2.5 border-t border-stone-200 pt-4 ${activeMapLayer === 'growth' ? 'order-first border-t-0 pt-0' : ''}`}>
+                        <h3 className="text-sm font-bold tracking-tight text-stone-800">{baselineYear} to {selectedYear}</h3>
                         {comparisonError ? (
                             <p role="alert" className="text-stone-600">Comparison could not be loaded. Refresh the page to try again.</p>
                         ) : comparisonStats ? (
                             <>
-                                <dl className="grid grid-cols-2 gap-4">
+                                <dl className="grid grid-cols-2 gap-3">
                                     <div>
                                         <dt className="text-xs text-stone-600">{baselineYear} pigs</dt>
-                                        <dd className="mt-1 text-lg font-semibold tabular-nums">{comparisonStats.baseTotal.toLocaleString()}</dd>
+                                        <dd className="mt-0.5 text-base font-semibold tabular-nums text-stone-800">{comparisonStats.baseTotal.toLocaleString()}</dd>
                                     </div>
                                     <div>
                                         <dt className="text-xs text-stone-600">{selectedYear} pigs</dt>
-                                        <dd className="mt-1 text-lg font-semibold tabular-nums">{comparisonStats.targetTotal.toLocaleString()}</dd>
+                                        <dd className="mt-0.5 text-base font-semibold tabular-nums text-stone-800">{comparisonStats.targetTotal.toLocaleString()}</dd>
                                     </div>
                                 </dl>
                                 <p className={`font-semibold tabular-nums ${comparisonStats.netDiff > 0 ? 'text-green-700' : comparisonStats.netDiff < 0 ? 'text-red-700' : 'text-stone-800'}`}>
@@ -197,7 +256,6 @@ const CensusStatusPanel = ({
                                 <p className="text-xs leading-relaxed text-stone-600">
                                     Only barangays observed in both years are included. These comparison totals may differ from the municipal total above.
                                 </p>
-                                {comparisonStats.storySummary && <p className="text-xs leading-relaxed text-stone-600">{comparisonStats.storySummary}</p>}
                             </>
                         ) : (
                             <p className="leading-relaxed text-stone-600">No matching census period with observations is available for these years.</p>
@@ -205,32 +263,71 @@ const CensusStatusPanel = ({
                     </div>
                 )}
 
-                {censusReady && !selectedBarangay && topHotspots.length > 0 && (
-                    <div className="space-y-2 border-t border-stone-200 pt-4">
-                        <h3 className="text-base font-semibold">Largest recorded populations</h3>
+                {censusReady && !selectedBarangay && activeMapLayer === 'density' && topHotspots.length > 0 && (
+                    <div className="space-y-1.5 border-t border-stone-200 pt-4">
+                        <h3 className="text-sm font-bold tracking-tight text-stone-800">Largest recorded populations</h3>
                         <ol className="divide-y divide-stone-100">
-                            {topHotspots.map(spot => <li key={spot.name}>
-                                <button type="button" onClick={() => { setSelectedBarangay(spot.name); headingRef.current?.focus(); }}
-                                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700">
-                                    <span className="text-xs tabular-nums text-stone-500">{spot.rank}</span>
-                                    <span className="min-w-0 flex-1 text-sm font-medium">{spot.name}</span>
-                                    <span className="text-sm font-semibold tabular-nums">{spot.totalPigs.toLocaleString()}</span>
-                                </button>
-                            </li>)}
+                            {topHotspots.map(spot => (
+                                <li key={spot.name}>
+                                    <button type="button" onClick={() => selectAndFocus(spot.name)}
+                                        className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700">
+                                        <span className="w-4 text-xs font-medium tabular-nums text-stone-600">{spot.rank}</span>
+                                        <span className="min-w-0 flex-1 text-xs font-medium text-stone-800">{spot.name}</span>
+                                        <span className="text-xs font-semibold tabular-nums text-stone-800">{spot.totalPigs.toLocaleString()}</span>
+                                    </button>
+                                </li>
+                            ))}
                         </ol>
                     </div>
                 )}
+
+                {censusReady && !selectedBarangay && activeMapLayer === 'transport' && topOutflows.length > 0 && (
+                    <div className="space-y-1.5 border-t border-stone-200 pt-4">
+                        <h3 className="text-sm font-bold tracking-tight text-stone-800">Highest permit outflows</h3>
+                        <ol className="divide-y divide-stone-100">
+                            {topOutflows.map(spot => (
+                                <li key={spot.name}>
+                                    <button type="button" onClick={() => selectAndFocus(spot.name)}
+                                        className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700">
+                                        <span className="w-4 text-xs font-medium tabular-nums text-stone-600">{spot.rank}</span>
+                                        <span className="min-w-0 flex-1 text-xs font-medium text-stone-800">{spot.name}</span>
+                                        <span className="text-xs font-semibold tabular-nums text-sky-700">{spot.totalTransported.toLocaleString()}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                )}
+
+                {censusReady && !selectedBarangay && activeMapLayer === 'growth' && isCompareMode && topShifts.length > 0 && (
+                    <div className="space-y-1.5 border-t border-stone-200 pt-4">
+                        <h3 className="text-sm font-bold tracking-tight text-stone-800">Largest population shifts</h3>
+                        <ol className="divide-y divide-stone-100">
+                            {topShifts.map(spot => (
+                                <li key={spot.name}>
+                                    <button type="button" onClick={() => selectAndFocus(spot.name)}
+                                        className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700">
+                                        <span className="w-4 text-xs font-medium tabular-nums text-stone-600">{spot.rank}</span>
+                                        <span className="min-w-0 flex-1 text-xs font-medium text-stone-800">{spot.name}</span>
+                                        <span className={`text-xs font-semibold tabular-nums ${spot.diff > 0 ? 'text-green-700' : 'text-red-700'}`}>
+                                            {spot.diff > 0 ? '+' : '−'}{Math.abs(spot.diff).toLocaleString()}
+                                        </span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                )}
+
                 {censusReady && hasObservations && operationalTakeaway && (
-                    <div className="space-y-3 border-t border-stone-200 pt-4">
-                        <h3 className="text-base font-semibold">{selectedBarangay ? 'Census note' : 'Census summary'}</h3>
-                        <p className="leading-relaxed text-stone-600">{operationalTakeaway.insight}</p>
+                    <div className="space-y-2.5 border-t border-stone-200 pt-4">
+                        <h3 className="text-sm font-bold tracking-tight text-stone-800">{selectedBarangay ? 'Census note' : 'Census summary'}</h3>
+                        <p className="text-xs leading-relaxed text-stone-600">{operationalTakeaway.insight}</p>
                         {operationalTakeaway.affectedBarangays?.length > 0 && (
                             <div className="flex flex-wrap gap-2">
                                 {operationalTakeaway.affectedBarangays.map(name => (
-                                    <button key={name} type="button" onClick={() => {
-                                        setSelectedBarangay(name);
-                                        headingRef.current?.focus();
-                                    }} className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-green-50 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
+                                    <button key={name} type="button" onClick={() => selectAndFocus(name)}
+                                        className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-lg border border-stone-200 px-3 py-1.5 text-left text-xs font-medium text-stone-700 transition-colors hover:bg-green-50 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
                                         <span className="min-w-0 wrap-break-word">{name}</span>
                                         <ArrowUpRight size={14} aria-hidden="true" className="shrink-0" />
                                     </button>
@@ -238,7 +335,7 @@ const CensusStatusPanel = ({
                             </div>
                         )}
                         {operationalTakeaway.action && (
-                            <p className="border-l-2 border-green-700 pl-3 leading-relaxed text-stone-600">
+                            <p className="border-l-2 border-green-700 pl-3 text-xs leading-relaxed text-stone-600">
                                 <span className="block font-semibold text-stone-800">Suggested action</span>
                                 {operationalTakeaway.action}
                             </p>
@@ -247,15 +344,16 @@ const CensusStatusPanel = ({
                 )}
 
                 {censusReady && secondaryTakeaway && (
-                    <div className="space-y-2 border-t border-stone-200 pt-4">
-                        <h3 className="text-base font-semibold">{secondaryTakeaway.title}</h3>
-                        <p className="leading-relaxed text-stone-600">{secondaryTakeaway.insight}</p>
+                    <div className="space-y-1.5 border-t border-stone-200 pt-4">
+                        <h3 className="text-sm font-bold tracking-tight text-stone-800">{secondaryTakeaway.title}</h3>
+                        <p className="text-xs leading-relaxed text-stone-600">{secondaryTakeaway.insight}</p>
                     </div>
                 )}
+
                 {censusReady && operationalTakeaway?.why && (
                     <details key={`${selectedBarangay || 'municipal'}-${selectedYear}-${baselineYear}-${periodRecord?.census_date}`}
                         className="border-t border-stone-200 pt-3">
-                        <summary className="min-h-10 cursor-pointer rounded-lg py-2 text-sm font-medium text-stone-600 marker:text-green-700 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
+                        <summary className="min-h-9 cursor-pointer rounded-lg py-1.5 text-xs font-semibold text-stone-600 marker:text-green-700 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
                             How this is calculated
                         </summary>
                         <div className="mt-2 space-y-3 text-xs leading-relaxed text-stone-600">
@@ -276,16 +374,16 @@ const CensusStatusPanel = ({
 
             {selectedBarangay && activeMapLayer !== 'transport' && (
                 <div className="space-y-2 border-t border-stone-200 pt-4">
-                    <h3 className="flex items-start gap-2 text-sm font-semibold">
+                    <h3 className="flex items-start gap-2 text-sm font-semibold text-stone-800">
                         <Truck size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-sky-700" />
                         Permit outflows · {PERIOD_LABELS[selectedQuarter]} {selectedYear}
                     </h3>
                     {transportLoading ? (
                         <p role="status" className="text-xs text-stone-600">Loading transport figures…</p>
                     ) : transportError ? (
-                        <p role="alert" className="text-xs leading-relaxed text-stone-600">Transport figures could not be loaded. Refresh the page to try again.</p>
+                        <p role="alert" className="text-xs leading-relaxed text-red-700">Transport figures could not be loaded. Refresh the page to try again.</p>
                     ) : transportRecord?.total_transported != null ? (
-                        <p className="text-xl font-semibold tabular-nums">{Number(transportRecord.total_transported).toLocaleString()} <span className="text-xs font-normal text-stone-600">pigs</span></p>
+                        <p className="text-xl font-semibold tabular-nums text-stone-800">{Number(transportRecord.total_transported).toLocaleString()} <span className="text-xs font-normal text-stone-600">pigs</span></p>
                     ) : (
                         <p className="text-xs text-stone-600">Transport figures unavailable for this barangay.</p>
                     )}

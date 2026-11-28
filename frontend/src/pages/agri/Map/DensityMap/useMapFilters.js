@@ -51,6 +51,7 @@ const useMapFilters = (metadata) => {
     const toggleFilter = (level) => setActiveFilters(previous =>
         previous.includes(level) ? previous.filter(item => item !== level) : [...previous, level]
     );
+    const resetDensityFilters = () => setActiveFilters(DENSITY_LEVELS);
     const setSelectedYear = (year) => {
         setSelectedYearState(String(year));
         setSelectedBarangay(null);
@@ -77,7 +78,8 @@ const useMapFilters = (metadata) => {
         isCompareMode, baselineYear: effectiveBaselineYear, years,
         activeFilters, selectedBarangay, activeMapLayer,
         setActiveMapLayer, setSelectedYear, setSelectedQuarter, setBaselineYear,
-        setIsCompareMode: setCompareMode, setSelectedBarangay, toggleFilter, clearFilters,
+        setIsCompareMode: setCompareMode, setSelectedBarangay, toggleFilter, resetDensityFilters, clearFilters,
+        allDensityLevelsCount: DENSITY_LEVELS.length,
         hasActiveFilters: selectedBarangay !== null || isCompareMode || activeFilters.length < DENSITY_LEVELS.length || activeMapLayer !== 'density'
             || selectedYearState !== null || selectedQuarterState !== null,
     };
