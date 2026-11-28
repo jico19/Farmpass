@@ -1,4 +1,6 @@
+from datetime import date, timedelta
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 from apps.api.models import User
@@ -135,6 +137,7 @@ class KYCVerificationTests(APITestCase):
         self.barangay = Barangay.objects.create(name="Balubal")
         self.farmer = User.objects.create_user(
             username="test_farmer_kyc",
+            email="test_farmer_kyc@example.com",
             password="password123",
             role="Farmer",
             phone_no="09191234567",
@@ -143,6 +146,7 @@ class KYCVerificationTests(APITestCase):
         )
         self.agri = User.objects.create_user(
             username="test_agri_officer",
+            email="test_agri_officer@example.com",
             password="password123",
             role="Agri",
             phone_no="09197654321",
@@ -184,6 +188,20 @@ class KYCVerificationTests(APITestCase):
     def test_new_farmer_is_unverified(self):
         self.assertEqual(self.farmer.verification_status, User.VerificationStatus.UNVERIFIED)
 
+    def test_agri_cannot_verify_farmer_without_documents(self):
+        self.farmer.verification_status = User.VerificationStatus.PENDING_REVIEW
+        self.farmer.save(update_fields=["verification_status"])
+        self.client.force_authenticate(user=self.agri)
+
+        response = self.client.post(
+            reverse("user-verify-documents", kwargs={"pk": self.farmer.pk}),
+            {"action": "approve"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.farmer.refresh_from_db()
+        self.assertEqual(self.farmer.verification_status, User.VerificationStatus.PENDING_REVIEW)
+
     def test_farmer_document_upload_sets_pending_review(self):
         self.client.force_authenticate(user=self.farmer)
 
@@ -210,11 +228,13 @@ class KYCVerificationTests(APITestCase):
             user=self.farmer,
             document_type=FarmerDocument.DocumentType.HANDLERS_LICENSE,
             file=SimpleUploadedFile("h.jpg", b"h"),
+            expiration_date=timezone.now().date() + timedelta(days=365),
         )
         FarmerDocument.objects.create(
             user=self.farmer,
             document_type=FarmerDocument.DocumentType.TRANSPORT_CARRIER_REG,
             file=SimpleUploadedFile("t.jpg", b"t"),
+            expiration_date=timezone.now().date() + timedelta(days=365),
         )
         self.farmer.verification_status = User.VerificationStatus.PENDING_REVIEW
         self.farmer.save()
@@ -247,6 +267,13 @@ class KYCVerificationTests(APITestCase):
             user=self.farmer,
             document_type=FarmerDocument.DocumentType.HANDLERS_LICENSE,
             file=SimpleUploadedFile("h.jpg", b"h"),
+            expiration_date=timezone.now().date() + timedelta(days=365),
+        )
+        FarmerDocument.objects.create(
+            user=self.farmer,
+            document_type=FarmerDocument.DocumentType.TRANSPORT_CARRIER_REG,
+            file=SimpleUploadedFile("t.jpg", b"t"),
+            expiration_date=timezone.now().date() + timedelta(days=365),
         )
         self.farmer.verification_status = User.VerificationStatus.PENDING_REVIEW
         self.farmer.save()
@@ -273,11 +300,113 @@ class KYCVerificationTests(APITestCase):
         self.assertEqual(doc.license_number, "BAI-2026-999")
         self.assertEqual(str(doc.expiration_date), "2027-12-31")
 
+    def test_stored_verified_without_documents_reports_unverified(self):
+        self.farmer.verification_status = User.VerificationStatus.VERIFIED
+        self.farmer.save(update_fields=["verification_status"])
+        self.client.force_authenticate(user=self.farmer)
+
+        response = self.client.get(reverse("user-documents"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["verification_status"], "UNVERIFIED")
+        self.assertEqual(response.data["stored_verification_status"], "VERIFIED")
+        self.assertEqual(
+            response.data["verification_issues"]["handlers_license"],
+            ["Missing document"],
+        )
+
+        me_response = self.client.get(reverse("user-me"))
+        self.assertEqual(me_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(me_response.data["verification_status"], "UNVERIFIED")
+        self.assertEqual(me_response.data["stored_verification_status"], "VERIFIED")
+
+    def test_complete_mao_verified_documents_report_verified(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.api.serializers import CustomTokenObtainSerializer
+
+        future = timezone.now().date() + timedelta(days=365)
+        for dtype in ["handlers_license", "transport_carrier_reg"]:
+            FarmerDocument.objects.create(
+                user=self.farmer,
+                document_type=dtype,
+                file=f"farmer_licenses/{dtype}.jpg",
+                is_verified=True,
+                expiration_date=future,
+            )
+        self.farmer.verification_status = User.VerificationStatus.VERIFIED
+        self.farmer.save(update_fields=["verification_status"])
+        self.client.force_authenticate(user=self.farmer)
+
+        response = self.client.get(reverse("user-documents"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["verification_status"], "VERIFIED")
+        self.assertTrue(all(not issues for issues in response.data["verification_issues"].values()))
+
+        token = CustomTokenObtainSerializer.get_token(self.farmer)
+        self.assertEqual(token.access_token["verification_status"], "VERIFIED")
+
+    def test_expired_document_blocks_verified_status(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        future = timezone.now().date() + timedelta(days=365)
+        FarmerDocument.objects.create(
+            user=self.farmer,
+            document_type="handlers_license",
+            file="farmer_licenses/handlers_license.jpg",
+            is_verified=True,
+            expiration_date=timezone.now().date() - timedelta(days=1),
+        )
+        FarmerDocument.objects.create(
+            user=self.farmer,
+            document_type="transport_carrier_reg",
+            file="farmer_licenses/transport_carrier_reg.jpg",
+            is_verified=True,
+            expiration_date=future,
+        )
+        self.farmer.verification_status = User.VerificationStatus.VERIFIED
+        self.farmer.save(update_fields=["verification_status"])
+        self.client.force_authenticate(user=self.farmer)
+
+        response = self.client.get(reverse("user-documents"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["verification_status"], "UNVERIFIED")
+        self.assertIn("Expired", response.data["verification_issues"]["handlers_license"])
+
+    def test_role_change_to_farmer_resets_kyc(self):
+        from django.utils import timezone
+
+        admin = User.objects.create_user(
+            username="role_change_admin",
+            password="password123",
+            email="role_change_admin@example.com",
+            role="Admin",
+            verification_status=User.VerificationStatus.VERIFIED,
+        )
+        admin.verified_at = timezone.now()
+        admin.verified_by = self.agri
+        admin.save(update_fields=["verified_at", "verified_by"])
+        self.client.force_authenticate(user=admin)
+
+        response = self.client.patch(
+            reverse("user-detail", kwargs={"pk": admin.pk}),
+            {"role": "Farmer"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        admin.refresh_from_db()
+        self.assertEqual(admin.role, "Farmer")
+        self.assertEqual(admin.verification_status, User.VerificationStatus.UNVERIFIED)
+        self.assertIsNone(admin.verified_at)
+        self.assertIsNone(admin.verified_by)
+
 
 class KYCLifecycleLockdownTests(APITestCase):
     def setUp(self):
         self.farmer = User.objects.create_user(
             username="lock_farmer",
+            email="lock_farmer@example.com",
             password="password123",
             role="Farmer",
             phone_no="09191234001",
@@ -285,6 +414,7 @@ class KYCLifecycleLockdownTests(APITestCase):
         )
         self.agri = User.objects.create_user(
             username="lock_agri",
+            email="lock_agri@example.com",
             password="password123",
             role="Agri",
             phone_no="09197654001",
@@ -294,6 +424,7 @@ class KYCLifecycleLockdownTests(APITestCase):
         url = reverse("user-list")
         payload = {
             "username": "sneaky_farmer",
+            "email": "sneaky_farmer@example.com",
             "password": "password123",
             "phone_no": "09191234002",
             "first_name": "Sneaky",
@@ -333,6 +464,7 @@ class KYCLifecycleLockdownTests(APITestCase):
         url = reverse("user-list")
         payload = {
             "username": "brgy_captain",
+            "email": "brgy_captain@example.com",
             "password": "password123",
             "phone_no": "09191234003",
             "first_name": "Barangay",
@@ -411,6 +543,7 @@ class ProfilePatchPreservesPrivilegeTests(APITestCase):
         url = reverse("user-list")
         payload = {
             "username": "pretend_barangay",
+            "email": "pretend_barangay@example.com",
             "password": "password123",
             "phone_no": "09191234007",
             "first_name": "Pretend",

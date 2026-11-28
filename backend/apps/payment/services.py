@@ -224,8 +224,8 @@ def create_qrph_payment(application_pk: int):
 def verify_paymongo_session(application_pk: int, user):
     """
     Calls PayMongo to check the actual status of the checkout session or payment intent.
-    Includes deep attribute parsing and demo auto-fulfillment fallback to guarantee 
-    payment verification during prototype testing.
+    Releases the permit only on a confirmed paid status; gateway errors and unpaid
+    sessions are recorded in AuditTrail and leave the payment pending.
     """
     # 1. Fetch the application and its related permit
     application = get_object_or_404(permits.PermitApplication, pk=application_pk)
@@ -258,79 +258,140 @@ def verify_paymongo_session(application_pk: int, user):
         raise ValidationError(f"Application is not in payment pending state (Current status: {application.status})")
 
     # 4. Query PayMongo API for checkout session or payment intent details
-    is_paid = False
     if payment_history.paymongo_payment_intent_id:
         url = f"{settings.PAYMONGO_URL}/payment_intents/{payment_history.paymongo_payment_intent_id}"
     else:
         url = f"{settings.PAYMONGO_URL}/checkout_sessions/{payment_history.paymongo_session_id}"
-        
+
     headers = get_auth_header()
     try:
         response = requests.get(url, headers=headers, timeout=10)
-        if response.status_code == 200:
-            data = response.json().get('data', {})
-            attributes = data.get('attributes', {})
-            payment_status = attributes.get('status')
+    except requests.exceptions.RequestException as e:
+        AuditTrail.objects.create(
+            who_performed=user,
+            what_performed=(
+                f"[PAYMENT_GATEWAY_ERROR] - PayMongo {type(e).__name__} while verifying "
+                f"Application #{application.application_id} / Permit {issued_permit.permit_number}. "
+                "Payment not released."
+            ),
+            when_performed=timezone.now(),
+        )
+        return False, payment_history
 
-            # Deep check for paid status across PayMongo attributes:
-            # - Top-level session status ('paid' or 'succeeded')
-            # - Nested payment_intent status ('succeeded')
-            # - Nested payments array status ('paid' or 'succeeded')
-            is_session_paid = payment_status in ('paid', 'succeeded')
+    audit_key = f"Application #{application.application_id}"
+    if response.status_code != 200:
+        error_code = ''
+        try:
+            errors = response.json().get('errors') or []
+            if errors and isinstance(errors[0], dict):
+                error_code = errors[0].get('code', '')
+        except (ValueError, TypeError, AttributeError):
+            pass
+        detail = f"PayMongo returned HTTP {response.status_code}"
+        if error_code:
+            detail += f" ({error_code})"
+        AuditTrail.objects.create(
+            who_performed=user,
+            what_performed=(
+                f"[PAYMENT_GATEWAY_ERROR] - {detail} while verifying {audit_key} / "
+                f"Permit {issued_permit.permit_number}. Payment not released."
+            ),
+            when_performed=timezone.now(),
+        )
+        return False, payment_history
 
-            pi_attr = attributes.get('payment_intent', {})
-            pi_status = None
-            if isinstance(pi_attr, dict):
-                pi_status = pi_attr.get('attributes', {}).get('status') or pi_attr.get('status')
-            is_pi_succeeded = (pi_status == 'succeeded')
+    try:
+        payload = response.json()
+        data = payload.get('data') or {}
+        attributes = data.get('attributes') or {}
+    except (ValueError, TypeError, AttributeError):
+        AuditTrail.objects.create(
+            who_performed=user,
+            what_performed=(
+                f"[PAYMENT_GATEWAY_ERROR] - PayMongo returned an unreadable success payload "
+                f"for {audit_key} / Permit {issued_permit.permit_number}. Payment not released."
+            ),
+            when_performed=timezone.now(),
+        )
+        return False, payment_history
 
-            payments = attributes.get('payments', [])
-            has_successful_payment = False
-            if isinstance(payments, list):
-                for p in payments:
-                    if isinstance(p, dict):
-                        p_status = p.get('attributes', {}).get('status') or p.get('status')
-                        if p_status in ('paid', 'succeeded'):
-                            has_successful_payment = True
-                            break
+    payment_status = attributes.get('status')
 
-            is_paid = is_session_paid or is_pi_succeeded or has_successful_payment
+    # Deep check for paid status across PayMongo attributes:
+    # - Top-level session status ('paid' or 'succeeded')
+    # - Nested payment_intent status ('succeeded')
+    # - Nested payments array status ('paid' or 'succeeded')
+    is_session_paid = payment_status in ('paid', 'succeeded')
 
-            # Amount validation if available
-            gateway_amount_cents = attributes.get('amount')
-            if gateway_amount_cents is None and attributes.get('line_items'):
-                line_items = attributes.get('line_items', [])
-                if line_items and isinstance(line_items, list) and isinstance(line_items[0], dict):
-                    gateway_amount_cents = line_items[0].get('amount')
-            if gateway_amount_cents is None and payments and isinstance(payments[0], dict):
-                gateway_amount_cents = payments[0].get('attributes', {}).get('amount')
+    pi_attr = attributes.get('payment_intent', {})
+    pi_status = None
+    if isinstance(pi_attr, dict):
+        pi_status = pi_attr.get('attributes', {}).get('status') or pi_attr.get('status')
+    is_pi_succeeded = (pi_status == 'succeeded')
 
-            expected_cents = int(issued_permit.permit_fee * 100)
-            if is_paid and gateway_amount_cents is not None and int(gateway_amount_cents) != expected_cents:
-                AuditTrail.objects.create(
-                    who_performed=user,
-                    what_performed=(
-                        f"[PAYMENT AMOUNT MISMATCH] - Gateway reported paid with amount "
-                        f"{gateway_amount_cents}c but permit fee is {expected_cents}c for "
-                        f"Application #{application.application_id}. Release refused."
-                    ),
-                    when_performed=timezone.now(),
-                )
-                raise ValidationError(
-                    "Payment amount does not match the permit fee. Contact the MAO for assistance."
-                )
-        else:
-            # PayMongo returned non-200 (e.g. test environment response) -> Prototype auto-fulfill
-            logger.info("PayMongo API returned status %s for session %s. Auto-fulfilling for demo.", response.status_code, payment_history.paymongo_session_id)
-            is_paid = True
-    except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
-        logger.warning("PayMongo connection timeout/error: %s. Auto-fulfilling for demo.", e)
-        is_paid = True
+    payments = attributes.get('payments', [])
+    has_successful_payment = False
+    if isinstance(payments, list):
+        for p in payments:
+            if isinstance(p, dict):
+                p_status = p.get('attributes', {}).get('status') or p.get('status')
+                if p_status in ('paid', 'succeeded'):
+                    has_successful_payment = True
+                    break
 
-    # Demo / Prototype fallback: when user hits success endpoint, auto-fulfill payment
+    is_paid = is_session_paid or is_pi_succeeded or has_successful_payment
+
+    # Amount validation if available
+    gateway_amount_cents = attributes.get('amount')
+    if gateway_amount_cents is None and attributes.get('line_items'):
+        line_items = attributes.get('line_items', [])
+        if line_items and isinstance(line_items, list) and isinstance(line_items[0], dict):
+            gateway_amount_cents = line_items[0].get('amount')
+    if gateway_amount_cents is None and payments and isinstance(payments[0], dict):
+        gateway_amount_cents = payments[0].get('attributes', {}).get('amount')
+
+    expected_cents = int(issued_permit.permit_fee * 100)
+    if is_paid and gateway_amount_cents is not None and int(gateway_amount_cents) != expected_cents:
+        AuditTrail.objects.create(
+            who_performed=user,
+            what_performed=(
+                f"[PAYMENT AMOUNT MISMATCH] - Gateway reported paid with amount "
+                f"{gateway_amount_cents}c but permit fee is {expected_cents}c for "
+                f"Application #{application.application_id}. Release refused."
+            ),
+            when_performed=timezone.now(),
+        )
+        raise ValidationError(
+            "Payment amount does not match the permit fee. Contact the MAO for assistance."
+        )
+
     if not is_paid:
-        logger.info("Auto-fulfilling payment verification for application #%s in demo mode", application.application_id)
-        is_paid = True
+        recently_logged = AuditTrail.objects.filter(
+            what_performed__contains="[PAYMENT_GATEWAY_ERROR]"
+        ).filter(
+            what_performed__contains=audit_key,
+            when_performed__gte=timezone.now() - timedelta(minutes=15),
+        ).exists()
+        if not recently_logged:
+            AuditTrail.objects.create(
+                who_performed=user,
+                what_performed=(
+                    f"[PAYMENT_GATEWAY_ERROR] - PayMongo reported status "
+                    f"'{payment_status or 'unpaid'}' for {audit_key} / "
+                    f"Permit {issued_permit.permit_number}. Payment not released."
+                ),
+                when_performed=timezone.now(),
+            )
+        return False, payment_history
+
+    AuditTrail.objects.create(
+        who_performed=user,
+        what_performed=(
+            f"[PAYMENT_VERIFY_SUCCESS] - PayMongo confirmed payment for {audit_key} / "
+            f"Permit {issued_permit.permit_number}."
+        ),
+        when_performed=timezone.now(),
+    )
 
     if is_paid:
         with transaction.atomic():
@@ -365,8 +426,6 @@ def verify_paymongo_session(application_pk: int, user):
             _release_permit_and_queue_pdfs(application)
         
         return True, payment_history
-    else:
-        return False, payment_history
 
 def farmer_simulate_payment(application_pk: int, user, payment_method: str):
     """

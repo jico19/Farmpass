@@ -3,14 +3,13 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError, PermissionDenied, MethodNotAllowed
 from django.db import transaction
-from django_filters.rest_framework import DjangoFilterBackend
 from apps.api.base import BaseModelViewSet
+from apps.api.services import get_farmer_kyc_state
 from ..filters import PermitApplicationFilter
 from .. import models, serializers, services
 
 class PermitApplicationViewSet(BaseModelViewSet):
     queryset = models.PermitApplication.objects.all()
-    filter_backends = [DjangoFilterBackend]
     filterset_class = PermitApplicationFilter
     http_method_names = ["get", "post", "put", "patch", "head", "options"]
 
@@ -106,7 +105,7 @@ class PermitApplicationViewSet(BaseModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        if getattr(request.user, "verification_status", None) != "VERIFIED":
+        if not get_farmer_kyc_state(request.user)["can_create_application"]:
             return Response(
                 {
                     "error": "Account not verified",

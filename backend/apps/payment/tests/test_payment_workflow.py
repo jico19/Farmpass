@@ -3,6 +3,7 @@ from decimal import Decimal
 from unittest import mock
 
 import pytest
+import requests
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.utils import timezone
@@ -132,6 +133,97 @@ class TestPaymentWorkflowCharacterization:
 
         assert is_success is True
         assert history.status == payment_models.PaymentHistory.Status.SUCCESS
+
+    def test_gateway_401_does_not_release_and_audits_error(self, farmer_user, agri_user):
+        application, issued_permit = make_releasable_application(agri_user, farmer_user)
+        payment_models.PaymentHistory.objects.create(
+            issued_permit=issued_permit,
+            status=payment_models.PaymentHistory.Status.PENDING,
+            method="ONLINE",
+            amount=int(issued_permit.permit_fee),
+            paymongo_session_id="cs_test_401",
+        )
+        with mock.patch("apps.payment.services.requests.get") as mock_get:
+            mock_get.return_value = FakePaymongoResponse(
+                {"errors": [{"code": "account_not_enabled"}]}, status_code=401
+            )
+            is_success, _ = services.verify_paymongo_session(application.pk, farmer_user)
+
+        assert is_success is False
+        issued_permit.refresh_from_db()
+        application.refresh_from_db()
+        assert issued_permit.is_paid is False
+        assert application.status == PermitApplication.Status.PAYMENT_PENDING
+        assert AuditTrail.objects.filter(
+            what_performed__contains="[PAYMENT_GATEWAY_ERROR]"
+        ).filter(what_performed__contains="account_not_enabled").exists()
+
+    def test_unpaid_gateway_response_does_not_release(self, farmer_user, agri_user):
+        application, issued_permit = make_releasable_application(agri_user, farmer_user)
+        payment_models.PaymentHistory.objects.create(
+            issued_permit=issued_permit,
+            status=payment_models.PaymentHistory.Status.PENDING,
+            method="ONLINE",
+            amount=int(issued_permit.permit_fee),
+            paymongo_session_id="cs_test_unpaid",
+        )
+        with mock.patch("apps.payment.services.requests.get") as mock_get:
+            mock_get.return_value = FakePaymongoResponse(
+                {"data": {"attributes": {"status": "unpaid"}}}
+            )
+            is_success, _ = services.verify_paymongo_session(application.pk, farmer_user)
+
+        assert is_success is False
+        issued_permit.refresh_from_db()
+        application.refresh_from_db()
+        assert issued_permit.is_paid is False
+        assert application.status == PermitApplication.Status.PAYMENT_PENDING
+
+    def test_gateway_timeout_does_not_release_and_audits_error(self, farmer_user, agri_user):
+        application, issued_permit = make_releasable_application(agri_user, farmer_user)
+        payment_models.PaymentHistory.objects.create(
+            issued_permit=issued_permit,
+            status=payment_models.PaymentHistory.Status.PENDING,
+            method="ONLINE",
+            amount=int(issued_permit.permit_fee),
+            paymongo_session_id="cs_test_timeout",
+        )
+        with mock.patch(
+            "apps.payment.services.requests.get",
+            side_effect=requests.exceptions.Timeout,
+        ):
+            is_success, _ = services.verify_paymongo_session(application.pk, farmer_user)
+
+        assert is_success is False
+        issued_permit.refresh_from_db()
+        application.refresh_from_db()
+        assert issued_permit.is_paid is False
+        assert application.status == PermitApplication.Status.PAYMENT_PENDING
+        assert AuditTrail.objects.filter(
+            what_performed__contains="[PAYMENT_GATEWAY_ERROR]"
+        ).filter(what_performed__contains="Timeout").exists()
+
+    def test_malformed_gateway_payload_does_not_release(self, farmer_user, agri_user):
+        application, issued_permit = make_releasable_application(agri_user, farmer_user)
+        payment_models.PaymentHistory.objects.create(
+            issued_permit=issued_permit,
+            status=payment_models.PaymentHistory.Status.PENDING,
+            method="ONLINE",
+            amount=int(issued_permit.permit_fee),
+            paymongo_session_id="cs_test_malformed",
+        )
+        with mock.patch("apps.payment.services.requests.get") as mock_get:
+            mock_get.return_value = FakePaymongoResponse(None)
+            is_success, _ = services.verify_paymongo_session(application.pk, farmer_user)
+
+        assert is_success is False
+        issued_permit.refresh_from_db()
+        application.refresh_from_db()
+        assert issued_permit.is_paid is False
+        assert application.status == PermitApplication.Status.PAYMENT_PENDING
+        assert AuditTrail.objects.filter(
+            what_performed__contains="unreadable success payload"
+        ).exists()
 
     def test_debug_guard_refuses_simulation_when_debug_off(self, farmer_user, agri_user):
         application, _ = make_releasable_application(agri_user, farmer_user)

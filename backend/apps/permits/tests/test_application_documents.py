@@ -266,4 +266,18 @@ class TestPermitApplicationDocument:
         extracted = response.data['ocr']['extracted_field']
         assert extracted['AIC Number'] == 'AIC-TEST-12345'
         assert extracted['Shipper Name'] == farmer_user.get_full_name()
-        assert extracted['Total Swine Heads'] == 10
+        assert extracted['Total Swine Heads'] == 10
+
+
+@pytest.mark.django_db
+def test_application_create_blocked_when_verified_flag_has_no_documents(farmer_user):
+    from django.urls import reverse
+    from rest_framework.test import APIClient
+
+    client = APIClient()
+    client.force_authenticate(user=farmer_user)
+
+    response = client.post(reverse("permitapplication-list"), {}, format="json")
+
+    assert response.status_code == 403
+    assert response.data["error"] == "Account not verified"
