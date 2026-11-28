@@ -1,48 +1,11 @@
 import { useEffect, useState, useRef } from "react";
 import { useMap } from '../../../../components/ui/map';
 import { mapMotionOptions } from '../../../../lib/mapMotion';
+import { getPolygonBoundsAndCenter } from './mapBounds';
 
 /**
- * Calculates the exact bounding box and centroid directly from GeoJSON coordinates,
- * ensuring zooming and centering always accurately frames the polygon regardless of database fields.
+ * Renders barangay choropleth polygons, centroid labels, and hover/click interactions.
  */
-const getPolygonBoundsAndCenter = (geojson) => {
-    if (!geojson) return null;
-    let coords = [];
-    if (Array.isArray(geojson) && geojson.length > 0) {
-        if (Array.isArray(geojson[0]) && Array.isArray(geojson[0][0])) {
-            coords = geojson[0];
-        } else if (Array.isArray(geojson[0])) {
-            coords = geojson;
-        }
-    }
-    if (!coords.length) return null;
-
-    let minLng = Infinity;
-    let maxLng = -Infinity;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-
-    for (const pt of coords) {
-        if (Array.isArray(pt) && pt.length >= 2) {
-            const lng = Number(pt[0]);
-            const lat = Number(pt[1]);
-            if (!isNaN(lng) && !isNaN(lat)) {
-                if (lng < minLng) minLng = lng;
-                if (lng > maxLng) maxLng = lng;
-                if (lat < minLat) minLat = lat;
-                if (lat > maxLat) maxLat = lat;
-            }
-        }
-    }
-
-    if (minLng === Infinity || maxLng === -Infinity) return null;
-
-    return {
-        bounds: [[minLng, minLat], [maxLng, maxLat]],
-        center: [(minLng + maxLng) / 2, (minLat + maxLat) / 2]
-    };
-};
 
 const MapDataHandler = ({ 
     mapData, 
@@ -237,6 +200,51 @@ const MapDataHandler = ({
         } else {
             existingSource.setData(geojson);
         }
+        const labelSourceId = 'agri-labels';
+        const labelGeojson = {
+            type: 'FeatureCollection',
+            features: mapData.flatMap((item) => {
+                const info = getPolygonBoundsAndCenter(item.geojson);
+                const coords = info?.center || (
+                    !isNaN(Number(item.longitude)) && !isNaN(Number(item.latitude))
+                        ? [Number(item.longitude), Number(item.latitude)]
+                        : null
+                );
+                if (!coords) return [];
+                return [{
+                    type: 'Feature',
+                    id: item.id,
+                    properties: { name: item.name },
+                    geometry: { type: 'Point', coordinates: coords },
+                }];
+            }),
+        };
+
+        const existingLabelSource = map.getSource(labelSourceId);
+        if (!existingLabelSource) {
+            map.addSource(labelSourceId, { type: 'geojson', data: labelGeojson });
+            map.addLayer({
+                id: 'fields-labels',
+                type: 'symbol',
+                source: labelSourceId,
+                minzoom: 12.2,
+                layout: {
+                    'text-field': ['get', 'name'],
+                    'text-font': ['Noto Sans Regular'],
+                    'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 14.5, 12],
+                    'text-anchor': 'center',
+                    'text-allow-overlap': false,
+                    'text-padding': 6,
+                },
+                paint: {
+                    'text-color': '#292524',
+                    'text-halo-color': '#ffffff',
+                    'text-halo-width': 1.5,
+                },
+            });
+        } else {
+            existingLabelSource.setData(labelGeojson);
+        }
     }, [map, isLoaded, mapData, surveyData, compareSurveyData, transportVolumeData]);
 
     // --- 3. DYNAMIC COLOR LAYER SWITCHING (Density vs Transport vs Growth Delta) ---
@@ -302,7 +310,7 @@ const MapDataHandler = ({
 
     useEffect(() => {
         if (!map || !isLoaded) return;
-        for (const layer of ['fields-fill', 'fields-outline']) {
+        for (const layer of ['fields-fill', 'fields-outline', 'fields-labels']) {
             if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', unavailable ? 'none' : 'visible');
         }
     }, [map, isLoaded, unavailable, mapData, surveyData]);
@@ -339,6 +347,9 @@ const MapDataHandler = ({
                 hoveredIdRef.current = newHoveredId;
                 map.setFeatureState({ source: sourceId, id: newHoveredId }, { hover: true });
 
+                const container = map.getContainer();
+                const maxX = Math.max(120, (container?.clientWidth || 600) - 120);
+                const minY = 56;
                 setHoveredFeature({
                     id: newHoveredId,
                     name: feature.properties.name,
@@ -347,8 +358,8 @@ const MapDataHandler = ({
                     diffPigs: Number(feature.properties.diffPigs || 0),
                     hasComparison: feature.properties.hasComparison,
                     transportedPigs: Number(feature.properties.transportedPigs || 0),
-                    x: e.point.x,
-                    y: e.point.y
+                    x: Math.min(Math.max(120, e.point.x), maxX),
+                    y: Math.max(minY, e.point.y),
                 });
             }
         };
@@ -445,29 +456,29 @@ const MapDataHandler = ({
 
     return (
         <>
-            {/* Quick Floating Cursor HUD Tooltip */}
+            {/* Quick Floating Cursor Tooltip */}
             {!unavailable && hoveredFeature && (
                 <div 
-                    className="pointer-events-none absolute z-[1500] bg-stone-900 text-white px-2.5 py-1 rounded-lg border border-stone-800 shadow-xs flex items-center gap-2 transform -translate-x-1/2 -translate-y-full mb-3 font-sans"
-                    style={{ left: `${hoveredFeature.x}px`, top: `${hoveredFeature.y - 8}px` }}
+                    className="pointer-events-none absolute z-[1500] flex -translate-x-1/2 -translate-y-full items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-1.5 font-sans text-stone-800 shadow-sm"
+                    style={{ left: `${hoveredFeature.x}px`, top: `${hoveredFeature.y - 10}px` }}
                 >
                     <span 
-                        className="w-2 h-2 rounded-full shrink-0" 
+                        className="size-2.5 shrink-0 rounded-sm border border-stone-300" 
                         style={{ 
                             backgroundColor: activeMapLayer === 'growth'
-                                ? (hoveredFeature.diffPigs > 0 ? '#10b981' : hoveredFeature.diffPigs < 0 ? '#f43f5e' : '#94a3b8')
+                                ? (hoveredFeature.diffPigs > 0 ? '#059669' : hoveredFeature.diffPigs < 0 ? '#e11d48' : '#94a3b8')
                                 : activeMapLayer === 'transport'
-                                    ? (hoveredFeature.transportedPigs > 0 ? '#3b82f6' : '#94a3b8')
+                                    ? (hoveredFeature.transportedPigs > 0 ? '#3b82f6' : '#cbd5e1')
                                     : (hoveredFeature.density === 'Low' ? '#22c55e' : hoveredFeature.density === 'Medium' ? '#eab308' : hoveredFeature.density === 'High' ? '#f97316' : hoveredFeature.density === 'Very High' ? '#dc2626' : '#94a3b8')
                         }} 
                     />
-                    <span className="text-xs font-bold text-white tracking-tight">
+                    <span className="whitespace-nowrap text-xs font-bold text-stone-800">
                         {hoveredFeature.name}
                     </span>
-                    <span className="text-stone-500 text-xs">•</span>
-                    <span className="text-xs font-mono font-bold text-green-400">
+                    <span className="text-stone-400 text-xs" aria-hidden="true">·</span>
+                    <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-green-700">
                         {activeMapLayer === 'growth' && isCompareMode
-                            ? (hoveredFeature.hasComparison ? `${hoveredFeature.diffPigs > 0 ? '+' : ''}${hoveredFeature.diffPigs} pigs` : 'No comparison data')
+                            ? (hoveredFeature.hasComparison ? `${hoveredFeature.diffPigs > 0 ? '+' : ''}${hoveredFeature.diffPigs.toLocaleString()} pigs` : 'No comparison data')
                             : activeMapLayer === 'transport'
                                 ? `${hoveredFeature.transportedPigs.toLocaleString()} shipped`
                                 : (hoveredFeature.density === 'No data' ? 'No observations' : `${hoveredFeature.totalPigs.toLocaleString()} pigs`)
