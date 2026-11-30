@@ -61,6 +61,22 @@ export const useGetCheckpoints = () => {
     })
 }
 
+export const usePreviewHogSurvey = () => {
+    return useMutation({
+        mutationFn: async (file) => {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('mode', 'preview');
+            const res = await api.post('/hog-survey/upload_csv/', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data',
+                },
+            });
+            return res.data;
+        },
+    });
+};
+
 export const useUploadHogSurvey = () => {
     const queryClient = useQueryClient();
     return useMutation({

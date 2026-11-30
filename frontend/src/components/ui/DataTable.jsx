@@ -21,6 +21,7 @@ const DataTable = ({
     loadingMessage = "Loading records...",
     emptyState = {},
     onRowClick,
+    rowClassName = "",
     minWidth = "800px",
     className = "",
     pagination = null,
@@ -137,7 +138,12 @@ const DataTable = ({
                                 </td>
                             </tr>
                         ) : (
-                            data.map((row, rowIndex) => (
+                            data.map((row, rowIndex) => {
+                                const extraRowClass =
+                                    typeof rowClassName === "function"
+                                        ? rowClassName(row, rowIndex)
+                                        : rowClassName;
+                                return (
                                 <tr
                                     key={getRowKey(row, rowIndex)}
                                     onClick={() => onRowClick && onRowClick(row, rowIndex)}
@@ -145,7 +151,7 @@ const DataTable = ({
                                         onRowClick
                                             ? "cursor-pointer hover:bg-stone-50/90"
                                             : "hover:bg-stone-50/60"
-                                    }`}
+                                    } ${extraRowClass || ""}`}
                                 >
                                     {columns.map((col, colIndex) => {
                                         const value = col.accessor ? row[col.accessor] : undefined;
@@ -161,7 +167,8 @@ const DataTable = ({
                                         );
                                     })}
                                 </tr>
-                            ))
+                                );
+                            })
                         )}
                     </tbody>
                 </table>

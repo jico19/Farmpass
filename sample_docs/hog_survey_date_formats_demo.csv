@@ -1,0 +1,11 @@
+barangay,survey_date,farmer_name,contact_number,inahin,barako,fattener,grower,starter,bulaw,total_pigs
+Balubal,11/30/2026,Date Demo Slash,09123000001,10,0,0,0,0,0,10
+Balubal,12/1/2026,Date Demo Short Slash,09123000002,10,0,0,0,0,0,10
+Balubal,2026-12-02,Date Demo Iso,09123000003,10,0,0,0,0,0,10
+Balubal,"December 3, 2026",Date Demo Written,09123000004,10,0,0,0,0,0,10
+Balubal,46359,Date Demo Excel Serial,09123000005,10,0,0,0,0,0,10
+Balubal,30/11/2026,Date Demo Day First,09123000006,10,0,0,0,0,0,10
+Balubal,12.04.2026,Date Demo Dotted,09123000007,10,0,0,0,0,0,10
+Balubal,20261205,Date Demo Basic Iso,09123000008,10,0,0,0,0,0,10
+Balubal,12-06-26,Date Demo Short Year,09123000009,10,0,0,0,0,0,10
+Balubal,Nov 7th 2026,Date Demo Ordinal,09123000010,10,0,0,0,0,0,10

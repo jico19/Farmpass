@@ -2,10 +2,26 @@ import pytest
 from io import StringIO
 from django.core.files.uploadedfile import SimpleUploadedFile
 from apps.maps.models import Barangay, HogSurvey
+from apps.maps.survey_import import survey_date_value
 from rest_framework.test import APIClient
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("11/30/2026", "2026-11-30"),
+    ("12/1/2026", "2026-12-01"),
+    ("2026-12-02", "2026-12-02"),
+    ("20261202", "2026-12-02"),
+    ("December 3, 2026", "2026-12-03"),
+    ("04-12-2026", "2026-04-12"),
+    ("30/11/2026", "2026-11-30"),
+    ("46356", "2026-11-30"),
+])
+def test_survey_date_value_accepts_common_formats(raw, expected):
+    assert survey_date_value(raw).isoformat() == expected
+
 
 @pytest.fixture
 def api_client():
@@ -178,6 +194,19 @@ class TestHogSurveyUpload:
         assert response.status_code == 201
         assert any(s.farmer_name == "Excel User" for s in HogSurvey.objects.all())
 
+    def test_upload_csv_accepts_excel_date_format(self, api_client, agri_user):
+        Barangay.objects.create(name="Balubal")
+        csv_content = (
+            "barangay,survey_date,farmer_name,contact_number,inahin,barako,fattener,grower,starter,bulaw,total_pigs\n"
+            "Balubal,11/30/2026,Excel Date Farmer,09123456789,1,0,0,0,0,0,1\n"
+        )
+        file = SimpleUploadedFile("excel_dates.csv", csv_content.encode('utf-8'), content_type="text/csv")
+        api_client.force_authenticate(user=agri_user)
+        response = api_client.post("/hog-survey/upload_csv/", {"file": file}, format='multipart')
+        assert response.status_code == 201
+        survey = next(s for s in HogSurvey.objects.all() if s.farmer_name == "Excel Date Farmer")
+        assert survey.survey_date.isoformat() == "2026-11-30"
+
     def test_upload_csv_with_duplicate_rows_in_file(self, api_client, agri_user):
         Barangay.objects.create(name="Antipolo")
         csv_content = (
@@ -218,5 +247,78 @@ class TestHogSurveyUpload:
         assert response.status_code == 201
         assert any(s.farmer_name == "Farmer One" for s in HogSurvey.objects.filter(barangay__name="Mamala I"))
         assert any(s.farmer_name == "Farmer Two" for s in HogSurvey.objects.select_related("barangay") if s.barangay.name.startswith("Casta"))
+
+
+@pytest.mark.django_db
+class TestHogSurveyPreview:
+    @staticmethod
+    def request_preview(api_client, agri_user, csv_content):
+        file = SimpleUploadedFile("preview.csv", csv_content.encode('utf-8'), content_type="text/csv")
+        api_client.force_authenticate(user=agri_user)
+        return api_client.post("/hog-survey/upload_csv/", {"file": file, "mode": "preview"}, format='multipart')
+
+    def test_preview_returns_sample_rows_without_writing(self, api_client, agri_user):
+        Barangay.objects.create(name="Bucal")
+        csv_content = (
+            "barangay,survey_date,farmer_name,contact_number,inahin,barako,fattener,grower,starter,bulaw,total_pigs\n"
+            "Bucal,2026-10-15,First Farmer,09123456789,1,0,2,0,0,0,3\n"
+        )
+        response = self.request_preview(api_client, agri_user, csv_content)
+        assert response.status_code == 200
+        report = response.data
+        assert report["valid"] is True
+        assert report["error_count"] == 0
+        assert report["record_count"] == 1
+        assert report["sample_rows"] == [{
+            "barangay": "Bucal",
+            "survey_date": "2026-10-15",
+            "farmer_name": "First Farmer",
+            "contact_number": "09123456789",
+            "inahin": "1",
+            "barako": "0",
+            "fattener": "2",
+            "grower": "0",
+            "starter": "0",
+            "bulaw": "0",
+            "total_pigs": "3",
+            "row": 2,
+        }]
+        assert HogSurvey.objects.count() == 0
+
+    def test_preview_explains_unreadable_date(self, api_client, agri_user):
+        Barangay.objects.create(name="Bucal")
+        csv_content = (
+            "barangay,survey_date,farmer_name,inahin,barako,fattener,grower,starter,bulaw,total_pigs\n"
+            "Bucal,not a date,Bad Date,1,0,0,0,0,0,1\n"
+        )
+        report = self.request_preview(api_client, agri_user, csv_content).data
+        assert report["valid"] is False
+        assert report["error_count"] == 1
+        assert "Could not read survey date" in report["errors"][0]
+        assert "Use a date like 11/30/2026" in report["errors"][0]
+
+    def test_preview_caps_sample_rows(self, api_client, agri_user):
+        Barangay.objects.create(name="Bucal")
+        header = "barangay,survey_date,farmer_name,inahin,barako,fattener,grower,starter,bulaw,total_pigs\n"
+        rows = "".join(f"Bucal,2026-10-15,Farmer {i},1,0,0,0,0,0,1\n" for i in range(8))
+        report = self.request_preview(api_client, agri_user, header + rows).data
+        assert report["valid"] is True
+        assert report["record_count"] == 8
+        assert len(report["sample_rows"]) == 6
+        assert report["sample_rows"][0]["row"] == 2
+        assert report["sample_rows"][-1]["row"] == 7
+
+    def test_preview_marks_invalid_rows_and_caps_errors(self, api_client, agri_user):
+        Barangay.objects.create(name="Bucal")
+        header = "barangay,survey_date,farmer_name,inahin,barako,fattener,grower,starter,bulaw,total_pigs\n"
+        rows = "".join(f"Bucal,2026-10-15,Bad {i},1,0,0,0,0,0,5\n" for i in range(25))
+        report = self.request_preview(api_client, agri_user, header + rows).data
+        assert report["valid"] is False
+        assert report["record_count"] == 0
+        assert report["error_count"] == 25
+        assert len(report["errors"]) == 20
+        assert len(report["sample_rows"]) == 6
+        assert all("Total does not equal" in row["error"] for row in report["sample_rows"])
+        assert HogSurvey.objects.count() == 0
 
 
