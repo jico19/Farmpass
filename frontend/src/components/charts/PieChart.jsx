@@ -6,77 +6,92 @@ import {
     Cell,
     Tooltip,
     ResponsiveContainer,
-    Legend
+    Legend,
 } from 'recharts';
+import { ChartEmptyState, ChartTooltip } from './chartUtils';
+import { CHART_PALETTE, useChartMotion } from './chartHelpers';
 
 /**
- * Minimalist Pie Chart
- * Responsive-first design with bottom legend for mobile compatibility.
+ * Responsive Donut Chart with center total readout, rounded slice corners,
+ * bottom legend for mobile compatibility, and reduced-motion-aware animation.
  */
-const COLORS = ['#16a34a', '#2563eb', '#ca8a04', '#dc2626', '#9333ea', '#0891b2'];
-
 const PieChartComponent = ({
     data = [],
     nameKey = 'status',
     valueKey = 'count',
     height = 400,
+    centerLabel = 'Total',
 }) => {
     const isLoading = useContentLoading();
-    if (isLoading) return (
-        <div className="w-full min-w-0" style={{ height }} aria-hidden="true">
-            <Skeleton height={height} containerClassName="block w-full leading-none" />
-        </div>
-    );
+    const motion = useChartMotion(650);
+
+    if (isLoading) {
+        return (
+            <div className="w-full min-w-0" style={{ height }} aria-hidden="true">
+                <Skeleton height={height} containerClassName="block w-full leading-none" />
+            </div>
+        );
+    }
+
+    if (!data || data.length === 0) {
+        return <ChartEmptyState height={height} />;
+    }
+
+    const total = data.reduce((sum, item) => sum + (Number(item[valueKey]) || 0), 0);
 
     return (
-        <div className="w-full" style={{ height: height || 400 }}>
+        <div className="w-full min-w-0 relative" style={{ height: height || 400 }}>
+            {/* Center total readout aligned with cy="44%" */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 flex flex-col items-center justify-center"
+                style={{ top: '44%', transform: 'translateY(-50%)' }}
+            >
+                <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
+                    {centerLabel}
+                </span>
+                <span className="text-xl sm:text-2xl font-bold tabular-nums text-stone-900 leading-tight mt-0.5">
+                    {total.toLocaleString()}
+                </span>
+            </div>
+
             <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                     <Pie
                         data={data}
                         cx="50%"
-                        cy="45%"
-                        innerRadius={70}
-                        outerRadius={100}
-                        paddingAngle={4}
+                        cy="44%"
+                        innerRadius={66}
+                        outerRadius={96}
+                        paddingAngle={3}
+                        cornerRadius={4}
                         dataKey={valueKey}
                         nameKey={nameKey}
                         stroke="none"
-                        animationDuration={0} // No fancy animations
+                        isAnimationActive={motion.isAnimationActive}
+                        animationDuration={motion.animationDuration}
+                        animationEasing={motion.animationEasing}
                     >
                         {data.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            <Cell
+                                key={`cell-${index}`}
+                                fill={entry.fill || CHART_PALETTE[index % CHART_PALETTE.length]}
+                            />
                         ))}
                     </Pie>
-                    <Tooltip
-                        contentStyle={{
-                            backgroundColor: '#ffffff',
-                            border: '1px solid #f3f4f6',
-                            borderRadius: '0px',
-                            padding: '12px',
-                            boxShadow: 'none'
-                        }}
-                        itemStyle={{ 
-                            color: '#111827', 
-                            fontSize: '12px', 
-                            fontWeight: '900',
-                            textTransform: 'uppercase'
-                        }}
-                    />
-                    <Legend 
-                        layout="horizontal" 
-                        verticalAlign="bottom" 
+                    <Tooltip content={<ChartTooltip />} />
+                    <Legend
+                        layout="horizontal"
+                        verticalAlign="bottom"
                         align="center"
-                        wrapperStyle={{ 
-                            paddingTop: '20px',
-                            fontSize: '10px', 
-                            fontWeight: '900', 
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em',
-                            color: '#4b5563'
+                        wrapperStyle={{
+                            paddingTop: '16px',
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            color: '#57534e',
                         }}
-                        iconType="rect"
-                        iconSize={10}
+                        iconType="circle"
+                        iconSize={8}
                     />
                 </PieChart>
             </ResponsiveContainer>

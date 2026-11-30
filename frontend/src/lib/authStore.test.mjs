@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import axios from 'axios';
-import { ACCOUNT_KEY } from './browserAccount.js';
+import { accountSnapshot, claimAccount, endAccount, matchesAccount } from './browserAccount.js';
 
-test('auth store preserves A on rejected B login and clears all tabs on logout', async () => {
+test('latest login wins and logout invalidates pending logins and suspended tabs', async () => {
     const storage = () => {
         const values = new Map();
         return { getItem: (key) => values.get(key) ?? null,
@@ -12,9 +12,20 @@ test('auth store preserves A on rejected B login and clears all tabs on logout',
     };
     globalThis.localStorage = storage();
     globalThis.sessionStorage = storage();
+    const cookies = new Map();
+    const documentListeners = {};
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+        get cookie() { return [...cookies].map(([key, value]) => `${key}=${value}`).join('; '); },
+        set cookie(value) {
+            const [pair] = value.split(';');
+            const separator = pair.indexOf('=');
+            cookies.set(pair.slice(0, separator).trim(), pair.slice(separator + 1));
+        },
+        querySelectorAll: () => [],
+        addEventListener: (name, action) => { documentListeners[name] = action; },
+    } });
     Object.defineProperty(globalThis, 'navigator', { configurable: true,
         value: { locks: { request: async (_name, action) => action() } } });
-    globalThis.document = { querySelectorAll: () => [], addEventListener: () => {} };
     const listeners = {};
     globalThis.window = { addEventListener: (name, action) => { listeners[name] = action; } };
     const originalPost = axios.post;
@@ -35,13 +46,15 @@ test('auth store preserves A on rejected B login and clears all tabs on logout',
     try {
         const { default: store } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
         await store.getState().login({ id: 1 });
-        const sessionId = store.getState().sessionId;
-        await assert.rejects(store.getState().login({ id: 2 }), /Another account/);
+        const first = { user: store.getState().user, sessionId: store.getState().sessionId };
+        await store.getState().login({ id: 2 });
+        assert.equal(store.getState().user.id, 2);
+        assert.notEqual(store.getState().sessionId, first.sessionId);
+        assert.equal(matchesAccount(first), false);
         await assert.rejects(store.getState().login({ username: 'invalid' }), /Invalid credentials/);
-        assert.equal(store.getState().user.id, 1);
-        assert.equal(store.getState().sessionId, sessionId);
-        assert.ok(sessionStorage.getItem('auth-context').includes('refresh1'));
-        assert.equal(localStorage.getItem(ACCOUNT_KEY).includes('refresh'), false);
+        assert.equal(store.getState().user.id, 2);
+        assert.ok(sessionStorage.getItem('auth-context').includes('refresh2'));
+        assert.equal(accountSnapshot().includes('refresh'), false);
         const pending = Promise.withResolvers();
         axios.post = () => pending.promise;
         const login = store.getState().login({ id: 1 });
@@ -50,8 +63,10 @@ test('auth store preserves A on rejected B login and clears all tabs on logout',
         await assert.rejects(login, /session ended/);
         assert.equal(store.getState().access, null);
         // A suspended tab must discard its copied tokens when it resumes.
+        const sessionId = claimAccount(1, accountSnapshot());
         store.setState({ user: { id: 1 }, access: token(1), sessionId, isAuthenticated: true });
-        listeners.storage({ key: ACCOUNT_KEY });
+        endAccount();
+        documentListeners.visibilitychange();
         assert.equal(store.getState().isAuthenticated, false);
         assert.equal(store.getState().access, null);
     } finally {

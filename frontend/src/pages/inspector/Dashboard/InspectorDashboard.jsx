@@ -1,4 +1,3 @@
-import Skeleton from 'react-loading-skeleton';
 import LoadingLayout from '../../../components/ui/LoadingLayout';
 import { Link } from "react-router-dom";
 import {
@@ -179,82 +178,72 @@ const InspectorDashboard = () => {
                     </Link>
                 </div>
 
-                {/* Mobile View: Cards (avoids 600px horizontal scroll leak) */}
-                <div className="block md:hidden space-y-3">
-                    {isLoading ? (
-                        <div aria-hidden="true" className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="border border-stone-200 p-3.5 rounded-lg bg-stone-50/50 space-y-2.5"><Skeleton width="55%" /><Skeleton /><Skeleton width="40%" height={10} /></div>)}</div>
-                    ) : recentActivity.length > 0 ? (
-                        recentActivity.map((log, index) => (
-                            <div
-                                key={`${log.application_id}-${index}`}
-                                className="border border-stone-200 p-3.5 rounded-lg bg-stone-50/50 space-y-2.5"
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="text-xs font-mono font-black text-stone-900 bg-white px-2 py-0.5 rounded-md border border-stone-200">
-                                        {log.application_id}
-                                    </span>
-                                    <span className="text-xs font-black text-stone-900 bg-green-100 text-green-800 px-2 py-0.5 rounded-md">
-                                        {log.total_pigs} pigs
-                                    </span>
+                {/* Recent Checkpoint Activity via Universal DataTable */}
+                <DataTable
+                    columns={[
+                        {
+                            header: "Permit ID",
+                            render: (log) => (
+                                <span className="text-xs font-mono font-black text-stone-900 bg-stone-100 px-2 py-0.5 rounded-md border border-stone-200">
+                                    {log.application_id}
+                                </span>
+                            ),
+                        },
+                        {
+                            header: "Scan Timestamp",
+                            render: (log) => (
+                                <span className="text-xs text-stone-500 font-mono">{log.scanned_at}</span>
+                            ),
+                        },
+                        {
+                            header: "Destination",
+                            render: (log) => (
+                                <span className="text-xs font-bold text-stone-800 uppercase">{log.destination}</span>
+                            ),
+                        },
+                        {
+                            header: "Cargo Size",
+                            align: "right",
+                            render: (log) => (
+                                <span className="text-xs font-black text-stone-900">{log.total_pigs} pigs</span>
+                            ),
+                        },
+                    ]}
+                    data={recentActivity}
+                    minWidth="100%"
+                    keyField={(log, index) => `${log.application_id}-${index}`}
+                    emptyState={{
+                        title: "No recent inspections recorded",
+                        description: "Logs will appear automatically when permits are scanned at checkpoints."
+                    }}
+                    mobileRenderer={(rows) => (
+                        <div className="divide-y divide-stone-100">
+                            {rows.map((log, index) => (
+                                <div
+                                    key={`${log.application_id}-${index}`}
+                                    className="p-3.5 bg-stone-50/30 space-y-2.5"
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-mono font-black text-stone-900 bg-white px-2 py-0.5 rounded-md border border-stone-200">
+                                            {log.application_id}
+                                        </span>
+                                        <span className="text-xs font-black bg-green-100 text-green-800 px-2 py-0.5 rounded-md">
+                                            {log.total_pigs} pigs
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-xs text-stone-700">
+                                        <MapPin size={13} className="text-stone-400 shrink-0" />
+                                        <span className="font-bold uppercase truncate">{log.destination}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-stone-500 pt-1 border-t border-stone-200/60">
+                                        <Clock size={11} className="text-stone-400 shrink-0" />
+                                        <span>{log.scanned_at}</span>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-1.5 text-xs text-stone-700">
-                                    <MapPin size={13} className="text-stone-400 shrink-0" />
-                                    <span className="font-bold uppercase truncate">{log.destination}</span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[10px] font-mono text-stone-500 pt-1 border-t border-stone-200/60">
-                                    <Clock size={11} className="text-stone-400 shrink-0" />
-                                    <span>{log.scanned_at}</span>
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="text-center py-8 text-stone-400 text-xs">
-                            No checkpoint scans recorded yet today.
+                            ))}
                         </div>
                     )}
-                </div>
-
-                {/* Desktop View: DataTable */}
-                <div className="hidden md:block">
-                    <DataTable
-                        columns={[
-                            {
-                                header: "Permit ID",
-                                render: (log) => (
-                                    <span className="text-xs font-mono font-black text-stone-900 bg-stone-100 px-2 py-0.5 rounded-md border border-stone-200">
-                                        {log.application_id}
-                                    </span>
-                                ),
-                            },
-                            {
-                                header: "Scan Timestamp",
-                                render: (log) => (
-                                    <span className="text-xs text-stone-500 font-mono">{log.scanned_at}</span>
-                                ),
-                            },
-                            {
-                                header: "Destination",
-                                render: (log) => (
-                                    <span className="text-xs font-bold text-stone-800 uppercase">{log.destination}</span>
-                                ),
-                            },
-                            {
-                                header: "Cargo Size",
-                                align: "right",
-                                render: (log) => (
-                                    <span className="text-xs font-black text-stone-900">{log.total_pigs} pigs</span>
-                                ),
-                            },
-                        ]}
-                        data={recentActivity}
-                        minWidth="100%"
-                        keyField={(log, index) => `${log.application_id}-${index}`}
-                        emptyState={{
-                            title: "No recent inspections recorded",
-                            description: "Logs will appear automatically when permits are scanned at checkpoints."
-                        }}
-                    />
-                </div>
+                />
             </div>
         </div>
         </LoadingLayout>

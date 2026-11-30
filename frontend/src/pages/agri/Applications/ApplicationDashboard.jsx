@@ -7,7 +7,7 @@ import StatusBadge from "../../../components/ui/StatusBadge";
 import { useApplication } from '../../../hooks/useApplications';
 import { useState, useMemo, useEffect } from "react";
 import DataTable from "../../../components/ui/DataTable";
-import KPICard from "../../../components/ui/KPICard";
+import KPICard, { KPIGrid } from "../../../components/ui/KPICard";
 
 const STATUS_FILTER_OPTIONS = [
     { value: 'ALL', label: 'All Permit Statuses' },
@@ -175,13 +175,14 @@ const ApplicationDashboard = () => {
             </div>
 
             {/* 2. Workflow Summary Cards (Clickable Filter Controls) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+            <KPIGrid cols={4} className="md:gap-6">
                 <KPICard
                     title="Needs Action"
                     value={summary.needsReview}
                     subtitle="Click to view unreviewed requests"
                     icon={AlertCircle}
-                    colorClass={`bg-red-50 text-red-600 ${activeFilter === 'NEEDS_REVIEW' ? 'ring-2 ring-red-600' : ''}`}
+                    tone="danger"
+                    active={activeFilter === 'NEEDS_REVIEW'}
                     onClick={() => setActiveFilter(activeFilter === 'NEEDS_REVIEW' ? 'ALL' : 'NEEDS_REVIEW')}
                 />
                 <KPICard
@@ -189,7 +190,8 @@ const ApplicationDashboard = () => {
                     value={summary.atHealthOffice}
                     subtitle="Click to view OPV pending"
                     icon={Clock}
-                    colorClass={`bg-blue-50 text-blue-600 ${activeFilter === 'OPV_REVIEW' ? 'ring-2 ring-blue-600' : ''}`}
+                    tone="info"
+                    active={activeFilter === 'OPV_REVIEW'}
                     onClick={() => setActiveFilter(activeFilter === 'OPV_REVIEW' ? 'ALL' : 'OPV_REVIEW')}
                 />
                 <KPICard
@@ -197,7 +199,8 @@ const ApplicationDashboard = () => {
                     value={summary.opvApproved}
                     subtitle="Click to review fees & issue permit"
                     icon={CheckCircle}
-                    colorClass={`bg-amber-50 text-amber-700 ${activeFilter === 'OPV_APPROVED' ? 'ring-2 ring-amber-600' : ''}`}
+                    tone="warning"
+                    active={activeFilter === 'OPV_APPROVED'}
                     onClick={() => setActiveFilter(activeFilter === 'OPV_APPROVED' ? 'ALL' : 'OPV_APPROVED')}
                 />
                 <KPICard
@@ -205,10 +208,11 @@ const ApplicationDashboard = () => {
                     value={summary.readyForPermit}
                     subtitle="Click to view finalized permits"
                     icon={CheckCircle}
-                    colorClass={`bg-green-50 text-green-600 ${activeFilter === 'READY' ? 'ring-2 ring-green-600' : ''}`}
+                    tone="success"
+                    active={activeFilter === 'READY'}
                     onClick={() => setActiveFilter(activeFilter === 'READY' ? 'ALL' : 'READY')}
                 />
-            </div>
+            </KPIGrid>
 
             {/* Search & Permit Status Filter Bar */}
             <div className="flex flex-col sm:flex-row gap-4 items-center justify-between pb-2">

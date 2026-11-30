@@ -1,6 +1,15 @@
 export const ACCOUNT_KEY = 'farmpass-active-account';
 
-export const accountSnapshot = () => localStorage.getItem(ACCOUNT_KEY);
+function readAccountCookie() {
+    const entry = document.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${ACCOUNT_KEY}=`));
+    return entry ? decodeURIComponent(entry.slice(ACCOUNT_KEY.length + 1)) : null;
+}
+
+function writeAccountCookie(marker) {
+    document.cookie = `${ACCOUNT_KEY}=${encodeURIComponent(JSON.stringify(marker))}; path=/; SameSite=Lax`;
+}
+
+export const accountSnapshot = () => readAccountCookie();
 export const activeAccount = () => {
     try { return JSON.parse(accountSnapshot()); } catch { return null; }
 };
@@ -17,18 +26,17 @@ export async function accountTransition(action) {
 }
 
 export function claimAccount(userId, expectedSnapshot) {
-    const current = activeAccount();
     if (accountSnapshot() !== expectedSnapshot) throw accountError();
-    if (current?.userId != null && String(current.userId) !== String(userId)) {
-        throw accountError('Another account is signed in in this browser. Sign out the current account before switching.');
-    }
-    const marker = current?.userId != null ? current : { userId, sessionId: crypto.randomUUID() };
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker));
+    const current = activeAccount();
+    const marker = current?.userId != null && String(current.userId) === String(userId)
+        ? current
+        : { userId, sessionId: crypto.randomUUID() };
+    writeAccountCookie(marker);
     return marker.sessionId;
 }
 
 export function endAccount() {
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ userId: null, sessionId: crypto.randomUUID() }));
+    writeAccountCookie({ userId: null, sessionId: crypto.randomUUID() });
 }
 
 export function matchesAccount(state) {
