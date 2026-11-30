@@ -91,7 +91,7 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
                                         )}
                                         {doc?.ocr_status === 'PROCESSED' && (
                                             <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80">
-                                                OCR Verified
+                                                OCR Processed
                                             </span>
                                         )}
                                     </div>

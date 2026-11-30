@@ -1,6 +1,6 @@
 from django.db import models
 from apps.api.models import User
-from apps.api.crypto import EncryptedCharField
+from apps.api.crypto import EncryptedCharField, file_sha256
 from apps.maps.models import Barangay
 from django.core.validators import FileExtensionValidator
 from django.utils import timezone
@@ -17,6 +17,26 @@ def validate_file_size(value):
         raise ValidationError("The maximum file size that can be uploaded is 10MB")
     else:
         return value
+
+def validate_file_content(value):
+    """Reject files whose bytes do not match their declared extension."""
+    ext = value.name.rsplit(".", 1)[-1].lower()
+    signatures = {
+        "pdf": b"%PDF-",
+        "jpg": b"\xff\xd8\xff",
+        "jpeg": b"\xff\xd8\xff",
+        "png": b"\x89PNG\r\n\x1a\n",
+    }
+    signature = signatures.get(ext)
+    if signature is None:
+        return value
+    value.open("rb")
+    header = value.read(1024)
+    value.seek(0)
+    if signature not in header:
+        raise ValidationError("File content does not match its extension.")
+    return value
+
 
 def document_id():
     '''
@@ -127,12 +147,34 @@ class SubmittedDocument(models.Model):
     file = models.FileField(upload_to='submitted_docs/', validators=[
         FileExtensionValidator(
             allowed_extensions=['pdf', 'jpg', 'jpeg', 'png']),
-        validate_file_size
+        validate_file_size,
+        validate_file_content,
         ])
     uploaded_at = models.DateTimeField(auto_now_add=True)
-    
+    sha256 = models.CharField(max_length=64, blank=True, editable=False)
+    reviewed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="reviewed_documents"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_sha256 = models.CharField(max_length=64, blank=True, editable=False)
+
     class Meta:
         unique_together = [('origin', 'document_type')]
+
+    def save(self, *args, **kwargs):
+        if self.file:
+            digest = file_sha256(self.file)
+            if digest != self.sha256:
+                self.sha256 = digest
+                self.reviewed_by = None
+                self.reviewed_at = None
+                self.reviewed_sha256 = ""
+                if kwargs.get("update_fields") is not None:
+                    kwargs["update_fields"] = set(kwargs["update_fields"]) | {
+                        "sha256", "reviewed_by", "reviewed_at", "reviewed_sha256"
+                    }
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Document → {self.get_document_type_display()} — Origin #{self.origin_id}"
