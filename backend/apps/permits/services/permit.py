@@ -206,6 +206,17 @@ def verify_permit(qr_token, user):
     if user.role == "Farmer" and application_instance.farmer != user:
         raise PermissionDenied("You do not have permission to access another farmer's permit.")
 
+    if (application_instance.status != models.PermitApplication.Status.RELEASED
+            or not issued_permit_instance.is_paid):
+        AuditTrail.objects.create(
+            who_performed=user,
+            what_performed=f"[FIELD INSPECTION] - Security QR Code scan failed for Application #{application_instance.application_id}. Result: NOT_RELEASED.",
+            when_performed=timezone.now(),
+        )
+        raise ValidationError({
+            "error": "This permit has not been released for transport."
+        })
+
     if issued_permit_instance.valid_until < timezone.now().date():
         # Audit failure
         AuditTrail.objects.create(

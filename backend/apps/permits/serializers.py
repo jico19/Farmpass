@@ -55,6 +55,7 @@ class SubmittedDocumentListSerializer(serializers.ModelSerializer):
         source="get_document_type_display", read_only=True
     )
     ocr = OCRValidationResultListSerializer(read_only=True)
+    is_reviewed = serializers.SerializerMethodField()
 
     class Meta:
         model = SubmittedDocument
@@ -65,7 +66,12 @@ class SubmittedDocumentListSerializer(serializers.ModelSerializer):
             "file",
             "ocr",
             "uploaded_at",
+            "is_reviewed",
+            "reviewed_at",
         ]
+
+    def get_is_reviewed(self, obj):
+        return bool(obj.reviewed_at)
 
 
 class SubmittedDocumentWriteSerializer(serializers.ModelSerializer):

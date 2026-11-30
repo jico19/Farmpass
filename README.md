@@ -13,7 +13,7 @@ FarmPass is an end-to-end digital governance and biosecurity platform for livest
 * **Document Upload & Pre-check:** Upload required clearances (Barangay Endorsement, CIS, Trader's Pass, Handler's License) with immediate deletion/replace capabilities.
 * **Application Tracker:** Visual stage-by-stage status tracker from submission to release.
 * **Flexible Payments:** Pay online via PayMongo (GCash, Maya, Cards) with an active countdown timer, or pay in person at MAO.
-* **Permit Download:** Download official PDF transport permits with unforgeable QR verification once payment is confirmed.
+* **Permit Download:** Download official PDF transport permits with a registry-checked QR token once payment is confirmed.
 
 ### 🏛️ 2. Municipal Agriculture Office (MAO) Portal (`/agri`)
 * **Document Verification Checklist:** Mandatory review gate requiring staff to inspect and verify uploaded documents before endorsement.
@@ -35,7 +35,7 @@ FarmPass is an end-to-end digital governance and biosecurity platform for livest
 
 ### 🛡️ 5. Roadside Inspector Portal (`/inspector`)
 * **Camera QR Scanner:** Scan driver and hauler QR permits directly from mobile browsers using `html5-qrcode`.
-* **Instant Manifest Verification:** Validate tamper-proof cryptographic tokens to verify origin, destination, vehicle plate, and permitted swine count.
+* **Instant Manifest Verification:** Check the permit's QR token against the municipal registry to confirm origin, destination, vehicle plate, and permitted swine count.
 * **Inspection History:** Maintain inspection timestamps and checkpoint records across transit corridors.
 
 ---
@@ -58,7 +58,7 @@ FarmPass is an end-to-end digital governance and biosecurity platform for livest
 5. MAO confirms its records review and reference; worker generates the MAO Certificate
        │
        ▼
-6. MAO issues the permit; payment and release (ReportLab PDFs with cryptographic QR)
+6. MAO issues the permit; payment and release (ReportLab PDFs with QR token)
        │
        ▼
 7. Roadside Verification (Inspectors scan QR at quarantine checkpoints)
@@ -75,7 +75,7 @@ FarmPass is an end-to-end digital governance and biosecurity platform for livest
 * **Authentication:** SimpleJWT (custom token claims for role and barangay scoping)
 * **Document Extraction (OCR):** OCR.space Engine 2 pipeline and Philippine regulatory parsers
 * **AI & Analytics:** Google Gemini 2.5 Flash REST API (`insights_engine.py`) with deterministic fallback
-* **PDF & Security:** ReportLab PDF generator + signed verification tokens + QR code generation
+* **PDF & Security:** ReportLab PDF generator + role-gated document verification workflow + QR token lookup
 * **Integrations:** PayMongo API (e-wallets/cards), Android SMS Gateway
 
 ### Frontend
@@ -183,7 +183,7 @@ capstoneV2/
 │   │   ├── api/          # Custom User, authentication, notifications, audit trail
 │   │   ├── dashboard/    # Gemini 2.5 Flash insights engine, executive KPIs
 │   │   ├── documents/    # Generated PDF permits and file storage
-│   │   ├── inspector/    # Checkpoint scans and cryptographic QR verification
+│   │   ├── inspector/    # Checkpoint scans and QR token verification
 │   │   ├── maps/         # Barangay boundaries, hog census surveys, density aggregations
 │   │   ├── ocr/          # OCR.space pipeline and regulatory parsers
 │   │   ├── payment/      # PayMongo checkout, payment countdowns, cash logs

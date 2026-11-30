@@ -47,7 +47,7 @@ const DocumentList = ({ documents, fixData, documentView, viewedDocIds = [] }) =
             {documents.map((doc) => {
                 const hasOcr = doc.ocr != null;
                 const needsReview = hasOcr && (doc.ocr.status === 'MANUAL' || doc.ocr.status === 'FAILED');
-                const isViewed = viewedDocIds.includes(doc.id);
+                const isViewed = doc.is_generated || viewedDocIds.includes(doc.id);
 
                 // Determine badge and status styles based on the document state
                 let stateStyles = {

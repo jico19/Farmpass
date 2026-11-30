@@ -112,8 +112,16 @@ class TestPermitWorkflow:
         application = PermitApplication.objects.get(id=app_id)
         assert application.status == PermitApplication.Status.SUBMITTED
 
-        # 2. Agri Approve Application
+        # MAO staff must record a review of every uploaded document first.
         api_client.force_authenticate(user=agri_user)
+        from apps.permits.models import SubmittedDocument
+        for doc in SubmittedDocument.objects.filter(origin__application_id=app_id):
+            review_resp = api_client.post(
+                reverse('submitteddocument-review', kwargs={'pk': doc.pk})
+            )
+            assert review_resp.status_code == 200
+
+        # 2. Agri Approve Application
         url = reverse('permitapplication-approve', kwargs={'pk': app_id})
         response = api_client.post(url, {'remarks': 'Documents clear'})
         assert response.status_code == 200

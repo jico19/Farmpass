@@ -175,6 +175,15 @@ def approve_application(application, user, remarks):
                 f"Cannot approve application: status already changed to '{app_locked.status}'."
             )
 
+        unreviewed = [
+            doc for doc in models.SubmittedDocument.objects.filter(origin__application=app_locked)
+            if not doc.reviewed_at or doc.reviewed_sha256 != doc.sha256
+        ]
+        if unreviewed:
+            raise ValidationError(
+                "All attached documents must be reviewed by MAO staff before approval."
+            )
+
         # Ensure AIC number and issue timestamp on application
         if not app_locked.aic_number:
             from .numbers import get_aic_number

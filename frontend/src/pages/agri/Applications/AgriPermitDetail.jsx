@@ -23,7 +23,6 @@ const AgriPermitDetail = () => {
     const [activeModal, setActiveModal] = useState(null)
     const [ocrID, setOcrID] = useState(0)
     const [docID, setDocID] = useState(0)
-    const [viewedDocIds, setViewedDocIds] = useState([])
     const [isIssuingPermit, setIsIssuingPermit] = useState(false)
     const [confirmModal, setConfirmModal] = useState(null)
 
@@ -35,6 +34,9 @@ const AgriPermitDetail = () => {
     const application = applicationData || {};
     const { mutate: updateOCR } = useOCRUpdate();
     const query = useQueryClient()
+    const reviewableDocs = (application?.all_documents || []).filter(d => d.file && !d.is_generated);
+    const reviewedDocIds = reviewableDocs.filter(d => d.is_reviewed).map(d => d.id);
+    const unreviewedDocs = reviewableDocs.filter(d => !d.is_reviewed);
     const {
         data: feeConfig,
         isFetching: isLoadingFees,
@@ -60,20 +62,28 @@ const AgriPermitDetail = () => {
         </div>
     );
 
+    const markReviewed = async (doc_id) => {
+        if (!doc_id || reviewedDocIds.includes(doc_id)) return;
+        try {
+            await api.post(`/document/${doc_id}/review/`);
+            query.invalidateQueries({ queryKey: ['application'] });
+        } catch {
+            toast.error("Review not saved", {
+                description: "The document review could not be recorded. Please try again."
+            });
+        }
+    }
+
     const fixDataHandler = ({ ocr_id, doc_id }) => {
         setOcrID(ocr_id)
         setDocID(doc_id)
-        if (doc_id && !viewedDocIds.includes(doc_id)) {
-            setViewedDocIds((prev) => [...prev, doc_id]);
-        }
+        markReviewed(doc_id)
         setActiveModal('ocr')
     }
 
     const viewDocument = (doc_id) => {
         setDocID(doc_id)
-        if (doc_id && !viewedDocIds.includes(doc_id)) {
-            setViewedDocIds((prev) => [...prev, doc_id]);
-        }
+        markReviewed(doc_id)
         setActiveModal('view')
     }
 
@@ -90,12 +100,9 @@ const AgriPermitDetail = () => {
     }
 
     const approveHandler = (data) => {
-        const allDocs = application?.all_documents || [];
-        const unviewedDocs = allDocs.filter(d => d.file && !viewedDocIds.includes(d.id));
-
-        if (unviewedDocs.length > 0) {
+        if (unreviewedDocs.length > 0) {
             toast.error("Document Review Required", {
-                description: `Please view and verify all ${allDocs.length} attached documents before approving. (${unviewedDocs.length} unreviewed document remaining)`
+                description: `Please review all ${reviewableDocs.length} attached documents before approving. (${unreviewedDocs.length} unreviewed document remaining)`
             });
             return Promise.reject(new Error("Unreviewed documents remaining"));
         }
@@ -303,12 +310,12 @@ const AgriPermitDetail = () => {
                             <div className="space-y-0.5">
                                 <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">MAO Document Review Checklist</span>
                                 <span className="text-xs font-semibold text-stone-800">
-                                    {viewedDocIds.length} of {application?.all_documents?.length || 0} attached documents reviewed/fixed
+                                    {reviewedDocIds.length} of {reviewableDocs.length} attached documents reviewed
                                 </span>
                             </div>
-                            {viewedDocIds.length >= (application?.all_documents?.length || 1) ? (
+                            {reviewedDocIds.length === reviewableDocs.length && reviewableDocs.length > 0 ? (
                                 <span className="px-3 py-1 bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-semibold rounded-md w-fit">
-                                    ✓ All Documents Verified / Fixed
+                                    ✓ All Documents Reviewed
                                 </span>
                             ) : (
                                 <span className="px-3 py-1 bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-semibold rounded-md w-fit">
@@ -317,15 +324,15 @@ const AgriPermitDetail = () => {
                             )}
                         </div>
 
-                        <DocumentList documents={application?.all_documents} fixData={fixDataHandler} documentView={viewDocument} viewedDocIds={viewedDocIds} />
+                        <DocumentList documents={application?.all_documents} fixData={fixDataHandler} documentView={viewDocument} viewedDocIds={reviewedDocIds} />
                     </section>
 
                     {application.status === 'MANUAL' || application.status === 'OCR_VALIDATED' ? (
                         <ApprovalControls
                             onApprove={approveHandler}
                             onReject={rejectHandler}
-                            isAllDocsViewed={(application?.all_documents || []).filter(d => d.file && !viewedDocIds.includes(d.id)).length === 0}
-                            unviewedCount={(application?.all_documents || []).filter(d => d.file && !viewedDocIds.includes(d.id)).length}
+                            isAllDocsViewed={unreviewedDocs.length === 0}
+                            unviewedCount={unreviewedDocs.length}
                         />
                     ) : null}
 

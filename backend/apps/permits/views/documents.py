@@ -1,7 +1,10 @@
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError, PermissionDenied
+from django.utils import timezone
 from apps.api.base import BaseModelViewSet
+from apps.api.models import AuditTrail
 from .. import models, serializers
 
 class SubmittedDocumentViewSet(BaseModelViewSet):
@@ -101,6 +104,33 @@ class SubmittedDocumentViewSet(BaseModelViewSet):
             except models.PermitApplication.DoesNotExist:
                 return Response({"error": "Document not found"}, status=status.HTTP_404_NOT_FOUND)
         return super().retrieve(request, *args, **kwargs)
+
+    @action(detail=True, methods=["post"])
+    def review(self, request, pk=None):
+        if request.user.role not in ("Agri", "Admin"):
+            raise PermissionDenied("Only MAO staff can verify documents.")
+
+        doc = self.get_object()
+        doc.reviewed_by = request.user
+        doc.reviewed_at = timezone.now()
+        doc.reviewed_sha256 = doc.sha256
+        doc.save(update_fields=["reviewed_by", "reviewed_at", "reviewed_sha256"])
+
+        AuditTrail.objects.create(
+            who_performed=request.user,
+            action_type=AuditTrail.ActionType.VERIFY,
+            what_performed=(
+                f"[DOCUMENT VERIFICATION] - Application #{doc.origin.application.application_id} "
+                f"{doc.get_document_type_display()} reviewed by {request.user.username} "
+                f"(SHA-256 {doc.reviewed_sha256[:12]})."
+            ),
+            when_performed=timezone.now(),
+        )
+        return Response(
+            serializers.SubmittedDocumentListSerializer(
+                doc, context=self.get_serializer_context()
+            ).data
+        )
 
     def perform_update(self, serializer):
         doc = self.get_object()

@@ -13,11 +13,11 @@ def api_client():
 
 @pytest.fixture
 def inspector_user(db):
-    return User.objects.create_user(username='inspector1', password='password', role='Inspector', phone_no='09555555555')
+    return User.objects.create_user(username='inspector1', password='password', role='Inspector', email='inspector1@example.com', phone_no='09555555555')
 
 @pytest.fixture
 def farmer_user(db):
-    return User.objects.create_user(username='farmer_insp', password='password', role='Farmer', phone_no='09666666666')
+    return User.objects.create_user(username='farmer_insp', password='password', role='Farmer', email='farmer_insp@example.com', phone_no='09666666666')
 
 @pytest.mark.django_db
 class TestInspectorWorkflow:
@@ -38,6 +38,7 @@ class TestInspectorWorkflow:
             issued_by=inspector_user, 
             qr_token=token,
             permit_number='TEST-123',
+            is_paid=True,
             valid_until=future_date + timedelta(days=3)
         )
 

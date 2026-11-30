@@ -425,7 +425,7 @@ def generate_permit_pdf(permit_application_id, current_attempt=1):
                     [
                         Paragraph("<b>SECURE FIELD INSPECTION QR VERIFICATION</b>", qr_title_style),
                         Paragraph(
-                            "This permit is cryptographically protected and registered with the FarmPass municipal livestock transport tracking system.",
+                            "This permit is registered with the FarmPass municipal livestock transport tracking system; its token is verified against that registry.",
                             qr_notice_style
                         ),
                         Paragraph(
@@ -433,7 +433,7 @@ def generate_permit_pdf(permit_application_id, current_attempt=1):
                             qr_notice_style
                         ),
                         Paragraph(
-                            f"<b>SECURITY TOKEN:</b> {html.escape(str(issued_permit.qr_token))}",
+                            f"<b>VERIFICATION TOKEN:</b> {html.escape(str(issued_permit.qr_token))}",
                             token_style
                         ),
                     ]

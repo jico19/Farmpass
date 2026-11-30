@@ -10,6 +10,16 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives import padding
 
 
+def file_sha256(file):
+    """SHA-256 of a file's bytes, leaving the file cursor where it was."""
+    digest = hashlib.sha256()
+    file.open("rb")
+    for chunk in file.chunks():
+        digest.update(chunk)
+    file.seek(0)
+    return digest.hexdigest()
+
+
 def _get_encryption_keys():
     """
     Returns (fernet_instance, aes_key, hmac_key) derived from settings.FIELD_ENCRYPTION_KEY
