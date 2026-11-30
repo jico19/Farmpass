@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import Pagination from '../../../components/ui/Pagination';
 import AuditDetailModal from '../../../components/ui/AuditDetailModal';
+import { KPICard, KPIGrid } from '../../../components/ui/KPICard';
 import { formatDate, formatRelativeTime } from '../../../lib/utils';
 
 /**
@@ -252,67 +253,41 @@ const AuditTrailPage = () => {
             </div>
 
             {/* Audit Statistics KPI Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-stone-200 p-5 rounded-xl shadow-xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
-                            Total Records
-                        </p>
-                        <p className="text-2xl font-black text-stone-900 mt-1">
-                            {isLoading ? <Skeleton width="5ch" /> : stats.total.toLocaleString()}
-                        </p>
-                        <p className="text-[10px] text-stone-400 mt-0.5">Lifetime system traces</p>
-                    </div>
-                    <div className="p-3 bg-stone-50 border border-stone-200 text-stone-600 rounded-lg">
-                        <History size={20} />
-                    </div>
-                </div>
-
-                <div className="bg-white border border-stone-200 p-5 rounded-xl shadow-xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
-                            Logged Today
-                        </p>
-                        <p className="text-2xl font-black text-emerald-700 mt-1">
-                            {isLoading ? <Skeleton width="5ch" /> : stats.today.toLocaleString()}
-                        </p>
-                        <p className="text-[10px] text-stone-400 mt-0.5">Current 24h activity</p>
-                    </div>
-                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg">
-                        <Activity size={20} />
-                    </div>
-                </div>
-
-                <div className="bg-white border border-stone-200 p-5 rounded-xl shadow-xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
-                            Active Actors
-                        </p>
-                        <p className="text-2xl font-black text-stone-900 mt-1">
-                            {isLoading ? <Skeleton width="5ch" /> : stats.actors}
-                        </p>
-                        <p className="text-[10px] text-stone-400 mt-0.5">Distinct user origins</p>
-                    </div>
-                    <div className="p-3 bg-blue-50 border border-blue-200 text-blue-700 rounded-lg">
-                        <Users size={20} />
-                    </div>
-                </div>
-
-                <div className="bg-white border border-stone-200 p-5 rounded-xl shadow-xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
-                            Primary Activity
-                        </p>
-                        <p className="text-base font-black text-stone-900 mt-1 truncate max-w-[150px]" title={isLoading ? <Skeleton width="5ch" /> : stats.topCategory}>
-                            {isLoading ? <Skeleton width="5ch" /> : stats.topCategory}
-                        </p>
-                        <p className="text-[10px] text-stone-400 mt-0.5">Most frequent category</p>
-                    </div>
-                    <div className="p-3 bg-purple-50 border border-purple-200 text-purple-700 rounded-lg">
-                        <Layers size={20} />
-                    </div>
-                </div>
-            </div>
+            <KPIGrid cols={4}>
+                <KPICard
+                    title="Total Records"
+                    value={stats.total.toLocaleString()}
+                    subtitle="Lifetime system traces"
+                    icon={History}
+                    tone="neutral"
+                    loading={isLoading}
+                />
+                <KPICard
+                    title="Logged Today"
+                    value={stats.today.toLocaleString()}
+                    subtitle="Current 24h activity"
+                    icon={Activity}
+                    tone="success"
+                    loading={isLoading}
+                />
+                <KPICard
+                    title="Active Actors"
+                    value={stats.actors}
+                    subtitle="Distinct user origins"
+                    icon={Users}
+                    tone="info"
+                    loading={isLoading}
+                />
+                <KPICard
+                    title="Primary Activity"
+                    value={stats.topCategory}
+                    subtitle="Most frequent category"
+                    icon={Layers}
+                    colorClass="bg-purple-50 border-purple-200/70 text-purple-700"
+                    valueSize="compact"
+                    loading={isLoading}
+                />
+            </KPIGrid>
 
             {/* Filter & Search Toolbar */}
             <div className="bg-white border border-stone-200 p-5 space-y-4 rounded-xl shadow-xs">

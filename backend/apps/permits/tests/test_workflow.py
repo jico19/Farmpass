@@ -100,6 +100,8 @@ class TestPermitWorkflow:
             'purpose': 'Slaughter',
             'origins[0][barangay]': barangay.id,
             'origins[0][number_of_pigs]': 5,
+            'origins[0][source_farmer_name]': 'Mang Tomas',
+            'origins[0][source_phone_no]': '09123456789',
             'traders_pass': get_fresh_file(),
             'handlers_license': get_fresh_file(),
             'transport_carrier_reg': get_fresh_file(),
@@ -166,6 +168,8 @@ class TestPermitWorkflow:
             'origins[0][id]': application.origins.first().id,
             'origins[0][barangay]': barangay.id,
             'origins[0][number_of_pigs]': 5,
+            'origins[0][source_farmer_name]': 'Mang Tomas',
+            'origins[0][source_phone_no]': '09123456789',
         }
         response = api_client.post(url, data, format='multipart')
         assert response.status_code == 200

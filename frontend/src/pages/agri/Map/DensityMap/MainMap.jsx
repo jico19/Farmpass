@@ -80,29 +80,29 @@ const MainMap = forwardRef(function MainMap({
                 </Map>
 
                 {unavailableMessage && (
-                    <div role="status" className="absolute top-3 left-3 right-14 z-10 rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-700 shadow-sm">
+                    <div role="status" className="absolute top-3 left-3 right-14 z-10 max-w-md rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 shadow-sm">
                         {unavailableMessage}
                     </div>
                 )}
 
-                <div className="absolute right-3 bottom-9 z-10 w-[204px] max-w-[calc(100%-80px)]">
+                <div className="absolute right-3 bottom-9 z-10 w-[220px] max-w-[calc(100%-80px)]">
                     <AnimatedPopover id={legendId} open={legendOpen}
-                        className="absolute right-0 bottom-full mb-1.5 w-full rounded-xl border border-stone-200 bg-white p-1.5 shadow-sm">
-                        <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-1.5 py-1.5">
-                            <p className="text-[11px] font-semibold text-stone-700">
+                        className="absolute right-0 bottom-full mb-1.5 w-full rounded-xl border border-stone-200 bg-white p-2 shadow-sm">
+                        <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-1 pb-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
                                 {activeMapLayer === 'density' ? 'Population tiers' : activeMapLayer === 'transport' ? 'Pigs transported' : 'Population change'}
                             </p>
                             {isFiltered && onResetDensityFilters && (
                                 <button
                                     type="button"
                                     onClick={onResetDensityFilters}
-                                    className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-green-700 hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700"
+                                    className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-green-700 transition-colors hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700"
                                 >
                                     Show all
                                 </button>
                             )}
                         </div>
-                        <div className="max-h-[min(260px,34dvh)] space-y-0.5 overflow-y-auto pt-1">
+                        <div className="max-h-[min(260px,34dvh)] space-y-0.5 overflow-y-auto pt-1.5">
                             {LEGENDS[activeMapLayer].map(([name, range, color], index) => {
                                 const isActive = activeFilters.includes(name);
                                 const label = name === 'None' ? 'Zero' : name;
@@ -117,7 +117,7 @@ const MainMap = forwardRef(function MainMap({
                                             className={`flex min-h-10 md:min-h-7 w-full items-center gap-2 rounded-md border px-1.5 py-1 text-left text-[11px] transition-[color,background-color,border-color] duration-150 ease-[var(--ease-smooth)] motion-reduce:transition-none motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-green-700 ${
                                                 isActive
                                                     ? 'border-transparent bg-white text-stone-800 hover:bg-stone-50'
-                                                    : 'border-transparent bg-white text-stone-500 hover:bg-stone-50'
+                                                    : 'border-transparent bg-white text-stone-400 hover:bg-stone-50'
                                             }`}
                                         >
                                             <span
@@ -129,8 +129,8 @@ const MainMap = forwardRef(function MainMap({
                                             >
                                                 {isActive && <Check size={10} strokeWidth={3} className={isLightSwatch ? 'text-stone-900' : 'text-white'} />}
                                             </span>
-                                            <span className={`flex-1 truncate font-medium ${isActive ? 'text-stone-800' : 'text-stone-600'}`}>{label}</span>
-                                            <span className="shrink-0 text-[11px] tabular-nums text-stone-600">{range}</span>
+                                            <span className={`flex-1 truncate font-medium ${isActive ? 'text-stone-800' : 'text-stone-500'}`}>{label}</span>
+                                            <span className="shrink-0 text-[11px] tabular-nums text-stone-500">{range}</span>
                                         </button>
                                     );
                                 }
@@ -138,7 +138,7 @@ const MainMap = forwardRef(function MainMap({
                                     <div key={index} className="flex min-h-7 items-center gap-2 px-1.5 py-0.5 text-[11px] text-stone-800">
                                         <span className="size-3 shrink-0 rounded-sm border border-stone-300" style={{ backgroundColor: color }} />
                                         <span className="flex-1 truncate font-medium">{label}</span>
-                                        <span className="shrink-0 text-[11px] tabular-nums text-stone-600">{range}</span>
+                                        <span className="shrink-0 text-[11px] tabular-nums text-stone-500">{range}</span>
                                     </div>
                                 );
                             })}

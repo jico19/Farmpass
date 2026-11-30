@@ -1,4 +1,4 @@
-import { ACCOUNT_KEY, accountSnapshot, activeAccount, accountTransition, claimAccount, endAccount, matchesAccount } from '../lib/browserAccount';
+import { accountSnapshot, accountTransition, claimAccount, endAccount, matchesAccount } from '../lib/browserAccount';
 import { connectionMessage, isOffline } from '../lib/connection';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -12,7 +12,6 @@ const useAuthStore = create(
             refresh: null,
             isAuthenticated: false,
             sessionId: null,
-            browserAccountActive: activeAccount()?.userId != null,
 
             // Login Action
             login: async (credentials) => {
@@ -36,7 +35,6 @@ const useAuthStore = create(
                         const sessionId = claimAccount(user.id, snapshot);
                         set({
                             sessionId,
-                            browserAccountActive: true,
                             user: user,
                             access: res.data.access,
                             refresh: res.data.refresh,
@@ -102,7 +100,7 @@ const useAuthStore = create(
                 } catch {
                     // ignore
                 }
-                set({ user: null, access: null, refresh: null, isAuthenticated: false, sessionId: null, browserAccountActive: activeAccount()?.userId != null });
+                set({ user: null, access: null, refresh: null, isAuthenticated: false, sessionId: null });
                 sessionStorage.removeItem('auth-context');
             },
         }),
@@ -116,13 +114,9 @@ const useAuthStore = create(
 function reconcileAccount() {
     const state = useAuthStore.getState();
     if (state.access && !matchesAccount(state)) state.clearSession();
-    useAuthStore.setState({ browserAccountActive: activeAccount()?.userId != null });
 }
 
 reconcileAccount();
-window.addEventListener('storage', (event) => {
-    if (event.key === ACCOUNT_KEY || event.key === null) reconcileAccount();
-});
 window.addEventListener('pageshow', reconcileAccount);
 window.addEventListener('focus', reconcileAccount);
 document.addEventListener('visibilitychange', reconcileAccount);

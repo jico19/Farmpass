@@ -17,6 +17,7 @@ import {
   Receipt,
 } from "lucide-react";
 import DataTable from "../../../components/ui/DataTable";
+import { KPICard, KPIGrid } from "../../../components/ui/KPICard";
 import TransactionDetailModal from "./TransactionDetailModal";
 
 /**
@@ -47,7 +48,7 @@ const AgriPaymentPage = () => {
   });
 
   // Fetch comprehensive aggregate statistics across the entire ledger
-  const { data: statsData } = usePaymentStats();
+  const { data: statsData, isLoading: isStatsLoading } = usePaymentStats();
 
   const payments = data?.results || [];
   const count = data?.count || 0;
@@ -224,117 +225,67 @@ const AgriPaymentPage = () => {
       </div>
 
       {/* 2. KPI Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Remitted Collections */}
-        <div 
+      <KPIGrid cols={4}>
+        <KPICard
+          title="Total Remitted Collections"
+          prefix="₱"
+          value={(statsData?.total_collected || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          icon={DollarSign}
+          tone="success"
+          loading={isStatsLoading}
+          active={statusFilter === 'ALL' && methodFilter === 'ALL'}
           onClick={() => { setStatusFilter("ALL"); setMethodFilter("ALL"); setOffset(0); }}
-          className={`card-interactive rounded-xl border bg-white p-5 space-y-3 cursor-pointer transition-all ${
-            statusFilter === 'ALL' && methodFilter === 'ALL'
-              ? 'border-emerald-600 ring-1 ring-emerald-500/30 bg-emerald-50/10 shadow-xs'
-              : 'border-stone-200 hover:border-stone-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-              Total Remitted Collections
+          subtitle={
+            <span className="flex items-center gap-1.5">
+              <Building size={12} className="text-stone-400 shrink-0" />
+              <span className="truncate">Municipal Regulatory Trust Fund</span>
             </span>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
-              <DollarSign size={16} />
-            </div>
-          </div>
-          <div>
-            <p className="text-2xl font-bold font-mono text-stone-900 tracking-tight">
-              ₱{(statsData?.total_collected || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </p>
-            <p className="text-[11px] font-medium text-stone-500 mt-1 flex items-center gap-1.5">
-              <Building size={12} className="text-stone-400" /> Municipal Regulatory Trust Fund
-            </p>
-          </div>
-        </div>
+          }
+        />
 
-        {/* Cleared Transactions */}
-        <div 
+        <KPICard
+          title="Cleared Transactions"
+          value={(statsData?.total_cleared || 0).toLocaleString()}
+          suffix="cleared"
+          icon={CheckCircle2}
+          tone="success"
+          loading={isStatsLoading}
+          active={statusFilter === 'SUCCESS'}
           onClick={() => { setStatusFilter("SUCCESS"); setOffset(0); }}
-          className={`card-interactive rounded-xl border bg-white p-5 space-y-3 cursor-pointer transition-all ${
-            statusFilter === 'SUCCESS'
-              ? 'border-emerald-600 ring-1 ring-emerald-500/30 bg-emerald-50/10 shadow-xs'
-              : 'border-stone-200 hover:border-stone-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-              Cleared Transactions
-            </span>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
-              <CheckCircle2 size={16} />
-            </div>
-          </div>
-          <div>
-            <p className="text-2xl font-bold font-mono text-stone-900 tracking-tight">
-              {(statsData?.total_cleared || 0).toLocaleString()} <span className="text-xs font-normal text-stone-400">cleared</span>
-            </p>
-            <p className="text-[11px] font-medium text-emerald-700 mt-1">
-              100% Electronic Reconciliation
-            </p>
-          </div>
-        </div>
+          subtitle="100% Electronic Reconciliation"
+          subtitleTone="tone"
+        />
 
-        {/* Digital Payment Channels */}
-        <div 
+        <KPICard
+          title="Digital Gateways (PayMongo)"
+          value={(statsData?.digital_count || 0).toLocaleString()}
+          suffix="payments"
+          icon={CreditCard}
+          tone="info"
+          loading={isStatsLoading}
+          active={methodFilter !== 'ALL'}
           onClick={() => { setMethodFilter("ALL"); setOffset(0); }}
-          className={`card-interactive rounded-xl border bg-white p-5 space-y-3 cursor-pointer transition-all ${
-            methodFilter !== 'ALL'
-              ? 'border-blue-600 ring-1 ring-blue-500/30 bg-blue-50/10 shadow-xs'
-              : 'border-stone-200 hover:border-stone-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-              Digital Gateways (PayMongo)
-            </span>
-            <div className="p-2.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-100">
-              <CreditCard size={16} />
-            </div>
-          </div>
-          <div>
-            <p className="text-2xl font-bold font-mono text-stone-900 tracking-tight">
-              {(statsData?.digital_count || 0).toLocaleString()} <span className="text-xs font-normal text-stone-400">payments</span>
-            </p>
-            <div className="flex items-center gap-2 mt-1 text-[11px] font-medium text-stone-500">
+          subtitle={
+            <div className="flex items-center gap-2">
               <span>QR Ph: {statsData?.methods?.qrph || 0}</span>
               <span>•</span>
               <span>GCash: {statsData?.methods?.gcash || 0}</span>
             </div>
-          </div>
-        </div>
+          }
+        />
 
-        {/* Pending Verification */}
-        <div 
+        <KPICard
+          title="Pending / In Progress"
+          value={(statsData?.pending_count || 0).toLocaleString()}
+          suffix="records"
+          icon={Clock}
+          tone="warning"
+          loading={isStatsLoading}
+          active={statusFilter === 'PENDING'}
           onClick={() => { setStatusFilter("PENDING"); setOffset(0); }}
-          className={`card-interactive rounded-xl border bg-white p-5 space-y-3 cursor-pointer transition-all ${
-            statusFilter === 'PENDING'
-              ? 'border-amber-600 ring-1 ring-amber-500/30 bg-amber-50/10 shadow-xs'
-              : 'border-stone-200 hover:border-stone-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-              Pending / In Progress
-            </span>
-            <div className="p-2.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-100">
-              <Clock size={16} />
-            </div>
-          </div>
-          <div>
-            <p className="text-2xl font-bold font-mono text-stone-900 tracking-tight">
-              {(statsData?.pending_count || 0).toLocaleString()} <span className="text-xs font-normal text-stone-400">records</span>
-            </p>
-            <p className="text-[11px] font-medium text-stone-500 mt-1">
-              Awaiting Cashier or Gateway Callback
-            </p>
-          </div>
-        </div>
-      </div>
+          subtitle="Awaiting Cashier or Gateway Callback"
+        />
+      </KPIGrid>
 
       {/* 3. Filter & Search Controls */}
       <div className="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4 shadow-xs">

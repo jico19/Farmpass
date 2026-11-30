@@ -1,62 +1,159 @@
+import React from 'react';
 import Skeleton from 'react-loading-skeleton';
 import { useContentLoading } from './loadingContext';
-import React from 'react';
+
+const TONE_STYLES = {
+    neutral: {
+        icon: 'bg-stone-50 text-stone-600 border-stone-200/80',
+        activeCard: 'border-stone-800 ring-1 ring-stone-800/20 bg-stone-50/40',
+        subtitle: 'text-stone-600',
+    },
+    success: {
+        icon: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+        activeCard: 'border-emerald-600 ring-1 ring-emerald-500/30 bg-emerald-50/15',
+        subtitle: 'text-emerald-700',
+    },
+    warning: {
+        icon: 'bg-amber-50 text-amber-700 border-amber-200/70',
+        activeCard: 'border-amber-600 ring-1 ring-amber-500/30 bg-amber-50/15',
+        subtitle: 'text-amber-700',
+    },
+    danger: {
+        icon: 'bg-red-50 text-red-600 border-red-200/70',
+        activeCard: 'border-red-600 ring-1 ring-red-500/30 bg-red-50/15',
+        subtitle: 'text-red-700',
+    },
+    info: {
+        icon: 'bg-blue-50 text-blue-700 border-blue-200/70',
+        activeCard: 'border-blue-600 ring-1 ring-blue-500/30 bg-blue-50/15',
+        subtitle: 'text-blue-700',
+    },
+};
+
+const GRID_COLS = {
+    2: 'grid-cols-1 sm:grid-cols-2',
+    3: 'grid-cols-1 sm:grid-cols-3',
+    4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+};
 
 /**
- * Farmer-Friendly & Executive Info Card (KPICard)
- * Fully responsive for mobile (phones, 2-col grids) and desktop dashboards.
- * Strictly adheres to FarmPass Design System 2.0 (stone neutrals, flat UI, sharp edges).
+ * Responsive grid wrapper for KPICard rows.
+ * Reflows across mobile, tablet, and desktop breakpoints.
  */
-const KPICard = ({ title, value, subtitle, icon: Icon, colorClass, isPercent, onClick }) => {
-    const isLoading = useContentLoading();
-    const handleClick = isLoading ? undefined : onClick;
+export const KPIGrid = ({ cols = 4, className = '', children }) => {
+    const colClass = GRID_COLS[cols] || GRID_COLS[4];
     return (
-        <div 
+        <div className={`grid ${colClass} gap-3.5 sm:gap-4 ${className}`}>
+            {children}
+        </div>
+    );
+};
+
+/**
+ * Standardized KPI Card for FarmPass dashboards and operational pages.
+ * Supports semantic tones, active filter states, prefix/suffix formatting,
+ * explicit or context-based loading skeletons, and rich footer subtitles.
+ */
+export const KPICard = ({
+    title,
+    value,
+    prefix,
+    suffix,
+    isPercent = false,
+    subtitle,
+    subtitleTone = 'default',
+    icon: Icon,
+    tone = 'neutral',
+    colorClass,
+    active = false,
+    loading,
+    onClick,
+    valueSize = 'default',
+    className = '',
+}) => {
+    const inheritedLoading = useContentLoading();
+    const isLoading = loading ?? inheritedLoading;
+    const handleClick = isLoading ? undefined : onClick;
+
+    const toneStyle = TONE_STYLES[tone] || TONE_STYLES.neutral;
+    const resolvedSuffix = suffix ?? (isPercent ? '%' : undefined);
+    const iconClasses = colorClass || toneStyle.icon;
+    const cardStateClasses = active ? toneStyle.activeCard : 'border-stone-200';
+    const subtitleColorClass = subtitleTone === 'tone' ? toneStyle.subtitle : 'text-stone-500';
+    const valueSizeClass =
+        valueSize === 'compact'
+            ? 'text-lg sm:text-xl font-bold'
+            : 'text-2xl sm:text-3xl font-bold tabular-nums';
+
+    return (
+        <div
             onClick={handleClick}
-            onKeyDown={handleClick ? (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    handleClick(event);
-                }
-            } : undefined}
-            role={handleClick ? "button" : undefined}
+            onKeyDown={
+                handleClick
+                    ? (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              handleClick(event);
+                          }
+                      }
+                    : undefined
+            }
+            role={handleClick ? 'button' : undefined}
             tabIndex={handleClick ? 0 : undefined}
+            aria-pressed={handleClick ? active : undefined}
             aria-disabled={onClick && isLoading ? true : undefined}
-            className={`group bg-white border border-stone-200 p-3.5 sm:p-5 md:p-6 flex flex-col justify-between min-h-[100px] sm:min-h-[130px] rounded-xl shadow-xs relative overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700 ${
+            className={`group bg-white border rounded-xl p-4 sm:p-5 flex flex-col justify-between min-h-[112px] sm:min-h-[126px] shadow-xs relative overflow-hidden transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700 ${cardStateClasses} ${
                 handleClick ? 'cursor-pointer ui-card' : 'ui-card-static'
-            }`}
+            } ${className}`}
         >
-            {/* Top Section: Title, Value & Icon */}
-            <div className="flex justify-between items-start gap-2 relative z-10">
-                <div className="space-y-1 min-w-0 flex-1">
-                    <p className="text-[9px] sm:text-[10px] font-black text-stone-400 uppercase tracking-widest leading-none truncate">
-                        {title}
-                    </p>
-                    <div className="flex items-baseline gap-1 mt-0.5">
-                        <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black text-stone-800 tracking-tight leading-none truncate">
-                            {isLoading ? <Skeleton width="3ch" /> : value}
-                            {!isLoading && isPercent && <span className="text-sm sm:text-lg ml-0.5 text-stone-400 font-bold">%</span>}
-                        </h3>
-                    </div>
-                </div>
-                
-                {/* Responsive Square Icon Container */}
+            {/* Header: Label & Icon */}
+            <div className="flex items-start justify-between gap-3">
+                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest leading-snug pt-0.5">
+                    {title}
+                </p>
+
                 {Icon && (
-                    <div className={`ui-card-icon p-2 sm:p-3 rounded-lg border border-current/10 flex items-center justify-center shrink-0 ${colorClass || 'bg-stone-50 text-stone-500'}`}>
-                        <Icon className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
+                    <div
+                        className={`ui-card-icon p-2 sm:p-2.5 rounded-lg border flex items-center justify-center shrink-0 ${iconClasses}`}
+                    >
+                        <Icon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={2.25} />
                     </div>
                 )}
             </div>
-            
-            {/* Bottom Section: Friendly Helper Text */}
-            {subtitle && (
-                <div className="mt-3 sm:mt-4 pt-2 sm:pt-3 border-t border-stone-100 relative z-10">
-                    <div className="text-[8px] sm:text-[9px] font-black text-stone-500 uppercase tracking-wider leading-none flex items-center gap-1.5 truncate">
-                        <div className="w-1.5 h-1.5 bg-green-600 rounded-full shrink-0"></div>
-                        <span className="truncate">{subtitle}</span>
-                    </div>
+
+            {/* Metric Value & Optional Footer */}
+            <div className="mt-2.5 sm:mt-3 space-y-1.5 min-w-0">
+                <div className="flex items-baseline gap-1.5 min-w-0">
+                    <h3
+                        title={typeof value === 'string' ? value : undefined}
+                        className={`${valueSizeClass} text-stone-900 tracking-tight leading-none truncate`}
+                    >
+                        {isLoading ? (
+                            <Skeleton width="4ch" />
+                        ) : (
+                            <>
+                                {prefix}
+                                {value}
+                            </>
+                        )}
+                    </h3>
+                    {!isLoading && resolvedSuffix && (
+                        <span className="text-xs sm:text-sm font-semibold text-stone-400 shrink-0">
+                            {resolvedSuffix}
+                        </span>
+                    )}
                 </div>
-            )}
+
+                {subtitle && (
+                    <div className={`text-[11px] font-medium leading-snug min-w-0 ${subtitleColorClass}`}>
+                        {typeof subtitle === 'string' ? (
+                            <p className="truncate">{subtitle}</p>
+                        ) : (
+                            subtitle
+                        )}
+                    </div>
+                )}
+            </div>
         </div>
     );
 };

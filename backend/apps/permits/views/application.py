@@ -80,9 +80,11 @@ class PermitApplicationViewSet(BaseModelViewSet):
         while f"origins[{i}][barangay]" in data:
             origin = {
                 "barangay": data.get(f"origins[{i}][barangay]"),
+                "source_farmer_name": data.get(f"origins[{i}][source_farmer_name]", ""),
+                "source_phone_no": data.get(f"origins[{i}][source_phone_no]", ""),
             }
             # Parse pig types and counts if present
-            for field in [*models.TransportOrigin.PIG_FIELDS, "number_of_pigs", "source_farmer_name", "source_phone_no"]:
+            for field in [*models.TransportOrigin.PIG_FIELDS, "number_of_pigs"]:
                 key = f"origins[{i}][{field}]"
                 if key in data:
                     origin[field] = data.get(key)

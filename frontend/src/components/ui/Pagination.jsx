@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 
 /**
  * Reusable Pagination Component
- * Follows the project's Flat UI style: rounded-none, strict colors, black typography.
+ * Uses tabular-nums alignment, keyboard focus rings, and clean disabled states.
  */
 const Pagination = ({ count, limit, offset, onPageChange }) => {
     const totalPages = Math.ceil(count / limit);
@@ -17,15 +17,12 @@ const Pagination = ({ count, limit, offset, onPageChange }) => {
 
         for (let i = 1; i <= totalPages; i++) {
             if (
-                i === 1 || 
-                i === totalPages || 
+                i === 1 ||
+                i === totalPages ||
                 (i >= currentPage - delta && i <= currentPage + delta)
             ) {
                 pages.push(i);
-            } else if (
-                i === currentPage - delta - 1 || 
-                i === currentPage + delta + 1
-            ) {
+            } else if (i === currentPage - delta - 1 || i === currentPage + delta + 1) {
                 pages.push('...');
             }
         }
@@ -33,36 +30,44 @@ const Pagination = ({ count, limit, offset, onPageChange }) => {
     };
 
     return (
-        <div className="flex flex-col sm:flex-row items-center justify-between border-t border-stone-200 bg-white px-4 py-4 sm:px-6 gap-4">
+        <div className="flex flex-col sm:flex-row items-center justify-between border-t border-stone-200 bg-stone-50/40 px-4 py-3.5 sm:px-5 gap-3">
             <div className="text-center sm:text-left">
-                <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                    Showing <span className="text-stone-800 font-mono font-bold">{count > 0 ? offset + 1 : 0}</span> to{' '}
-                    <span className="text-stone-800 font-mono font-bold">{Math.min(offset + limit, count)}</span> of{' '}
-                    <span className="text-stone-800 font-mono font-bold">{count}</span> results
+                <p className="text-[11px] font-medium text-stone-500">
+                    Showing{' '}
+                    <span className="text-stone-900 font-bold tabular-nums">
+                        {count > 0 ? offset + 1 : 0}
+                    </span>{' '}
+                    to{' '}
+                    <span className="text-stone-900 font-bold tabular-nums">
+                        {Math.min(offset + limit, count)}
+                    </span>{' '}
+                    of <span className="text-stone-900 font-bold tabular-nums">{count}</span> results
                 </p>
             </div>
-            
+
             <nav className="inline-flex items-center gap-1" aria-label="Pagination">
                 <button
+                    type="button"
                     disabled={currentPage === 1}
                     onClick={() => onPageChange((currentPage - 2) * limit)}
-                    className="h-8 w-8 flex items-center justify-center border border-stone-200 bg-white text-stone-500 hover:bg-stone-50 hover:text-stone-800 disabled:opacity-30 disabled:hover:bg-white rounded-lg shadow-2xs transition-colors"
+                    className="h-8 w-8 flex items-center justify-center border border-stone-200 bg-white text-stone-500 hover:bg-stone-50 hover:text-stone-800 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white rounded-lg shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
                 >
                     <span className="sr-only">Previous</span>
                     <ChevronLeft size={16} />
                 </button>
-                
+
                 {getPageNumbers().map((page, index) => (
                     <React.Fragment key={index}>
                         {page === '...' ? (
-                            <span className="h-8 px-2 flex items-center justify-center text-xs font-black text-stone-400">
+                            <span className="h-8 px-2 flex items-center justify-center text-xs font-bold text-stone-400">
                                 <MoreHorizontal size={14} />
                             </span>
                         ) : (
                             <button
+                                type="button"
                                 onClick={() => onPageChange((page - 1) * limit)}
                                 aria-current={currentPage === page ? 'page' : undefined}
-                                className={`ui-press-small h-8 min-w-[2rem] px-2.5 text-xs font-black uppercase rounded-md transition-[color,background-color,border-color,opacity,scale] duration-150 ease-smooth motion-reduce:transition-none shadow-2xs ${
+                                className={`ui-press-small h-8 min-w-[2rem] px-2.5 text-xs font-bold tabular-nums rounded-lg transition-[color,background-color,border-color,opacity,scale] duration-150 ease-smooth motion-reduce:transition-none shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700 ${
                                     currentPage === page
                                         ? 'bg-green-700 border border-green-700 text-white'
                                         : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'
@@ -75,9 +80,10 @@ const Pagination = ({ count, limit, offset, onPageChange }) => {
                 ))}
 
                 <button
+                    type="button"
                     disabled={currentPage === totalPages || totalPages === 0}
                     onClick={() => onPageChange(currentPage * limit)}
-                    className="h-8 w-8 flex items-center justify-center border border-stone-200 bg-white text-stone-500 hover:bg-stone-50 hover:text-stone-800 disabled:opacity-30 disabled:hover:bg-white rounded-lg shadow-2xs transition-colors"
+                    className="h-8 w-8 flex items-center justify-center border border-stone-200 bg-white text-stone-500 hover:bg-stone-50 hover:text-stone-800 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white rounded-lg shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
                 >
                     <span className="sr-only">Next</span>
                     <ChevronRight size={16} />

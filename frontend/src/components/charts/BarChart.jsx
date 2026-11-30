@@ -8,90 +8,84 @@ import {
     CartesianGrid,
     Tooltip,
     ResponsiveContainer,
-    Cell
+    Cell,
 } from 'recharts';
+import { ChartEmptyState, ChartTooltip } from './chartUtils';
+import {
+    CHART_PALETTE,
+    formatChartDate,
+    formatCompactNumber,
+    useChartMotion,
+} from './chartHelpers';
 
 /**
- * Flat Bar Chart. Sharp corners, no shadows, no radius.
+ * Responsive Bar Chart with unified tooltip, subtle top-corner rounding,
+ * and reduced-motion-aware entrance animation.
  */
-const COLORS = ['#16a34a', '#2563eb', '#ca8a04', '#dc2626', '#9333ea'];
-
 const BarChartComponent = ({
     data = [],
     xKey = 'date',
     yKey = 'count',
     height = 300,
-    barColor = '#16a34a', // Default to Primary Green
+    barColor = '#15803d',
+    multiColor = false,
 }) => {
     const isLoading = useContentLoading();
-    if (isLoading) return (
-        <div className="w-full min-w-0" style={{ height }} aria-hidden="true">
-            <Skeleton height={height} containerClassName="block w-full leading-none" />
-        </div>
-    );
+    const motion = useChartMotion(600);
 
-    const formatDate = (dateString) => {
-        if (!dateString) return "";
-        
-        // If it's a string, ensure it has a date-like pattern (contains a dash/slash)
-        // to prevent JS from parsing things like "Barangay 5" as dates.
-        if (typeof dateString === 'string' && !dateString.includes('-') && !dateString.includes('/')) {
-            return dateString;
-        }
+    if (isLoading) {
+        return (
+            <div className="w-full min-w-0" style={{ height }} aria-hidden="true">
+                <Skeleton height={height} containerClassName="block w-full leading-none" />
+            </div>
+        );
+    }
 
-        const date = new Date(dateString);
-        if (isNaN(date.getTime())) return dateString;
-        
-        // Format year-month (e.g. "2026-06") as "MMM YYYY"
-        if (typeof dateString === 'string' && dateString.length === 7 && dateString.includes('-')) {
-            return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-        }
-
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    };
+    if (!data || data.length === 0) {
+        return <ChartEmptyState height={height} />;
+    }
 
     return (
-        <div className="w-full min-w-0 rounded-none" style={{ height }}>
+        <div className="w-full min-w-0" style={{ height }}>
             <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                    data={data}
-                    margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-                >
-                    <CartesianGrid strokeDasharray="0 0" vertical={false} stroke="#f3f4f6" />
+                <BarChart data={data} margin={{ top: 10, right: 10, left: -12, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7e5e4" />
                     <XAxis
                         dataKey={xKey}
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fontSize: 9, fill: '#9ca3af', fontWeight: '900' }}
-                        tickFormatter={formatDate}
+                        tick={{ fontSize: 10, fill: '#78716c', fontWeight: 600 }}
+                        tickFormatter={formatChartDate}
+                        dy={6}
                     />
                     <YAxis
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fontSize: 9, fill: '#9ca3af', fontWeight: '900' }}
+                        tick={{ fontSize: 10, fill: '#78716c', fontWeight: 600 }}
+                        tickFormatter={formatCompactNumber}
+                        width={42}
                     />
                     <Tooltip
-                        labelFormatter={formatDate}
-                        contentStyle={{
-                            backgroundColor: '#111827',
-                            border: 'none',
-                            borderRadius: '0px',
-                            color: '#ffffff',
-                            fontSize: '10px',
-                            fontWeight: '900',
-                            boxShadow: 'none'
-                        }}
-                        itemStyle={{ color: '#ffffff', padding: '0px' }}
-                        labelStyle={{
-                            color: '#9ca3af',
-                            marginBottom: '4px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.1em'
-                        }}
+                        cursor={{ fill: 'rgba(120, 113, 108, 0.08)', radius: 4 }}
+                        content={<ChartTooltip labelFormatter={formatChartDate} />}
                     />
-                    <Bar dataKey={yKey} fill={barColor} radius={0}>
+                    <Bar
+                        dataKey={yKey}
+                        fill={barColor}
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={48}
+                        isAnimationActive={motion.isAnimationActive}
+                        animationDuration={motion.animationDuration}
+                        animationEasing={motion.animationEasing}
+                    >
                         {data.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.fill || COLORS[index % COLORS.length]} />
+                            <Cell
+                                key={`cell-${index}`}
+                                fill={
+                                    entry.fill ||
+                                    (multiColor ? CHART_PALETTE[index % CHART_PALETTE.length] : barColor)
+                                }
+                            />
                         ))}
                     </Bar>
                 </BarChart>

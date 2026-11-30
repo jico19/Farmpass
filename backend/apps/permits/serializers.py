@@ -1,3 +1,5 @@
+import re
+
 from rest_framework import serializers
 from .models import (
     PermitApplication,
@@ -102,8 +104,24 @@ class TransportOriginWriteSerializer(serializers.ModelSerializer):
 
     id = serializers.IntegerField(required=False)
     number_of_pigs = serializers.IntegerField(required=False)
-    source_farmer_name = serializers.CharField(required=False, allow_blank=True, default="")
-    source_phone_no = serializers.CharField(required=False, allow_blank=True, default="")
+    source_farmer_name = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        trim_whitespace=True,
+        error_messages={
+            "required": "Source farm / pig owner name is required.",
+            "blank": "Source farm / pig owner name is required.",
+        },
+    )
+    source_phone_no = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        trim_whitespace=True,
+        error_messages={
+            "required": "Source farmer mobile number is required.",
+            "blank": "Source farmer mobile number is required.",
+        },
+    )
 
     class Meta:
         model = TransportOrigin
@@ -111,6 +129,11 @@ class TransportOriginWriteSerializer(serializers.ModelSerializer):
             "id", "barangay", "source_farmer_name", "source_phone_no", "number_of_pigs",
             *TransportOrigin.PIG_FIELDS
         ]
+
+    def validate_source_phone_no(self, value):
+        if not re.fullmatch(r"(?:09\d{9}|\+639\d{9}|639\d{9})", value):
+            raise ValidationError("Use a valid PH mobile number (09XXXXXXXXX).")
+        return re.sub(r"^\+?63", "0", value)
 
 
 # ─────────────────────────────────────────
@@ -388,12 +411,12 @@ class PermitApplicationWriteSerializer(serializers.ModelSerializer):
                     origin_item = TransportOrigin.objects.get(
                         id=origin_id, application=instance
                     )
-                    origin_item.barangay = origin_data.get(
-                        "barangay", origin_item.barangay
-                    )
-                    origin_item.number_of_pigs = origin_data.get(
-                        "number_of_pigs", origin_item.number_of_pigs
-                    )
+                    for field in (
+                        "barangay", "source_farmer_name", "source_phone_no",
+                        "number_of_pigs", *TransportOrigin.PIG_FIELDS,
+                    ):
+                        if field in origin_data:
+                            setattr(origin_item, field, origin_data[field])
                     origin_item.save()
                     keep_origins.append(origin_item.id)
                 else:

@@ -459,11 +459,11 @@ const MapDataHandler = ({
             {/* Quick Floating Cursor Tooltip */}
             {!unavailable && hoveredFeature && (
                 <div 
-                    className="pointer-events-none absolute z-[1500] flex -translate-x-1/2 -translate-y-full items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-1.5 font-sans text-stone-800 shadow-sm"
-                    style={{ left: `${hoveredFeature.x}px`, top: `${hoveredFeature.y - 10}px` }}
+                    className="pointer-events-none absolute z-[1500] flex -translate-x-1/2 -translate-y-full items-center gap-2.5 rounded-xl border border-stone-200 bg-white px-3 py-2 font-sans text-stone-800 shadow-sm"
+                    style={{ left: `${hoveredFeature.x}px`, top: `${hoveredFeature.y - 12}px` }}
                 >
                     <span 
-                        className="size-2.5 shrink-0 rounded-sm border border-stone-300" 
+                        className="size-3 shrink-0 rounded-sm border border-stone-300/80" 
                         style={{ 
                             backgroundColor: activeMapLayer === 'growth'
                                 ? (hoveredFeature.diffPigs > 0 ? '#059669' : hoveredFeature.diffPigs < 0 ? '#e11d48' : '#94a3b8')
@@ -472,18 +472,23 @@ const MapDataHandler = ({
                                     : (hoveredFeature.density === 'Low' ? '#22c55e' : hoveredFeature.density === 'Medium' ? '#eab308' : hoveredFeature.density === 'High' ? '#f97316' : hoveredFeature.density === 'Very High' ? '#dc2626' : '#94a3b8')
                         }} 
                     />
-                    <span className="whitespace-nowrap text-xs font-bold text-stone-800">
-                        {hoveredFeature.name}
-                    </span>
-                    <span className="text-stone-400 text-xs" aria-hidden="true">·</span>
-                    <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-green-700">
-                        {activeMapLayer === 'growth' && isCompareMode
-                            ? (hoveredFeature.hasComparison ? `${hoveredFeature.diffPigs > 0 ? '+' : ''}${hoveredFeature.diffPigs.toLocaleString()} pigs` : 'No comparison data')
-                            : activeMapLayer === 'transport'
-                                ? `${hoveredFeature.transportedPigs.toLocaleString()} shipped`
-                                : (hoveredFeature.density === 'No data' ? 'No observations' : `${hoveredFeature.totalPigs.toLocaleString()} pigs`)
-                        }
-                    </span>
+                    <div className="min-w-0">
+                        <p className="whitespace-nowrap text-xs font-bold leading-tight text-stone-800">
+                            {hoveredFeature.name}
+                        </p>
+                        <p className="mt-0.5 whitespace-nowrap text-[11px] font-semibold tabular-nums leading-tight text-stone-600">
+                            {activeMapLayer === 'growth' && isCompareMode
+                                ? (hoveredFeature.hasComparison
+                                    ? <span className={hoveredFeature.diffPigs > 0 ? 'text-green-700' : hoveredFeature.diffPigs < 0 ? 'text-red-700' : 'text-stone-600'}>{hoveredFeature.diffPigs > 0 ? '+' : ''}{hoveredFeature.diffPigs.toLocaleString()} pigs</span>
+                                    : 'No comparison data')
+                                : activeMapLayer === 'transport'
+                                    ? <span className="text-sky-700">{hoveredFeature.transportedPigs.toLocaleString()} shipped</span>
+                                    : (hoveredFeature.density === 'No data'
+                                        ? 'No observations'
+                                        : <><span className="text-green-700">{hoveredFeature.totalPigs.toLocaleString()} pigs</span> · {hoveredFeature.density === 'None' ? 'Zero' : hoveredFeature.density}</>)
+                            }
+                        </p>
+                    </div>
                 </div>
             )}
 

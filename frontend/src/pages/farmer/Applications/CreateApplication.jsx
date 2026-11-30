@@ -248,6 +248,8 @@ const CreateApplication = () => {
                                             'transport_date', 
                                             'purpose',
                                             ...origins.map(o => `barangay_${o.id}`),
+                                            ...origins.map(o => `source_farmer_name_${o.id}`),
+                                            ...origins.map(o => `source_phone_no_${o.id}`),
                                             ...origins.map(o => `pigs_total_${o.id}`)
                                         ];
                                         nextStep(step1Fields, "Please check your answers before continuing.");
