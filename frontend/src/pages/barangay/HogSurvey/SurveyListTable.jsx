@@ -9,6 +9,15 @@ const isFarmerActive = (lastSurveyDate) => {
     return new Date(lastSurveyDate) >= cutoff;
 };
 
+const SWINE_COLUMNS = [
+    { header: 'Inahin', accessor: 'inahin' },
+    { header: 'Barako', accessor: 'barako' },
+    { header: 'Fattener', accessor: 'fattener' },
+    { header: 'Grower', accessor: 'grower' },
+    { header: 'Starter', accessor: 'starter' },
+    { header: 'Bulaw', accessor: 'bulaw' },
+];
+
 /**
  * Paginated Hog Survey Records Table & Mobile Cards
  */
@@ -17,6 +26,8 @@ const SurveyListTable = ({
     count,
     limit,
     offset,
+    isLoading = false,
+    recentSurveyId = null,
     onOffsetChange,
     onEdit,
     onDelete,
@@ -33,9 +44,11 @@ const SurveyListTable = ({
         {
             header: 'Survey Date',
             accessor: 'survey_date',
+            headerClassName: 'px-4 py-3.5 whitespace-nowrap',
+            className: 'px-4 py-3.5 whitespace-nowrap',
             render: (survey) => (
-                <div className="font-mono font-bold flex items-center gap-1.5 whitespace-nowrap text-stone-800">
-                    <Calendar size={14} className="text-stone-400 shrink-0" />
+                <div className="font-mono tabular-nums font-semibold flex items-center gap-1.5 text-stone-700">
+                    <Calendar size={13} className="text-stone-400 shrink-0" />
                     {survey.survey_date}
                 </div>
             ),
@@ -43,66 +56,88 @@ const SurveyListTable = ({
         {
             header: 'Farmer / Owner',
             accessor: 'farmer_name',
-            render: (survey) => survey.farmer_name ? (
-                <span
-                    className="flex items-center gap-1.5 cursor-pointer hover:text-green-700 font-bold text-stone-900 group"
-                    onClick={() => onFilterByFarmer(survey.farmer_name)}
-                    title="Click to view all surveys for this farmer"
-                >
-                    <User size={14} className="text-stone-400 group-hover:text-green-700 shrink-0" />
-                    <span className="group-hover:underline">{survey.farmer_name}</span>
-                    <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded ml-1 ${
-                        isFarmerActive(survey.survey_date) ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-500'
-                    }`}>
-                        {isFarmerActive(survey.survey_date) ? 'Active' : 'Inactive'}
+            headerClassName: 'px-4 py-3.5',
+            className: 'px-4 py-3.5',
+            render: (survey) => (
+                <div className="min-w-0 space-y-0.5">
+                    {survey.farmer_name ? (
+                        <button
+                            type="button"
+                            className="flex items-center gap-1.5 text-left cursor-pointer hover:text-green-700 font-bold text-stone-900 group focus:outline-none focus-visible:underline"
+                            onClick={() => onFilterByFarmer(survey.farmer_name)}
+                            title="Click to view all surveys for this farmer"
+                        >
+                            <User size={13} className="text-stone-400 group-hover:text-green-700 shrink-0" />
+                            <span className="group-hover:underline truncate max-w-[180px]">{survey.farmer_name}</span>
+                            <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
+                                isFarmerActive(survey.survey_date) ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-500'
+                            }`}>
+                                {isFarmerActive(survey.survey_date) ? 'Active' : 'Inactive'}
+                            </span>
+                            {survey.id === recentSurveyId && (
+                                <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-green-700 text-white shrink-0">
+                                    New
+                                </span>
+                            )}
+                        </button>
+                    ) : (
+                        <span className="text-stone-400 font-normal italic">—</span>
+                    )}
+                    {survey.contact_number && (
+                        <div className="flex items-center gap-1 font-mono tabular-nums text-[11px] text-stone-500 pl-4.5">
+                            <Phone size={11} className="text-stone-400 shrink-0" />
+                            <span>{survey.contact_number}</span>
+                        </div>
+                    )}
+                </div>
+            ),
+        },
+        ...SWINE_COLUMNS.map(({ header, accessor }) => ({
+            header,
+            accessor,
+            align: 'center',
+            headerClassName: 'px-2.5 py-3.5 whitespace-nowrap',
+            className: 'px-2.5 py-3.5 font-mono tabular-nums',
+            render: (survey) => {
+                const val = Number(survey[accessor] ?? 0);
+                return (
+                    <span className={val > 0 ? 'font-semibold text-stone-800' : 'text-stone-300'}>
+                        {val}
                     </span>
-                </span>
-            ) : (
-                <span className="text-stone-300 font-normal italic">—</span>
-            ),
-        },
+                );
+            },
+        })),
         {
-            header: 'Contact No.',
-            accessor: 'contact_number',
-            render: (survey) => survey.contact_number ? (
-                <span className="flex items-center gap-1.5 font-mono text-stone-600 whitespace-nowrap">
-                    <Phone size={13} className="text-stone-400 shrink-0" />
-                    {survey.contact_number}
-                </span>
-            ) : (
-                <span className="text-stone-300 font-normal italic">—</span>
-            ),
-        },
-        { header: 'Inahin', accessor: 'inahin', align: 'center' },
-        { header: 'Barako', accessor: 'barako', align: 'center' },
-        { header: 'Fattener', accessor: 'fattener', align: 'center' },
-        { header: 'Grower', accessor: 'grower', align: 'center' },
-        { header: 'Starter', accessor: 'starter', align: 'center' },
-        { header: 'Bulaw', accessor: 'bulaw', align: 'center' },
-        {
-            header: 'Total Swine',
+            header: 'Total',
             accessor: 'total_pigs',
             align: 'center',
-            className: 'font-mono font-black text-green-800 bg-green-50/50',
+            headerClassName: 'px-3 py-3.5 whitespace-nowrap bg-green-50/60 text-green-800',
+            className: 'px-3 py-3.5 font-mono tabular-nums font-black text-green-800 bg-green-50/50',
         },
         {
             header: 'Actions',
             align: 'right',
-            headerClassName: 'pr-6',
-            className: 'pr-6 whitespace-nowrap',
+            headerClassName: 'px-4 py-3.5 whitespace-nowrap',
+            className: 'px-4 py-3.5 whitespace-nowrap',
             render: (survey) => (
                 <div className="flex items-center gap-1.5 justify-end">
                     <button
+                        type="button"
                         onClick={() => onEdit(survey)}
-                        className="h-8 px-2.5 bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-md transition-colors flex items-center gap-1 shadow-2xs"
+                        aria-label={`Edit survey for ${survey.farmer_name || survey.survey_date}`}
+                        title="Edit survey"
+                        className="w-8 h-8 bg-white border border-stone-200 hover:bg-stone-100 hover:border-stone-300 text-stone-600 hover:text-stone-900 rounded-md transition-colors inline-flex items-center justify-center shadow-2xs"
                     >
-                        <Edit size={12} /> Edit
+                        <Edit size={14} />
                     </button>
                     <button
+                        type="button"
                         onClick={() => onDelete(survey)}
-                        className="h-8 px-2.5 bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-bold uppercase tracking-wider rounded-md transition-colors flex items-center gap-1 shadow-2xs"
+                        aria-label={`Delete survey for ${survey.farmer_name || survey.survey_date}`}
+                        title="Delete survey"
+                        className="w-8 h-8 bg-white border border-red-200 hover:bg-red-50 hover:border-red-300 text-red-600 rounded-md transition-colors inline-flex items-center justify-center shadow-2xs"
                     >
-                        <Trash2 size={12} /> Delete
+                        <Trash2 size={14} />
                     </button>
                 </div>
             ),
@@ -112,7 +147,14 @@ const SurveyListTable = ({
     const renderMobileCards = (items) => (
         <div className="p-3 space-y-3 bg-stone-50/60">
             {items.map((survey) => (
-                <div key={survey.id} className="bg-white border border-stone-200 rounded-xl p-4 space-y-3 shadow-xs">
+                <div
+                    key={survey.id}
+                    className={`border rounded-xl p-4 space-y-3 shadow-xs transition-colors duration-500 ${
+                        survey.id === recentSurveyId
+                            ? 'bg-green-50/80 border-green-300'
+                            : 'bg-white border-stone-200'
+                    }`}
+                >
                     {/* Header: Date + Total Pigs */}
                     <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-2.5">
                         <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-stone-600">
@@ -244,27 +286,42 @@ const SurveyListTable = ({
                             value={filterFarmer}
                             onChange={e => onFilterChange('farmer_name', e.target.value)}
                             placeholder="Filter by farmer name..."
+                            aria-label="Filter by farmer name"
                             className="w-full h-10 pl-9 pr-3 bg-white border border-stone-300 rounded-lg text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-green-700 focus:ring-1 focus:ring-green-700/20"
                         />
                     </div>
 
-                    <div>
+                    <div className="flex items-center h-10 bg-white border border-stone-300 rounded-lg overflow-hidden focus-within:border-green-700 focus-within:ring-1 focus-within:ring-green-700/20">
+                        <label
+                            htmlFor="survey-filter-date-from"
+                            className="px-2.5 h-full flex items-center bg-stone-50 border-r border-stone-200 text-[10px] font-black uppercase tracking-wider text-stone-500 shrink-0"
+                        >
+                            From
+                        </label>
                         <input
+                            id="survey-filter-date-from"
                             type="date"
                             value={filterDateFrom}
                             onChange={e => onFilterChange('date_from', e.target.value)}
                             aria-label="Filter from date"
-                            className="w-full h-10 px-3 bg-white border border-stone-300 rounded-lg text-xs font-medium text-stone-800 focus:outline-none focus:border-green-700 focus:ring-1 focus:ring-green-700/20"
+                            className="w-full h-full px-2.5 bg-transparent text-xs font-medium text-stone-800 focus:outline-none"
                         />
                     </div>
 
-                    <div>
+                    <div className="flex items-center h-10 bg-white border border-stone-300 rounded-lg overflow-hidden focus-within:border-green-700 focus-within:ring-1 focus-within:ring-green-700/20">
+                        <label
+                            htmlFor="survey-filter-date-to"
+                            className="px-2.5 h-full flex items-center bg-stone-50 border-r border-stone-200 text-[10px] font-black uppercase tracking-wider text-stone-500 shrink-0"
+                        >
+                            To
+                        </label>
                         <input
+                            id="survey-filter-date-to"
                             type="date"
                             value={filterDateTo}
                             onChange={e => onFilterChange('date_to', e.target.value)}
                             aria-label="Filter to date"
-                            className="w-full h-10 px-3 bg-white border border-stone-300 rounded-lg text-xs font-medium text-stone-800 focus:outline-none focus:border-green-700 focus:ring-1 focus:ring-green-700/20"
+                            className="w-full h-full px-2.5 bg-transparent text-xs font-medium text-stone-800 focus:outline-none"
                         />
                     </div>
                 </div>
@@ -274,7 +331,11 @@ const SurveyListTable = ({
             <DataTable
                 columns={columns}
                 data={surveys}
-                minWidth="960px"
+                isLoading={isLoading}
+                rowClassName={(survey) =>
+                    survey.id === recentSurveyId ? 'bg-green-50/80 transition-colors duration-500' : ''
+                }
+                minWidth="760px"
                 className="border-0"
                 emptyState={{
                     icon: Activity,

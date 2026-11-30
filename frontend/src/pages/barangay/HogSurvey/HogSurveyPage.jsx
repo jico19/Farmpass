@@ -1,6 +1,6 @@
 import LoadingLayout from '../../../components/ui/LoadingLayout';
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { toast } from 'sonner';
 import { Plus, UploadCloud, Users, ChevronDown, Table2 } from 'lucide-react';
@@ -34,6 +34,13 @@ const HogSurveyPage = () => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [editingSurvey, setEditingSurvey] = useState(null);
     const [confirmDeleteSurvey, setConfirmDeleteSurvey] = useState(null);
+    const [recentSurveyId, setRecentSurveyId] = useState(null);
+
+    useEffect(() => {
+        if (!recentSurveyId) return;
+        const timer = setTimeout(() => setRecentSurveyId(null), 4000);
+        return () => clearTimeout(timer);
+    }, [recentSurveyId]);
 
     // Rapid Multi-Row Batch Encoder state
     const [showEncoder, setShowEncoder] = useState(false);
@@ -52,7 +59,7 @@ const HogSurveyPage = () => {
     const [csvErrors, setCsvErrors] = useState([]);
 
     // Query for all hog surveys in their assigned barangay
-    const { data, isLoading, isError } = useQuery({
+    const { data, isLoading, isFetching, isError } = useQuery({
         queryKey: ['barangay-hog-surveys', limit, offset, filterFarmer, filterDateFrom, filterDateTo],
         queryFn: async () => {
             const res = await api.get('/hog-survey/', {
@@ -64,7 +71,8 @@ const HogSurveyPage = () => {
                 }
             });
             return res.data;
-        }
+        },
+        placeholderData: keepPreviousData,
     });
 
     // Query for the distinct farmer roster
@@ -101,10 +109,12 @@ const HogSurveyPage = () => {
             const res = await api.post('/hog-survey/', { ...data, barangay: user.barangay });
             return res.data;
         },
-        onSuccess: () => {
+        onSuccess: (created) => {
             toast.success("Hog survey record added.");
+            if (created?.id) {
+                setRecentSurveyId(created.id);
+            }
             invalidateSurveyQueries(queryClient);
-            setIsCreateModalOpen(false);
         },
         onError: (err) => {
             console.error(err);
@@ -437,6 +447,8 @@ const HogSurveyPage = () => {
                 count={count}
                 limit={limit}
                 offset={offset}
+                isLoading={isFetching}
+                recentSurveyId={recentSurveyId}
                 onOffsetChange={setOffset}
                 onEdit={setEditingSurvey}
                 onDelete={setConfirmDeleteSurvey}
@@ -465,8 +477,14 @@ const HogSurveyPage = () => {
                 <SurveyFormModal
                     isOpen={isCreateModalOpen}
                     survey={null}
+                    roster={roster}
                     onClose={() => setIsCreateModalOpen(false)}
-                    onSubmit={(data) => createMutation.mutate(data)}
+                    onSubmit={async (data, { keepOpen } = {}) => {
+                        await createMutation.mutateAsync(data);
+                        if (!keepOpen) {
+                            setIsCreateModalOpen(false);
+                        }
+                    }}
                     isSubmitting={createMutation.isPending}
                 />
 
@@ -475,7 +493,7 @@ const HogSurveyPage = () => {
                     isOpen={!!editingSurvey}
                     survey={editingSurvey}
                     onClose={() => setEditingSurvey(null)}
-                    onSubmit={(data) => updateMutation.mutate({ id: editingSurvey.id, data })}
+                    onSubmit={(data) => updateMutation.mutateAsync({ id: editingSurvey.id, data })}
                     isSubmitting={updateMutation.isPending}
                 />
 
