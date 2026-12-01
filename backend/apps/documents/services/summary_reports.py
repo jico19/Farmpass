@@ -89,12 +89,12 @@ def generate_collection_report_pdf(start_date, end_date, requesting_user=None):
     total_amount = payments.aggregate(Sum("amount"))["amount__sum"] or 0
     total_transactions = payments.count()
 
-    # Breakdown by gateway
-    online_payments = payments.filter(method='ONLINE')
+    # Breakdown by gateway (ONLINE = Xendit checkout, qrph = Xendit QRPh)
+    online_payments = payments.filter(method__in=['ONLINE', 'qrph'])
     online_amount = online_payments.aggregate(Sum("amount"))["amount__sum"] or 0
     online_count = online_payments.count()
 
-    manual_payments = payments.exclude(method='ONLINE')
+    manual_payments = payments.exclude(method__in=['ONLINE', 'qrph'])
     manual_amount = manual_payments.aggregate(Sum("amount"))["amount__sum"] or 0
     manual_count = manual_payments.count()
 
@@ -128,7 +128,7 @@ def generate_collection_report_pdf(start_date, end_date, requesting_user=None):
 
     data = [
         ["PAYMENT CHANNEL", "TRANSACTION COUNT", "TOTAL COLLECTED"],
-        ["ONLINE (PAYMONGO)", f"{online_count} payments", f"PHP {online_amount:,.2f}"],
+        ["ONLINE (XENDIT)", f"{online_count} payments", f"PHP {online_amount:,.2f}"],
         ["OVER-THE-COUNTER (OTC)", f"{manual_count} payments", f"PHP {manual_amount:,.2f}"],
         ["TOTAL COLLECTION", f"{total_transactions} payments", f"PHP {total_amount:,.2f}"]
     ]
@@ -156,7 +156,7 @@ def generate_collection_report_pdf(start_date, end_date, requesting_user=None):
         f"This certifies that for the period from {start_date.strftime('%B %d, %Y')} to "
         f"{end_date.strftime('%B %d, %Y')}, a total of {total_transactions} payment transactions "
         f"were processed, yielding an aggregate collection of PHP {total_amount:,.2f}. All online payments "
-        f"have been verified against the PayMongo checkout gateway, and manual payments have been "
+        f"have been verified against the Xendit payment gateway, and manual payments have been "
         f"reconciled with the Municipal Treasurer's collection registers."
     )
     current_y = _draw_certification_box(p, current_y, text, TEXT_MAIN, ACCENT_BG)

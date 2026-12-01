@@ -22,7 +22,7 @@ def api_client():
 @pytest.fixture
 def farmer(db):
     return User.objects.create_user(
-        username="pay_farmer", password="pw", role="Farmer", phone_no="09100000001"
+        username="pay_farmer", email="pay_farmer@test.local", password="pw", role="Farmer", phone_no="09100000001"
     )
 
 
@@ -30,7 +30,7 @@ def farmer(db):
 @pytest.fixture
 def agri(db):
     return User.objects.create_user(
-        username="pay_agri", password="pw", role="Agri", phone_no="09200000001"
+        username="pay_agri", email="pay_agri@test.local", password="pw", role="Agri", phone_no="09200000001"
     )
 
 
@@ -38,7 +38,7 @@ def agri(db):
 @pytest.fixture
 def opv(db):
     return User.objects.create_user(
-        username="pay_opv", password="pw", role="Opv", phone_no="09300000001"
+        username="pay_opv", email="pay_opv@test.local", password="pw", role="Opv", phone_no="09300000001"
     )
 
 
@@ -46,7 +46,7 @@ def opv(db):
 @pytest.fixture
 def inspector(db):
     return User.objects.create_user(
-        username="pay_inspector", password="pw", role="Inspector", phone_no="09400000001"
+        username="pay_inspector", email="pay_inspector@test.local", password="pw", role="Inspector", phone_no="09400000001"
     )
 
 

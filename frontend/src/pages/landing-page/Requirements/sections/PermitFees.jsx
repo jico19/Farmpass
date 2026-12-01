@@ -58,7 +58,7 @@ export default function PermitFees() {
           </div>
           <div className="space-y-2 text-xs text-stone-600 leading-relaxed">
             <p>
-              <strong className="text-stone-900">Online Channels:</strong> PayMongo gateway integration supports GCash, Maya, and credit/debit cards upon permit approval.
+              <strong className="text-stone-900">Online Channels:</strong> Xendit gateway integration supports GCash, Maya, and credit/debit cards upon permit approval.
             </p>
             <p>
               <strong className="text-stone-900">Over-the-Counter:</strong> Municipal Treasury Office, Ground Floor, New Municipal Hall (Monday to Friday, 8:00 AM to 5:00 PM).

@@ -11,7 +11,7 @@ from apps.api.views import (
     health_check, CustomTokenObtainPairView, secure_serve_media, LogoutView,
     PasswordResetRequestView, PasswordResetConfirmView,
 )
-from apps.payment.views import paymongo_webhook
+from apps.payment.views import xendit_webhook
 from .router import router
 
 # app viewsets
@@ -24,7 +24,7 @@ urlpatterns = [
     path("password-reset/", PasswordResetRequestView.as_view(), name="password_reset"),
     path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password_reset_confirm"),
     # Payment Webhooks
-    path("payment/webhook/", paymongo_webhook, name="paymongo_webhook"),
+    path("payment/webhook/", xendit_webhook, name="xendit_webhook"),
     # App Routes
     path("dashboard/", include("apps.dashboard.urls"), name="agri_dashboard"),
     # util endpoints

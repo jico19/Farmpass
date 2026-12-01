@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.decorators import action
@@ -5,10 +7,12 @@ from rest_framework.exceptions import ValidationError, PermissionDenied, MethodN
 from django.shortcuts import get_object_or_404
 from django.http import FileResponse
 from django.utils import timezone
-from . import models, serializers, services
+from . import models, serializers, services, xendit
 from apps.permits import models as Permits
 
 from apps.api.base import BaseModelViewSet
+
+logger = logging.getLogger(__name__)
 
 
 def _can_manage_payment(user, application):
@@ -56,6 +60,8 @@ class PaymentViewSet(BaseModelViewSet):
                 Q(issued_permit__application__farmer__last_name__icontains=search_param) |
                 Q(issued_permit__application__farmer__username__icontains=search_param) |
                 Q(paymongo_session_id__icontains=search_param) |
+                Q(paymongo_payment_intent_id__icontains=search_param) |
+                Q(paymongo_payment_id__icontains=search_param) |
                 id_filter
             )
 
@@ -107,11 +113,12 @@ class PaymentViewSet(BaseModelViewSet):
         pending_count = base_qs.filter(status=models.PaymentHistory.Status.PENDING).count()
         
         # Gateway breakdown
+        online_count = cleared_qs.filter(method=models.PaymentHistory.Method.ONLINE).count()
         qrph_count = cleared_qs.filter(method=models.PaymentHistory.Method.QRPH).count()
         gcash_count = cleared_qs.filter(method=models.PaymentHistory.Method.OFFLINE).count()
         card_count = cleared_qs.filter(method=models.PaymentHistory.Method.CARD).count()
         paymaya_count = cleared_qs.filter(method=models.PaymentHistory.Method.PAYMAYA).count()
-        digital_count = qrph_count + gcash_count + card_count + paymaya_count
+        digital_count = online_count + qrph_count + gcash_count + card_count + paymaya_count
 
         return Response({
             "total_collected": total_collected,
@@ -121,6 +128,7 @@ class PaymentViewSet(BaseModelViewSet):
             "pending_count": pending_count,
             "digital_count": digital_count,
             "methods": {
+                "online": online_count,
                 "qrph": qrph_count,
                 "gcash": gcash_count,
                 "card": card_count,
@@ -211,7 +219,7 @@ class PaymentViewSet(BaseModelViewSet):
         POST /api/payment/{application_pk}/farmer_simulate_payment/
 
         Allows a Farmer to simulate a realistic payment transaction (DEBUG only).
-        Mimics the full PayMongo webhook flow from the farmer's perspective.
+        Mimics the full Xendit webhook flow from the farmer's perspective.
         The farmer chooses a payment method and the system processes it as if
         the payment gateway confirmed it successfully.
 
@@ -348,9 +356,65 @@ class PaymentViewSet(BaseModelViewSet):
         return Response({"msg": "Payment simulated successfully", "verified": True}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'])
+    def simulate_gateway_payment(self, request, pk=None):
+        """DEBUG-only: complete a real Xendit test-mode QRPh payment."""
+        from django.conf import settings
+
+        if not settings.DEBUG:
+            return Response(
+                {"error": "This endpoint is not available in production."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        application = get_object_or_404(Permits.PermitApplication, pk=pk)
+        if not _can_manage_payment(request.user, application):
+            return Response(
+                {"error": "Unauthorized access to this application"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        issued_permit = get_object_or_404(Permits.IssuedPermit, application=application)
+        try:
+            payment_history = issued_permit.payment_history
+        except models.PaymentHistory.DoesNotExist:
+            return Response({"error": "No payment history found"}, status=status.HTTP_404_NOT_FOUND)
+
+        request_id = payment_history.paymongo_payment_intent_id or ""
+        if not request_id.startswith("pr-"):
+            return Response(
+                {"error": "Only an active Xendit QRPh payment can be simulated."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            result = xendit.simulate_payment(
+                request_id, int(issued_permit.permit_fee)
+            )
+        except ValidationError as exc:
+            return Response(
+                {"error": exc.detail[0] if isinstance(exc.detail, list) else exc.detail},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception as exc:
+            logger.error("Error simulating Xendit payment: %s", exc, exc_info=True)
+            return Response(
+                {"error": "Failed to simulate the gateway payment."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(
+            {
+                "msg": "Xendit test payment submitted. Poll verification to release the permit.",
+                "simulated": True,
+                "status": result.get("status", "PENDING"),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'])
     def verify_paymongo_session(self, request, pk=None):
         """
-        Calls PayMongo to check the actual status of the checkout session.
+        Calls Xendit to check the actual status of the checkout session.
         This endpoint verifies if a payment has been successfully made.
         """
         try:
@@ -388,6 +452,7 @@ class PaymentViewSet(BaseModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as e:
+            logger.error("Error verifying Xendit session for application %s: %s", pk, e, exc_info=True)
             return Response({"error": "An internal error occurred during verification"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=True, methods=['get', 'post'])

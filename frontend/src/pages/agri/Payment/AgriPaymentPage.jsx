@@ -64,6 +64,13 @@ const AgriPaymentPage = () => {
 
   const getMethodBadge = (method) => {
     const m = (method || "").toLowerCase();
+    if (m === "online") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+          <CreditCard size={12} className="text-emerald-700" /> Xendit Online
+        </span>
+      );
+    }
     if (m === "qrph") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
@@ -257,7 +264,7 @@ const AgriPaymentPage = () => {
         />
 
         <KPICard
-          title="Digital Gateways (PayMongo)"
+          title="Digital Gateways (Xendit)"
           value={(statsData?.digital_count || 0).toLocaleString()}
           suffix="payments"
           icon={CreditCard}
@@ -267,9 +274,9 @@ const AgriPaymentPage = () => {
           onClick={() => { setMethodFilter("ALL"); setOffset(0); }}
           subtitle={
             <div className="flex items-center gap-2">
-              <span>QR Ph: {statsData?.methods?.qrph || 0}</span>
+              <span>Online: {statsData?.methods?.online || 0}</span>
               <span>•</span>
-              <span>GCash: {statsData?.methods?.gcash || 0}</span>
+              <span>QR Ph: {statsData?.methods?.qrph || 0}</span>
             </div>
           }
         />
@@ -334,6 +341,7 @@ const AgriPaymentPage = () => {
               className="w-full h-10 px-3 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-800 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all"
             >
               <option value="ALL">All Gateways</option>
+              <option value="ONLINE">Xendit Online</option>
               <option value="qrph">QR Ph (Local Cash Merchant)</option>
               <option value="gcash">GCash E-Wallet</option>
               <option value="card">Credit / Debit Card</option>

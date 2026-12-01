@@ -1,10 +1,12 @@
 import base64
+import io
 import logging
-import requests
 import uuid
+
+import qrcode
 from django.conf import settings
 from apps.permits import models as permits
-from . import models
+from . import models, xendit
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from apps.api.utils import parse_date_range_strings
 from django.shortcuts import get_object_or_404
@@ -53,24 +55,11 @@ def ensure_mao_cert_number(issued_permit):
     return issued_permit.mao_certificate_number
 
 
-def _paymongo_post(url, payload):
-    """POST helper: auth header, timeout, status-200 check, consistent error mapping."""
-    try:
-        res = requests.post(
-            url, json=payload, headers=get_auth_header(), timeout=15
-        )
-    except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
-        logger.error("PayMongo connection error: %s", e)
-        raise ValidationError("Payment provider is unreachable. Please try again later.")
-    if res.status_code != 200:
-        raise ValidationError(res.json())
-    return res
+def _error_text(detail):
+    if isinstance(detail, (list, tuple)):
+        return " ".join(str(item) for item in detail)
+    return str(detail)
 
-
-def get_auth_header():
-    key = settings.PAYMONGO_SECRET_KEY
-    encoded = base64.b64encode(f"{key}:".encode()).decode()
-    return {"Authorization": f"Basic {encoded}", "Content-Type": "application/json"}
 
 def create_checkout_session(application_pk: int):
     application = get_object_or_404(permits.PermitApplication, pk=application_pk)
@@ -89,53 +78,65 @@ def create_checkout_session(application_pk: int):
             raise ValidationError('This permit has already been paid and is now released. Please refresh the page.')
         raise ValidationError('Already paid.')
 
+    if issued_permit_instance.payment_deadline and timezone.now() > issued_permit_instance.payment_deadline:
+        raise ValidationError("Payment deadline has expired.")
+
     farmer = application.farmer
 
+    previous = models.PaymentHistory.objects.filter(
+        issued_permit=issued_permit_instance
+    ).first()
+    if previous and previous.paymongo_session_id.startswith("ps-"):
+        try:
+            xendit.cancel_session(previous.paymongo_session_id)
+        except ValidationError as exc:
+            logger.warning(
+                "Could not cancel previous Xendit session %s: %s",
+                previous.paymongo_session_id, exc.detail,
+            )
+
     payload = {
-        "data": {
-            "attributes": {
-                "billing": {
-                    "name": farmer.get_full_name(),
-                    "email": farmer.email,
-                },
-                "line_items": [
-                    {
-                        "currency": "PHP",
-                        "amount": fee_pesos * 100,
-                        "name": f"Livestock Transport Permit — {issued_permit_instance.permit_number}",
-                        "quantity": 1,
-                    }
-                ],
-                "payment_method_types": ["gcash", "card", "paymaya"],
-                "success_url": f"{settings.FRONTEND_URL}/farmer/payment/success/{application.pk}",
-                "cancel_url": f"{settings.FRONTEND_URL}/farmer/payment/cancel?application_id={application.pk}",
-                "description": f"Permit fee for application #{application.application_id}",
-                "metadata": {
-                    "permit_id": str(issued_permit_instance.pk),
-                    "permit_number": issued_permit_instance.permit_number,
-                    "farmer_id": str(farmer.pk),
-                }
-            }
-        }
+        "reference_id": f"fp-{application.pk}-{uuid.uuid4().hex[:12]}",
+        "session_type": "PAY",
+        "mode": "PAYMENT_LINK",
+        "currency": "PHP",
+        "amount": fee_pesos,
+        "country": "PH",
+        "locale": "en",
+        "description": f"Livestock Transport Permit — {issued_permit_instance.permit_number}",
+        "allowed_payment_channels": ["GCASH", "PAYMAYA", "CARDS", "QRPH"],
+        "metadata": {
+            "permit_id": str(issued_permit_instance.pk),
+            "permit_number": issued_permit_instance.permit_number,
+            "farmer_id": str(farmer.pk),
+        },
     }
+    if issued_permit_instance.payment_deadline:
+        payload["expires_at"] = issued_permit_instance.payment_deadline.isoformat()
+    if settings.FRONTEND_URL.startswith("https://"):
+        payload["success_return_url"] = (
+            f"{settings.FRONTEND_URL}/farmer/payment/success/{application.pk}"
+        )
+        payload["cancel_return_url"] = (
+            f"{settings.FRONTEND_URL}/farmer/payment/cancel?application_id={application.pk}"
+        )
 
-    res = _paymongo_post(f"{settings.PAYMONGO_URL}/checkout_sessions", payload)
+    data = xendit.create_session(payload)
 
-    data = res.json()["data"]
-
-    # Create or update the payment history record
     models.PaymentHistory.objects.update_or_create(
         issued_permit=issued_permit_instance,
         defaults={
             'status': models.PaymentHistory.Status.PENDING,
             'method': 'ONLINE',
             'amount': fee_pesos,
-            'paymongo_session_id': data["id"],
+            'paymongo_session_id': data["payment_session_id"],
+            'paymongo_payment_intent_id': "",
+            'expires_at': issued_permit_instance.payment_deadline,
         }
     )
 
     return {
-        "checkout_url": data["attributes"]["checkout_url"],
+        "checkout_url": data["payment_link_url"],
     }
 
 def create_qrph_payment(application_pk: int):
@@ -155,52 +156,56 @@ def create_qrph_payment(application_pk: int):
             raise ValidationError('This permit has already been paid and is now released. Please refresh the page.')
         raise ValidationError('Already paid.')
 
-    amount_in_cents = fee_pesos * 100
-    intent_payload = {
-        "data": {
-            "attributes": {
-                "amount": amount_in_cents,
-                "currency": "PHP",
-                "payment_method_allowed": ["qrph"],
-                "description": f"FarmPass QRPH Permit #{issued_permit_instance.permit_number}",
-            }
-        }
-    }
-    intent_res = _paymongo_post(f"{settings.PAYMONGO_URL}/payment_intents", intent_payload)
-    intent_data = intent_res.json()["data"]
-    intent_id = intent_data["id"]
-    client_key = intent_data["attributes"]["client_key"]
+    if issued_permit_instance.payment_deadline and timezone.now() > issued_permit_instance.payment_deadline:
+        raise ValidationError("Payment deadline has expired.")
 
-    # 2. Create Payment Method (Max out expiry to 2.5 hours / 9000 seconds)
-    method_payload = {
-        "data": {
-            "attributes": {
-                "type": "qrph",
-                "expiry_seconds": settings.QRPH_EXPIRY_SECONDS 
-            }
-        }
-    }
-    method_res = _paymongo_post(f"{settings.PAYMONGO_URL}/payment_methods", method_payload)
-    method_id = method_res.json()["data"]["id"]
+    previous = models.PaymentHistory.objects.filter(
+        issued_permit=issued_permit_instance
+    ).first()
+    if previous and previous.paymongo_session_id.startswith("ps-"):
+        try:
+            xendit.cancel_session(previous.paymongo_session_id)
+        except ValidationError as exc:
+            logger.warning(
+                "Could not cancel previous Xendit session %s: %s",
+                previous.paymongo_session_id, exc.detail,
+            )
 
-    # 3. Attach Payment Method to Payment Intent
-    attach_payload = {
-        "data": {
-            "attributes": {
-                "payment_method": method_id,
-                "client_key": client_key
-            }
-        }
+    payload = {
+        "reference_id": f"fp-{application.pk}-qrph-{uuid.uuid4().hex[:8]}",
+        "type": "PAY",
+        "country": "PH",
+        "currency": "PHP",
+        "request_amount": fee_pesos,
+        "capture_method": "AUTOMATIC",
+        "channel_code": "QRPH",
+        "description": f"FarmPass QRPH Permit #{issued_permit_instance.permit_number}",
+        "metadata": {
+            "permit_id": str(issued_permit_instance.pk),
+            "permit_number": issued_permit_instance.permit_number,
+            "farmer_id": str(application.farmer_id),
+        },
     }
-    attach_res = _paymongo_post(
-        f"{settings.PAYMONGO_URL}/payment_intents/{intent_id}/attach",
-        attach_payload,
+
+    data = xendit.create_qrph_request(payload)
+    qr_string = next(
+        (
+            action["value"]
+            for action in data.get("actions", [])
+            if action.get("descriptor") == "QR_STRING"
+        ),
+        None,
     )
+    if not qr_string:
+        raise ValidationError("Payment provider did not return a QR code. Please try again.")
 
-    attach_data = attach_res.json()["data"]
-    qr_image_url = attach_data["attributes"]["next_action"]["code"]["image_url"]
+    buffer = io.BytesIO()
+    qr = qrcode.QRCode(border=2, box_size=8)
+    qr.add_data(qr_string)
+    qr.make(fit=True)
+    qr.make_image(fill_color="black", back_color="white").save(buffer, format="PNG")
+    qr_image_url = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
 
-    # Save to local history
     expiry_time = timezone.now() + timedelta(seconds=settings.QRPH_EXPIRY_SECONDS)
     payment_history, _ = models.PaymentHistory.objects.update_or_create(
         issued_permit=issued_permit_instance,
@@ -208,8 +213,8 @@ def create_qrph_payment(application_pk: int):
             'status': models.PaymentHistory.Status.PENDING,
             'method': models.PaymentHistory.Method.QRPH,
             'amount': fee_pesos,
-            'paymongo_payment_intent_id': intent_id,
-            'paymongo_session_id': "",  # clear session ID if any
+            'paymongo_payment_intent_id': data["payment_request_id"],
+            'paymongo_session_id': "",
             'expires_at': expiry_time
         }
     )
@@ -223,7 +228,7 @@ def create_qrph_payment(application_pk: int):
 
 def verify_paymongo_session(application_pk: int, user):
     """
-    Calls PayMongo to check the actual status of the checkout session or payment intent.
+    Calls Xendit to check the actual status of the checkout session or QRPh request.
     Releases the permit only on a confirmed paid status; gateway errors and unpaid
     sessions are recorded in AuditTrail and leave the payment pending.
     """
@@ -257,106 +262,75 @@ def verify_paymongo_session(application_pk: int, user):
     if application.status != permits.PermitApplication.Status.PAYMENT_PENDING:
         raise ValidationError(f"Application is not in payment pending state (Current status: {application.status})")
 
-    # 4. Query PayMongo API for checkout session or payment intent details
-    if payment_history.paymongo_payment_intent_id:
-        url = f"{settings.PAYMONGO_URL}/payment_intents/{payment_history.paymongo_payment_intent_id}"
-    else:
-        url = f"{settings.PAYMONGO_URL}/checkout_sessions/{payment_history.paymongo_session_id}"
-
-    headers = get_auth_header()
-    try:
-        response = requests.get(url, headers=headers, timeout=10)
-    except requests.exceptions.RequestException as e:
-        AuditTrail.objects.create(
-            who_performed=user,
-            what_performed=(
-                f"[PAYMENT_GATEWAY_ERROR] - PayMongo {type(e).__name__} while verifying "
-                f"Application #{application.application_id} / Permit {issued_permit.permit_number}. "
-                "Payment not released."
-            ),
-            when_performed=timezone.now(),
-        )
-        return False, payment_history
-
     audit_key = f"Application #{application.application_id}"
-    if response.status_code != 200:
-        error_code = ''
+    session_id = payment_history.paymongo_session_id or ""
+    request_id = payment_history.paymongo_payment_intent_id or ""
+
+    if session_id.startswith("ps-"):
+        gateway = "Xendit Payment Session"
         try:
-            errors = response.json().get('errors') or []
-            if errors and isinstance(errors[0], dict):
-                error_code = errors[0].get('code', '')
-        except (ValueError, TypeError, AttributeError):
-            pass
-        detail = f"PayMongo returned HTTP {response.status_code}"
-        if error_code:
-            detail += f" ({error_code})"
-        AuditTrail.objects.create(
-            who_performed=user,
-            what_performed=(
-                f"[PAYMENT_GATEWAY_ERROR] - {detail} while verifying {audit_key} / "
-                f"Permit {issued_permit.permit_number}. Payment not released."
-            ),
-            when_performed=timezone.now(),
-        )
+            data = xendit.get_session(session_id)
+        except ValidationError as exc:
+            AuditTrail.objects.create(
+                who_performed=user,
+                what_performed=(
+                    f"[PAYMENT_GATEWAY_ERROR] - {gateway} error while verifying {audit_key} / "
+                    f"Permit {issued_permit.permit_number}: {_error_text(exc.detail)}. "
+                    "Payment not released."
+                ),
+                when_performed=timezone.now(),
+            )
+            return False, payment_history
+        payment_status = data.get("status")
+        is_paid = payment_status == "COMPLETED"
+        gateway_amount = data.get("amount")
+    elif request_id.startswith("pr-"):
+        gateway = "Xendit Payment Request"
+        try:
+            data = xendit.get_payment_request(request_id)
+        except ValidationError as exc:
+            AuditTrail.objects.create(
+                who_performed=user,
+                what_performed=(
+                    f"[PAYMENT_GATEWAY_ERROR] - {gateway} error while verifying {audit_key} / "
+                    f"Permit {issued_permit.permit_number}: {_error_text(exc.detail)}. "
+                    "Payment not released."
+                ),
+                when_performed=timezone.now(),
+            )
+            return False, payment_history
+        payment_status = data.get("status")
+        is_paid = payment_status == "SUCCEEDED"
+        gateway_amount = data.get("request_amount")
+    else:
+        recently_logged = AuditTrail.objects.filter(
+            what_performed__contains="[PAYMENT_GATEWAY_ERROR]"
+        ).filter(
+            what_performed__contains=audit_key,
+            when_performed__gte=timezone.now() - timedelta(minutes=15),
+        ).exists()
+        if not recently_logged:
+            AuditTrail.objects.create(
+                who_performed=user,
+                what_performed=(
+                    f"[PAYMENT_GATEWAY_ERROR] - No active Xendit payment reference for "
+                    f"{audit_key} / Permit {issued_permit.permit_number}. Payment not released."
+                ),
+                when_performed=timezone.now(),
+            )
         return False, payment_history
 
+    expected_pesos = int(issued_permit.permit_fee)
     try:
-        payload = response.json()
-        data = payload.get('data') or {}
-        attributes = data.get('attributes') or {}
-    except (ValueError, TypeError, AttributeError):
-        AuditTrail.objects.create(
-            who_performed=user,
-            what_performed=(
-                f"[PAYMENT_GATEWAY_ERROR] - PayMongo returned an unreadable success payload "
-                f"for {audit_key} / Permit {issued_permit.permit_number}. Payment not released."
-            ),
-            when_performed=timezone.now(),
-        )
-        return False, payment_history
-
-    payment_status = attributes.get('status')
-
-    # Deep check for paid status across PayMongo attributes:
-    # - Top-level session status ('paid' or 'succeeded')
-    # - Nested payment_intent status ('succeeded')
-    # - Nested payments array status ('paid' or 'succeeded')
-    is_session_paid = payment_status in ('paid', 'succeeded')
-
-    pi_attr = attributes.get('payment_intent', {})
-    pi_status = None
-    if isinstance(pi_attr, dict):
-        pi_status = pi_attr.get('attributes', {}).get('status') or pi_attr.get('status')
-    is_pi_succeeded = (pi_status == 'succeeded')
-
-    payments = attributes.get('payments', [])
-    has_successful_payment = False
-    if isinstance(payments, list):
-        for p in payments:
-            if isinstance(p, dict):
-                p_status = p.get('attributes', {}).get('status') or p.get('status')
-                if p_status in ('paid', 'succeeded'):
-                    has_successful_payment = True
-                    break
-
-    is_paid = is_session_paid or is_pi_succeeded or has_successful_payment
-
-    # Amount validation if available
-    gateway_amount_cents = attributes.get('amount')
-    if gateway_amount_cents is None and attributes.get('line_items'):
-        line_items = attributes.get('line_items', [])
-        if line_items and isinstance(line_items, list) and isinstance(line_items[0], dict):
-            gateway_amount_cents = line_items[0].get('amount')
-    if gateway_amount_cents is None and payments and isinstance(payments[0], dict):
-        gateway_amount_cents = payments[0].get('attributes', {}).get('amount')
-
-    expected_cents = int(issued_permit.permit_fee * 100)
-    if is_paid and gateway_amount_cents is not None and int(gateway_amount_cents) != expected_cents:
+        reported_pesos = int(float(gateway_amount))
+    except (TypeError, ValueError):
+        reported_pesos = None
+    if is_paid and reported_pesos is not None and reported_pesos != expected_pesos:
         AuditTrail.objects.create(
             who_performed=user,
             what_performed=(
                 f"[PAYMENT AMOUNT MISMATCH] - Gateway reported paid with amount "
-                f"{gateway_amount_cents}c but permit fee is {expected_cents}c for "
+                f"PHP {reported_pesos} but permit fee is PHP {expected_pesos} for "
                 f"Application #{application.application_id}. Release refused."
             ),
             when_performed=timezone.now(),
@@ -376,7 +350,7 @@ def verify_paymongo_session(application_pk: int, user):
             AuditTrail.objects.create(
                 who_performed=user,
                 what_performed=(
-                    f"[PAYMENT_GATEWAY_ERROR] - PayMongo reported status "
+                    f"[PAYMENT_GATEWAY_ERROR] - {gateway} reported status "
                     f"'{payment_status or 'unpaid'}' for {audit_key} / "
                     f"Permit {issued_permit.permit_number}. Payment not released."
                 ),
@@ -387,7 +361,7 @@ def verify_paymongo_session(application_pk: int, user):
     AuditTrail.objects.create(
         who_performed=user,
         what_performed=(
-            f"[PAYMENT_VERIFY_SUCCESS] - PayMongo confirmed payment for {audit_key} / "
+            f"[PAYMENT_VERIFY_SUCCESS] - Xendit confirmed payment for {audit_key} / "
             f"Permit {issued_permit.permit_number}."
         ),
         when_performed=timezone.now(),
@@ -405,10 +379,13 @@ def verify_paymongo_session(application_pk: int, user):
             
             # A. Update Payment History record
             payment_history.status = models.PaymentHistory.Status.SUCCESS
-            if payment_history.paymongo_payment_intent_id:
+            if request_id.startswith("pr-"):
                 payment_history.method = models.PaymentHistory.Method.QRPH
             else:
                 payment_history.method = 'ONLINE'
+            gateway_payment_id = str(data.get("payment_id") or "")
+            if gateway_payment_id:
+                payment_history.paymongo_payment_id = gateway_payment_id
             payment_history.save()
 
             # B. Update the Issued Permit state
@@ -427,10 +404,123 @@ def verify_paymongo_session(application_pk: int, user):
         
         return True, payment_history
 
+def process_xendit_webhook(event_type, data):
+    """Apply a Xendit webhook event to a pending permit. Returns True when released."""
+    if event_type in ("payment_session.expired", "payment.failure", "payment_request.expired"):
+        session_id = str(data.get("payment_session_id") or "")
+        request_id = str(data.get("payment_request_id") or "")
+        if session_id.startswith("ps-"):
+            history = models.PaymentHistory.objects.filter(
+                paymongo_session_id=session_id,
+                status=models.PaymentHistory.Status.PENDING,
+            ).first()
+        elif request_id.startswith("pr-"):
+            history = models.PaymentHistory.objects.filter(
+                paymongo_payment_intent_id=request_id,
+                status=models.PaymentHistory.Status.PENDING,
+            ).first()
+        else:
+            history = None
+        if history:
+            history.status = models.PaymentHistory.Status.FAILED
+            history.save(update_fields=["status"])
+        return False
+
+    if event_type not in ("payment_session.completed", "payment.capture"):
+        return False
+
+    event_status = data.get("status")
+    if event_type == "payment_session.completed" and event_status not in (None, "COMPLETED"):
+        return False
+    if event_type == "payment.capture" and event_status not in (None, "SUCCEEDED"):
+        return False
+
+    session_id = str(data.get("payment_session_id") or "")
+    request_id = str(data.get("payment_request_id") or "")
+    if session_id.startswith("ps-"):
+        history = models.PaymentHistory.objects.filter(
+            paymongo_session_id=session_id
+        ).select_related("issued_permit__application").first()
+        method = "ONLINE"
+        gateway_amount = data.get("amount")
+    elif request_id.startswith("pr-"):
+        history = models.PaymentHistory.objects.filter(
+            paymongo_payment_intent_id=request_id
+        ).select_related("issued_permit__application").first()
+        method = models.PaymentHistory.Method.QRPH
+        gateway_amount = data.get("request_amount")
+    else:
+        return False
+
+    if not history:
+        return False
+
+    issued_permit = history.issued_permit
+    application = issued_permit.application
+    if (
+        application.status == permits.PermitApplication.Status.RELEASED
+        or issued_permit.is_paid
+        or history.status == models.PaymentHistory.Status.SUCCESS
+    ):
+        return False
+    if application.status != permits.PermitApplication.Status.PAYMENT_PENDING:
+        return False
+
+    expected_pesos = int(issued_permit.permit_fee)
+    try:
+        reported_pesos = int(float(gateway_amount)) if gateway_amount is not None else None
+    except (TypeError, ValueError):
+        reported_pesos = None
+    if reported_pesos is not None and reported_pesos != expected_pesos:
+        AuditTrail.objects.create(
+            what_performed=(
+                f"[PAYMENT AMOUNT MISMATCH] - Xendit webhook reported paid with amount "
+                f"PHP {reported_pesos} but permit fee is PHP {expected_pesos} for "
+                f"Application #{application.application_id}. Release refused."
+            ),
+            when_performed=timezone.now(),
+        )
+        return False
+
+    payment_id = str(data.get("payment_id") or "")
+    with transaction.atomic():
+        history = models.PaymentHistory.objects.select_for_update().get(pk=history.pk)
+        issued_permit = permits.IssuedPermit.objects.select_for_update().get(pk=issued_permit.pk)
+        application = permits.PermitApplication.objects.select_for_update().get(pk=application.pk)
+
+        if history.status == models.PaymentHistory.Status.SUCCESS:
+            return False
+
+        history.status = models.PaymentHistory.Status.SUCCESS
+        history.method = method
+        if payment_id:
+            history.paymongo_payment_id = payment_id
+        history.save()
+
+        issued_permit.is_paid = True
+        issued_permit.payment_method = 'ONLINE'
+        issued_permit.valid_until = timezone.now().date() + timedelta(days=3)
+
+        ensure_aic_number(issued_permit)
+        ensure_mao_cert_number(issued_permit)
+        issued_permit.save()
+
+        _release_permit_and_queue_pdfs(application)
+
+    AuditTrail.objects.create(
+        what_performed=(
+            f"[PAYMENT_VERIFY_SUCCESS] - Xendit webhook confirmed payment for "
+            f"Application #{application.application_id} / Permit {issued_permit.permit_number}."
+        ),
+        when_performed=timezone.now(),
+    )
+    return True
+
+
 def farmer_simulate_payment(application_pk: int, user, payment_method: str):
     """
     Allows a Farmer to simulate a complete payment transaction in DEBUG mode.
-    This mimics the full PayMongo webhook flow from the farmer's perspective:
+    This mimics the full Xendit webhook flow from the farmer's perspective:
     
     1. Creates a PaymentHistory record (as if the checkout session was opened)
     2. Marks it as SUCCESS (simulates the payment gateway callback)

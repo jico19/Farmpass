@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, useSearchParams } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import ProtectedRoute from "./protectedRoute";
 import RootRedirect from "./RootRedirect";
@@ -19,6 +19,12 @@ const withSuspense = (Component) => (
         <Component />
     </Suspense>
 );
+
+const PaymentCancelRedirect = () => {
+    const [searchParams] = useSearchParams();
+    const applicationId = searchParams.get("application_id");
+    return <Navigate to={applicationId ? `/farmer/payment/checkout/${applicationId}` : "/farmer/application"} replace />;
+};
 
 // Landing Page
 const LandingLayout = lazy(() => import("../pages/landing-page/LandingLayout"));
@@ -110,6 +116,7 @@ const router = createBrowserRouter([
             { path: 'notification/', element: withSuspense(NotificationPage) },
             { path: 'payment/success/:issued_permit_id', element: withSuspense(PaymentSuccess) },
             { path: 'payment/checkout/:id', element: withSuspense(PaymentCheckout) },
+            { path: 'payment/cancel', element: <PaymentCancelRedirect /> },
             { path: 'application/download/:id', element: withSuspense(DownloadApplication) },
             { path: 'documents/', element: withSuspense(DocumentVerificationPage) },
             { path: 'verification/', element: withSuspense(DocumentVerificationPage) },
