@@ -24,7 +24,7 @@ const PaymentSuccess = () => {
         const verify = async () => {
             if (!navigator.onLine) { timeoutRef.current = setTimeout(verify, POLL_INTERVAL); return; }
             try {
-                const res = await api.post(`/payment/${issued_permit_id}/verify_paymongo_session/`);
+                const res = await api.post(`/payment/${issued_permit_id}/verify_session/`);
 
                 if (res.data.verified) {
                     clearTimeout(timeoutRef.current);
@@ -119,7 +119,7 @@ const PaymentSuccess = () => {
                                 <div className="flex justify-between items-center pt-4 border-t border-stone-100">
                                     <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">Reference No.</span>
                                     <span className="text-[11px] font-mono font-black text-stone-800 uppercase">
-                                        {paymentData?.paymongo_payment_intent_id || paymentData?.paymongo_session_id || 'N/A'}
+                                        {paymentData?.gateway_request_id || paymentData?.gateway_session_id || 'N/A'}
                                     </span>
                                 </div>
                                 <div className="flex justify-between items-center">

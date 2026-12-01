@@ -59,9 +59,9 @@ class PaymentViewSet(BaseModelViewSet):
                 Q(issued_permit__application__farmer__first_name__icontains=search_param) |
                 Q(issued_permit__application__farmer__last_name__icontains=search_param) |
                 Q(issued_permit__application__farmer__username__icontains=search_param) |
-                Q(paymongo_session_id__icontains=search_param) |
-                Q(paymongo_payment_intent_id__icontains=search_param) |
-                Q(paymongo_payment_id__icontains=search_param) |
+                Q(gateway_session_id__icontains=search_param) |
+                Q(gateway_request_id__icontains=search_param) |
+                Q(gateway_payment_id__icontains=search_param) |
                 id_filter
             )
 
@@ -379,7 +379,7 @@ class PaymentViewSet(BaseModelViewSet):
         except models.PaymentHistory.DoesNotExist:
             return Response({"error": "No payment history found"}, status=status.HTTP_404_NOT_FOUND)
 
-        request_id = payment_history.paymongo_payment_intent_id or ""
+        request_id = payment_history.gateway_request_id or ""
         if not request_id.startswith("pr-"):
             return Response(
                 {"error": "Only an active Xendit QRPh payment can be simulated."},
@@ -412,13 +412,13 @@ class PaymentViewSet(BaseModelViewSet):
         )
 
     @action(detail=True, methods=['post'])
-    def verify_paymongo_session(self, request, pk=None):
+    def verify_session(self, request, pk=None):
         """
         Calls Xendit to check the actual status of the checkout session.
         This endpoint verifies if a payment has been successfully made.
         """
         try:
-            is_success, payment_history = services.verify_paymongo_session(
+            is_success, payment_history = services.verify_session(
                 application_pk=pk,
                 user=request.user
             )

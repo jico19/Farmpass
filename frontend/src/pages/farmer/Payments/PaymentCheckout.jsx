@@ -156,7 +156,7 @@ const PaymentCheckout = () => {
 
         const checkStatus = async () => {
             try {
-                const res = await api.post(`/payment/${id}/verify_paymongo_session/`);
+                const res = await api.post(`/payment/${id}/verify_session/`);
                 if (res.data && res.data.verified) {
                     setIsPolling(false);
                     toast.success("Payment Received!", {
@@ -189,7 +189,7 @@ const PaymentCheckout = () => {
         const checkReturnedPayment = async () => {
             setIsLoading(false);
             try {
-                const res = await api.post(`/payment/${id}/verify_paymongo_session/`);
+                const res = await api.post(`/payment/${id}/verify_session/`);
                 if (res.data?.verified) {
                     toast.success("Payment Confirmed!", {
                         description: "Your Xendit payment has been verified."
@@ -725,7 +725,7 @@ const PaymentCheckout = () => {
                                                 onClick={async () => {
                                                     setIsLoading(true);
                                                     try {
-                                                        const res = await api.post(`/payment/${id}/verify_paymongo_session/`);
+                                                        const res = await api.post(`/payment/${id}/verify_session/`);
                                                         if (res.data?.verified) {
                                                             toast.success("Payment Confirmed!");
                                                             navigate(`/farmer/payment/success/${id}`);

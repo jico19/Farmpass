@@ -86,13 +86,13 @@ def create_checkout_session(application_pk: int):
     previous = models.PaymentHistory.objects.filter(
         issued_permit=issued_permit_instance
     ).first()
-    if previous and previous.paymongo_session_id.startswith("ps-"):
+    if previous and previous.gateway_session_id.startswith("ps-"):
         try:
-            xendit.cancel_session(previous.paymongo_session_id)
+            xendit.cancel_session(previous.gateway_session_id)
         except ValidationError as exc:
             logger.warning(
                 "Could not cancel previous Xendit session %s: %s",
-                previous.paymongo_session_id, exc.detail,
+                previous.gateway_session_id, exc.detail,
             )
 
     payload = {
@@ -129,8 +129,8 @@ def create_checkout_session(application_pk: int):
             'status': models.PaymentHistory.Status.PENDING,
             'method': 'ONLINE',
             'amount': fee_pesos,
-            'paymongo_session_id': data["payment_session_id"],
-            'paymongo_payment_intent_id': "",
+            'gateway_session_id': data["payment_session_id"],
+            'gateway_request_id': "",
             'expires_at': issued_permit_instance.payment_deadline,
         }
     )
@@ -162,13 +162,13 @@ def create_qrph_payment(application_pk: int):
     previous = models.PaymentHistory.objects.filter(
         issued_permit=issued_permit_instance
     ).first()
-    if previous and previous.paymongo_session_id.startswith("ps-"):
+    if previous and previous.gateway_session_id.startswith("ps-"):
         try:
-            xendit.cancel_session(previous.paymongo_session_id)
+            xendit.cancel_session(previous.gateway_session_id)
         except ValidationError as exc:
             logger.warning(
                 "Could not cancel previous Xendit session %s: %s",
-                previous.paymongo_session_id, exc.detail,
+                previous.gateway_session_id, exc.detail,
             )
 
     payload = {
@@ -213,8 +213,8 @@ def create_qrph_payment(application_pk: int):
             'status': models.PaymentHistory.Status.PENDING,
             'method': models.PaymentHistory.Method.QRPH,
             'amount': fee_pesos,
-            'paymongo_payment_intent_id': data["payment_request_id"],
-            'paymongo_session_id': "",
+            'gateway_request_id': data["payment_request_id"],
+            'gateway_session_id': "",
             'expires_at': expiry_time
         }
     )
@@ -226,7 +226,7 @@ def create_qrph_payment(application_pk: int):
         "payment_history_id": payment_history.pk
     }
 
-def verify_paymongo_session(application_pk: int, user):
+def verify_session(application_pk: int, user):
     """
     Calls Xendit to check the actual status of the checkout session or QRPh request.
     Releases the permit only on a confirmed paid status; gateway errors and unpaid
@@ -263,8 +263,8 @@ def verify_paymongo_session(application_pk: int, user):
         raise ValidationError(f"Application is not in payment pending state (Current status: {application.status})")
 
     audit_key = f"Application #{application.application_id}"
-    session_id = payment_history.paymongo_session_id or ""
-    request_id = payment_history.paymongo_payment_intent_id or ""
+    session_id = payment_history.gateway_session_id or ""
+    request_id = payment_history.gateway_request_id or ""
 
     if session_id.startswith("ps-"):
         gateway = "Xendit Payment Session"
@@ -385,7 +385,7 @@ def verify_paymongo_session(application_pk: int, user):
                 payment_history.method = 'ONLINE'
             gateway_payment_id = str(data.get("payment_id") or "")
             if gateway_payment_id:
-                payment_history.paymongo_payment_id = gateway_payment_id
+                payment_history.gateway_payment_id = gateway_payment_id
             payment_history.save()
 
             # B. Update the Issued Permit state
@@ -411,12 +411,12 @@ def process_xendit_webhook(event_type, data):
         request_id = str(data.get("payment_request_id") or "")
         if session_id.startswith("ps-"):
             history = models.PaymentHistory.objects.filter(
-                paymongo_session_id=session_id,
+                gateway_session_id=session_id,
                 status=models.PaymentHistory.Status.PENDING,
             ).first()
         elif request_id.startswith("pr-"):
             history = models.PaymentHistory.objects.filter(
-                paymongo_payment_intent_id=request_id,
+                gateway_request_id=request_id,
                 status=models.PaymentHistory.Status.PENDING,
             ).first()
         else:
@@ -439,13 +439,13 @@ def process_xendit_webhook(event_type, data):
     request_id = str(data.get("payment_request_id") or "")
     if session_id.startswith("ps-"):
         history = models.PaymentHistory.objects.filter(
-            paymongo_session_id=session_id
+            gateway_session_id=session_id
         ).select_related("issued_permit__application").first()
         method = "ONLINE"
         gateway_amount = data.get("amount")
     elif request_id.startswith("pr-"):
         history = models.PaymentHistory.objects.filter(
-            paymongo_payment_intent_id=request_id
+            gateway_request_id=request_id
         ).select_related("issued_permit__application").first()
         method = models.PaymentHistory.Method.QRPH
         gateway_amount = data.get("request_amount")
@@ -494,7 +494,7 @@ def process_xendit_webhook(event_type, data):
         history.status = models.PaymentHistory.Status.SUCCESS
         history.method = method
         if payment_id:
-            history.paymongo_payment_id = payment_id
+            history.gateway_payment_id = payment_id
         history.save()
 
         issued_permit.is_paid = True
@@ -599,8 +599,8 @@ def farmer_simulate_payment(application_pk: int, user, payment_method: str):
                 'status': models.PaymentHistory.Status.SUCCESS,
                 'method': payment_method,
                 'amount': int(issued_permit.permit_fee),
-                'paymongo_session_id': fake_session_id,
-                'paymongo_payment_id': fake_payment_id,
+                'gateway_session_id': fake_session_id,
+                'gateway_payment_id': fake_payment_id,
             }
         )
 
