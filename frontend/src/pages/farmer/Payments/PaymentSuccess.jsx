@@ -119,7 +119,7 @@ const PaymentSuccess = () => {
                                 <div className="flex justify-between items-center pt-4 border-t border-stone-100">
                                     <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">Reference No.</span>
                                     <span className="text-[11px] font-mono font-black text-stone-800 uppercase">
-                                        {paymentData?.paymongo_session_id?.split('_').pop() || 'N/A'}
+                                        {paymentData?.paymongo_payment_intent_id || paymentData?.paymongo_session_id || 'N/A'}
                                     </span>
                                 </div>
                                 <div className="flex justify-between items-center">

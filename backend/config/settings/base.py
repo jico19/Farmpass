@@ -194,9 +194,11 @@ OCR_URL = os.environ.get("OCR_API_URL")
 OCR_API_KEY = os.environ.get("OCR_API_KEY")
 OCR_PROVIDER_CHAIN = os.environ.get("OCR_PROVIDER_CHAIN", "ocrspace").split(",")
 
-PAYMONGO_SECRET_KEY = os.environ.get("PAYMONGO_TEST_SECRET_KEY")
-PAYMONGO_PUBLIC_KEY = os.environ.get("PAYMONGO_TEST_PUBLIC_KEY")
-PAYMONGO_URL = os.environ.get("PAYMONGO_URL")
+XENDIT_SECRET_KEY = os.environ.get("XENDIT_SECRET_API_KEY")
+XENDIT_BASE_URL = os.environ.get("XENDIT_BASE_URL", "https://api.xendit.co").rstrip("/")
+XENDIT_API_VERSION = "2024-11-11"
+XENDIT_WEBHOOK_TOKEN = os.environ.get("XENDIT_WEBHOOK_TOKEN")
+
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 
 # Password reset email (Gmail SMTP in deployed environments).

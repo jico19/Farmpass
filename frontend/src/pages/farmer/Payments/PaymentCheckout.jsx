@@ -21,6 +21,7 @@ const QRCountDown = ({ expiresAt, onExpire }) => {
 
             if (diff <= 0) {
                 setTimeLeft('EXPIRED');
+                clearInterval(timer);
                 if (onExpire) onExpire();
             } else {
                 const hours = Math.floor(diff / (1000 * 60 * 60));
@@ -30,8 +31,8 @@ const QRCountDown = ({ expiresAt, onExpire }) => {
             }
         };
 
-        updateTimer();
         const timer = setInterval(updateTimer, 1000);
+        updateTimer();
         return () => clearInterval(timer);
     }, [expiresAt, onExpire]);
 
@@ -73,10 +74,10 @@ const PaymentCheckout = () => {
 
         try {
             if (paymentMode === 'online') {
-                // Call backend endpoint to create real PayMongo checkout session
+                // Call backend endpoint to create real Xendit checkout session
                 const response = await api.post(`/payment/${id}/checkout_session/`);
                 if (response.data && response.data.checkout_url) {
-                    toast.success("Redirecting to PayMongo...", {
+                    toast.success("Redirecting to Xendit...", {
                         description: "Taking you to the secure payment gateway."
                     });
                     window.location.href = response.data.checkout_url;
@@ -85,7 +86,7 @@ const PaymentCheckout = () => {
                 }
             } else {
                 // Call backend endpoint to generate QR Ph payment
-                const response = await api.post(`/payment/${id}/create_qrph_payment/`, { total_price: totalPrice });
+                const response = await api.post(`/payment/${id}/create_qrph_payment/`);
                 setQrData(response.data);
                 setIsExpired(false);
                 setIsPolling(true);
@@ -181,27 +182,60 @@ const PaymentCheckout = () => {
         }
     }, [application]);
 
-    // Handle back-forward cache (bfcache) restore when navigating back from a redirect
+    // Verify on mount, pageshow (bfcache), or window focus in case user returned from Xendit checkout
     useEffect(() => {
-        const handlePageShow = () => {
+        if (!id) return;
+
+        const checkReturnedPayment = async () => {
             setIsLoading(false);
+            try {
+                const res = await api.post(`/payment/${id}/verify_paymongo_session/`);
+                if (res.data?.verified) {
+                    toast.success("Payment Confirmed!", {
+                        description: "Your Xendit payment has been verified."
+                    });
+                    navigate(`/farmer/payment/success/${id}`);
+                }
+            } catch {
+                // Ignore if no active payment session exists yet
+            }
         };
 
-        window.addEventListener('pageshow', handlePageShow);
-        return () => window.removeEventListener('pageshow', handlePageShow);
-    }, []);
+        checkReturnedPayment();
+        window.addEventListener('pageshow', checkReturnedPayment);
+        window.addEventListener('focus', checkReturnedPayment);
+        return () => {
+            window.removeEventListener('pageshow', checkReturnedPayment);
+            window.removeEventListener('focus', checkReturnedPayment);
+        };
+    }, [id, navigate]);
 
     const handleSaveQR = () => {
         if (!qrData?.qr_image_url) return;
         const link = document.createElement('a');
         link.href = qrData.qr_image_url;
-        link.download = `FarmPass_QRPH_Payment_${isApplicationLoading ? <Skeleton width="10ch" /> : totalPrice}PHP.png`;
+        link.download = `FarmPass_QRPH_Payment_${totalPrice || '150'}PHP.png`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
         toast.success("Saved!", {
             description: "QR code saved to your phone. You can find it in your Gallery."
         });
+    };
+
+    const handleSimulateXenditQrph = async () => {
+        setIsLoading(true);
+        try {
+            const res = await api.post(`/payment/${id}/simulate_gateway_payment/`);
+            toast.success("Xendit Test Payment Submitted", {
+                description: res.data?.msg || "Waiting for Xendit verification..."
+            });
+        } catch (err) {
+            const msg = err?.response?.data?.error || "Could not simulate Xendit QRPh payment.";
+            toast.error("Gateway Simulation Error", { description: msg });
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const handleCancelQR = () => {
@@ -241,8 +275,8 @@ const PaymentCheckout = () => {
                     title={paymentMode === 'online' ? "Confirm Fee Payment?" : "Generate Payment QR?"}
                     message={
                         paymentMode === 'online'
-                            ? `Are you sure you want to proceed to pay the permit fee of ₱${isApplicationLoading ? <Skeleton width="10ch" /> : totalPrice}? This will open the secure PayMongo checkout gateway.`
-                            : `Generate a dynamic QR Ph code for ₱${isApplicationLoading ? <Skeleton width="10ch" /> : totalPrice}? You can save this code and show it at any local store to pay in cash.`
+                            ? `Are you sure you want to proceed to pay the permit fee of ₱${totalPrice || '150.00'}? This will open the secure Xendit checkout gateway.`
+                            : `Generate a dynamic QR Ph code for ₱${totalPrice || '150.00'}? You can save this code and show it at any local store to pay in cash.`
                     }
                     yesText={paymentMode === 'online' ? "Proceed to Pay" : "Generate QR"}
                     yesVariant="success"
@@ -679,25 +713,54 @@ const PaymentCheckout = () => {
                                             <>Payment Expired</>
                                         ) : (
                                             <>
-                                                {paymentMode === 'online' ? "Pay Online (PayMongo)" : "Get QR Code"} <ChevronRight size={18} />
+                                                {paymentMode === 'online' ? "Pay Online (Xendit)" : "Get QR Code"} <ChevronRight size={18} />
                                             </>
                                         )}
                                     </button>
 
                                     {paymentMode === 'online' && (
-                                        <button
-                                            type="button"
-                                            onClick={() => handleStartSandbox('gcash')}
-                                            disabled={isApplicationLoading || isLoading || isExpired || (application?.issued_permit?.payment_deadline && new Date() > new Date(application.issued_permit.payment_deadline))}
-                                            className="border border-stone-300 hover:bg-stone-100 text-stone-700 w-full py-3 sm:py-3.5 rounded-md font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                                        >
-                                            <ShieldCheck size={14} className="text-green-700" />
-                                            Open Interactive Demo Simulator
-                                        </button>
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={async () => {
+                                                    setIsLoading(true);
+                                                    try {
+                                                        const res = await api.post(`/payment/${id}/verify_paymongo_session/`);
+                                                        if (res.data?.verified) {
+                                                            toast.success("Payment Confirmed!");
+                                                            navigate(`/farmer/payment/success/${id}`);
+                                                        } else {
+                                                            toast.info("Payment not completed yet", {
+                                                                description: "Xendit has not confirmed payment for this session yet."
+                                                            });
+                                                        }
+                                                    } catch (err) {
+                                                        toast.error("Verification Error", {
+                                                            description: err?.response?.data?.error || "Could not verify payment status."
+                                                        });
+                                                    } finally {
+                                                        setIsLoading(false);
+                                                    }
+                                                }}
+                                                disabled={isApplicationLoading || isLoading}
+                                                className="border border-green-700 text-green-800 hover:bg-green-50 w-full py-3 sm:py-3.5 rounded-md font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                Already Paid? Verify Payment Status
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleStartSandbox('gcash')}
+                                                disabled={isApplicationLoading || isLoading || isExpired || (application?.issued_permit?.payment_deadline && new Date() > new Date(application.issued_permit.payment_deadline))}
+                                                className="border border-stone-300 hover:bg-stone-100 text-stone-700 w-full py-3 sm:py-3.5 rounded-md font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                <ShieldCheck size={14} className="text-green-700" />
+                                                Open Interactive Demo Simulator
+                                            </button>
+                                        </>
                                     )}
 
                                     <div className="flex items-center justify-center gap-2 py-2 grayscale opacity-50">
-                                        <span className="text-[10px] font-black text-stone-400 uppercase tracking-[0.25em]">Powered by PayMongo</span>
+                                        <span className="text-[10px] font-black text-stone-400 uppercase tracking-[0.25em]">Powered by Xendit</span>
                                     </div>
                                 </div>
                             ) : (
@@ -779,14 +842,24 @@ const PaymentCheckout = () => {
                                         )}
                                         
                                         {!isExpired && (
-                                            <button
-                                                type="button"
-                                                onClick={() => handleStartSandbox('qrph')}
-                                                disabled={isLoading}
-                                                className="bg-amber-600 hover:bg-amber-500 text-white w-full py-3 rounded-none font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2"
-                                            >
-                                                Simulate Store Cash Payment (Demo)
-                                            </button>
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleSimulateXenditQrph}
+                                                    disabled={isLoading}
+                                                    className="bg-green-700 hover:bg-green-600 text-white w-full py-3 rounded-none font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                                                >
+                                                    Complete Xendit QRPh Test Payment
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleStartSandbox('qrph')}
+                                                    disabled={isLoading}
+                                                    className="bg-amber-600 hover:bg-amber-500 text-white w-full py-3 rounded-none font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2"
+                                                >
+                                                    Simulate Store Cash Payment (Demo)
+                                                </button>
+                                            </>
                                         )}
                                         
                                         <button

@@ -12,7 +12,7 @@ from apps.payment import services
 from apps.payment.serializers import PaymentWriteAndDetailSerializer
 from apps.permits.models import PermitApplication
 
-from .test_payment_workflow import FakePaymongoResponse, make_releasable_application
+from .test_payment_workflow import make_releasable_application
 
 User = get_user_model()
 
@@ -21,6 +21,7 @@ User = get_user_model()
 def farmer_user(db):
     return User.objects.create_user(
         username="sec-farmer",
+        email="sec-farmer@test.local",
         password="password",
         role="Farmer",
         phone_no="09111111111",
@@ -32,6 +33,7 @@ def farmer_user(db):
 def agri_user(db):
     return User.objects.create_user(
         username="sec-agri",
+        email="sec-agri@test.local",
         password="password",
         role="Agri",
         phone_no="09222222222",
@@ -42,6 +44,7 @@ def agri_user(db):
 def barangay_user(db):
     return User.objects.create_user(
         username="sec-barangay",
+        email="sec-barangay@test.local",
         password="password",
         role="Barangay",
         phone_no="09333333333",
@@ -52,6 +55,7 @@ def barangay_user(db):
 def inspector_user(db):
     return User.objects.create_user(
         username="sec-inspector",
+        email="sec-inspector@test.local",
         password="password",
         role="Inspector",
         phone_no="09444444444",
@@ -101,14 +105,15 @@ class TestPaymentSecurityBaseline:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="cs_test_123",
+            paymongo_session_id="ps-test99991234567890123456789012",
         )
 
-        gateway_amount = int(issued_permit.permit_fee) * 100 + 9999
-        with mock.patch("apps.payment.services.requests.get") as mock_get:
-            mock_get.return_value = FakePaymongoResponse(
-                {"data": {"attributes": {"status": "paid", "amount": gateway_amount}}}
-            )
+        gateway_amount = int(issued_permit.permit_fee) + 9999
+        with mock.patch("apps.payment.services.xendit.get_session") as mock_get:
+            mock_get.return_value = {
+                "status": "COMPLETED",
+                "amount": gateway_amount,
+            }
             with pytest.raises(ValidationError):
                 services.verify_paymongo_session(application.pk, farmer_user)
 
@@ -122,19 +127,16 @@ class TestPaymentSecurityBaseline:
         application, issued_permit = make_releasable_application(agri_user, farmer_user)
         fee = int(issued_permit.permit_fee)
 
-        with mock.patch("apps.payment.services.requests.post") as mock_post:
-            mock_post.return_value = FakePaymongoResponse(
-                {
-                    "data": {
-                        "id": "cs_test_456",
-                        "attributes": {"checkout_url": "https://checkout.paymongo.com/test"},
-                    }
-                }
-            )
+        with mock.patch("apps.payment.services.xendit.create_session") as mock_create:
+            mock_create.return_value = {
+                "payment_session_id": "ps-test4567890123456789012345",
+                "payment_link_url": "https://checkout-staging.xendit.co/session/test",
+                "status": "ACTIVE",
+            }
             services.create_checkout_session(application.pk)
 
-        sent_json = mock_post.call_args.kwargs["json"]
-        assert sent_json["data"]["attributes"]["line_items"][0]["amount"] == fee * 100
+        sent_json = mock_create.call_args.args[0]
+        assert sent_json["amount"] == fee
 
         history = payment_models.PaymentHistory.objects.get(issued_permit=issued_permit)
         assert history.amount == fee
@@ -143,28 +145,24 @@ class TestPaymentSecurityBaseline:
         application, issued_permit = make_releasable_application(agri_user, farmer_user)
         fee = int(issued_permit.permit_fee)
 
-        intent_resp = FakePaymongoResponse(
-            {"data": {"id": "pi_test_789", "attributes": {"client_key": "ck_test"}}}
-        )
-        method_resp = FakePaymongoResponse({"data": {"id": "pm_test_789"}})
-        attach_resp = FakePaymongoResponse(
-            {
-                "data": {
-                    "attributes": {
-                        "next_action": {"code": {"image_url": "https://qr.example/qr.png"}}
+        with mock.patch("apps.payment.services.xendit.create_qrph_request") as mock_create:
+            mock_create.return_value = {
+                "payment_request_id": "pr-test789012345678901234567890",
+                "status": "REQUIRES_ACTION",
+                "actions": [
+                    {
+                        "type": "PRESENT_TO_CUSTOMER",
+                        "descriptor": "QR_STRING",
+                        "value": "000201010211PH...",
                     }
-                }
+                ],
             }
-        )
-
-        with mock.patch(
-            "apps.payment.services.requests.post",
-            side_effect=[intent_resp, method_resp, attach_resp],
-        ) as mock_post:
             result = services.create_qrph_payment(application.pk)
 
-        intent_json = mock_post.call_args_list[0].kwargs["json"]
-        assert intent_json["data"]["attributes"]["amount"] == fee * 100
+        sent_json = mock_create.call_args.args[0]
+        assert sent_json["request_amount"] == fee
+        assert sent_json["channel_code"] == "QRPH"
+        assert result["qr_image_url"].startswith("data:image/png;base64,")
 
         history = payment_models.PaymentHistory.objects.get(issued_permit=issued_permit)
         assert history.method == payment_models.PaymentHistory.Method.QRPH

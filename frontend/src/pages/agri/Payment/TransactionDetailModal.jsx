@@ -31,6 +31,13 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
 
   const getMethodBadge = (method) => {
     const m = (method || "").toLowerCase();
+    if (m === "online") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md">
+          <CreditCard size={13} className="text-emerald-700" /> Xendit Online
+        </span>
+      );
+    }
     if (m === "qrph") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md">
@@ -218,11 +225,11 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
                   {transaction.created_at ? new Date(transaction.created_at).toLocaleString() : "N/A"}
                 </p>
               </div>
-              {transaction.paymongo_session_id && (
+              {(transaction.paymongo_session_id || transaction.paymongo_payment_intent_id) && (
                 <div className="sm:col-span-2">
-                  <span className="text-xs font-semibold text-stone-500">PayMongo Session ID</span>
+                  <span className="text-xs font-semibold text-stone-500">Gateway Reference ID</span>
                   <p className="font-mono text-xs text-stone-700 break-all bg-white border border-stone-200 rounded-lg p-2 mt-1">
-                    {transaction.paymongo_session_id}
+                    {transaction.paymongo_session_id || transaction.paymongo_payment_intent_id}
                   </p>
                 </div>
               )}

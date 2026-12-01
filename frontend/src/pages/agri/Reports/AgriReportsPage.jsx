@@ -134,7 +134,7 @@ const AgriReportsPage = () => {
             authority: 'Sariaya Municipal Revenue Code / COA Standards',
             signatory: 'Municipal Treasurer & MAO',
             title: 'Revenue & Collection Report',
-            description: 'Municipal regulatory collection ledger detailing permit regulatory fees, PayMongo settlements, and MTO remittances.',
+            description: 'Municipal regulatory collection ledger detailing permit regulatory fees, Xendit settlements, and MTO remittances.',
             icon: BarChart3,
             iconColor: 'text-stone-700 bg-stone-100 border-stone-200',
             hasCsv: false,

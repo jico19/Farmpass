@@ -32,7 +32,7 @@ def case(db, settings, tmp_path):
     User = get_user_model()
     users = {
         role: User.objects.create_user(
-            username=f"mao-timing-{role}", role=role,
+            username=f"mao-timing-{role}", email=f"mao-timing-{role}@test.local", role=role,
             phone_no=f"0911111111{i}", verification_status="VERIFIED",
         )
         for i, role in enumerate(["Farmer", "Agri", "Opv"])
@@ -133,7 +133,7 @@ def test_confirmation_requires_explicit_checkbox_and_reference(case, payload):
 @pytest.mark.parametrize("role", ["Farmer", "Opv", "Admin", "Inspector", "Barangay"])
 def test_confirmation_only_allows_agri(case, role):
     app, users, client = ready_for_confirmation(case)
-    user = users.get(role) or get_user_model().objects.create_user(username=role, role=role, phone_no="09999999999")
+    user = users.get(role) or get_user_model().objects.create_user(username=role, email=f"mao-extra-{role}@test.local", role=role, phone_no="09999999999")
     client.force_authenticate(user)
     response = client.post(reverse("permitapplication-confirm-mao-certificate", args=[app.pk]),
                            {"confirmed": True, "reference": "Reviewed"}, format="json")
@@ -222,17 +222,19 @@ def test_old_jobs_and_certificate_files_do_not_imply_confirmation(case, status):
     assert app.mao_certificate_pdf.name == "issued_docs/mao_cert/legacy.pdf"
 
 
-def test_legacy_gateway_success_waits_then_confirmation_resumes_release(case, django_capture_on_commit_callbacks):
+def test_gateway_success_waits_then_confirmation_resumes_release(case, django_capture_on_commit_callbacks):
     from apps.api.models import AuditTrail
     from apps.payment.models import PaymentHistory
     from apps.payment.services import verify_paymongo_session
     from apps.permits.models import IssuedPermit
     app, users, client = ready_for_confirmation(case, "PAYMENT_PENDING")
     permit = IssuedPermit.objects.create(application=app, issued_by=users["Agri"], permit_number="LEGACY", permit_fee=150)
-    history = PaymentHistory.objects.create(issued_permit=permit, amount=150, paymongo_session_id="cs_old", status="PENDING")
-    with mock.patch("apps.payment.services.requests.get") as get:
-        get.return_value.status_code = 200
-        get.return_value.json.return_value = {"data": {"attributes": {"status": "paid", "amount": 15000}}}
+    history = PaymentHistory.objects.create(
+        issued_permit=permit, amount=150,
+        paymongo_session_id="ps-old1234567890123456789012345", status="PENDING",
+    )
+    with mock.patch("apps.payment.services.xendit.get_session") as get:
+        get.return_value = {"status": "COMPLETED", "amount": 15000}
         assert verify_paymongo_session(app.pk, users["Farmer"])[0]
     app.refresh_from_db()
     permit.refresh_from_db()
