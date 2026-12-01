@@ -22,7 +22,7 @@ const ObservationsTab = ({
           <div className="flex items-center gap-2">
             <ClipboardList size={16} className="text-green-700" />
             <h3 className="text-xs font-bold text-stone-800 uppercase tracking-wide">
-              Section III — Operational Observations & Field Highlights
+              Section IV — Operational Observations & Field Highlights
             </h3>
           </div>
           <button
@@ -73,7 +73,7 @@ const ObservationsTab = ({
           <div className="flex items-center gap-2">
             <ListOrdered size={16} className="text-emerald-700" />
             <h3 className="text-xs font-bold text-stone-800 uppercase tracking-wide">
-              Section IV — Policy Recommendations & Action Items
+              Section V — Policy Recommendations & Action Items
             </h3>
           </div>
           <button

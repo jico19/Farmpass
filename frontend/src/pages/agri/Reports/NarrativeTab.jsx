@@ -51,7 +51,7 @@ const NarrativeTab = ({ draftData, onSummaryChange, onFindingsChange }) => {
         />
       </div>
 
-      {/* Section II: Biosecurity Surveillance & Movement Findings */}
+      {/* Section III: Biosecurity Surveillance & Movement Findings */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <label
@@ -59,7 +59,7 @@ const NarrativeTab = ({ draftData, onSummaryChange, onFindingsChange }) => {
             className="text-xs font-bold text-stone-800 flex items-center gap-1.5"
           >
             <ShieldAlert size={14} className="text-emerald-700" />
-            Section II — Biosecurity Surveillance & Movement Findings
+            Section III — Biosecurity Surveillance & Movement Findings
           </label>
           <span className="text-xs text-stone-400">Editable Paragraph</span>
         </div>

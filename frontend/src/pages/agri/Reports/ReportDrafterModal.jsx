@@ -18,6 +18,8 @@ import {
   Edit3,
   ZoomIn,
   ZoomOut,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import TransmittalTab from "./TransmittalTab";
 import NarrativeTab from "./NarrativeTab";
@@ -37,10 +39,12 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [draftData, setDraftData] = useState(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const fetchDraft = useCallback(async () => {
     if (!report) return;
     setLoading(true);
+    setConfirmReset(false);
     try {
       const { data } = await api.get("/report/draft/", {
         params: {
@@ -174,11 +178,13 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
   };
 
   const tabs = [
-    { id: "transmittal", label: "1. Transmittal", icon: Send },
-    { id: "narrative", label: "2. Narrative", icon: FileText },
-    { id: "observations", label: "3. Action Items", icon: CheckSquare },
+    { id: "transmittal", label: "1. Header & Recipient", icon: Send },
+    { id: "narrative", label: "2. Summary & Findings", icon: FileText },
+    { id: "observations", label: "3. Observations & Actions", icon: CheckSquare },
     { id: "signatories", label: "4. Signatories", icon: Users },
   ];
+
+  const activeTabIndex = tabs.findIndex((t) => t.id === activeTab);
 
   return (
     <div
@@ -192,7 +198,7 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
         {/* Studio Header */}
         <div className="bg-stone-50 border-b border-stone-200 px-4 sm:px-6 py-3.5 flex items-center justify-between">
           <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-green-700 uppercase tracking-wider">
                 <Building2 size={13} /> Municipality of Sariaya
               </span>
@@ -200,9 +206,17 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
               <span className="text-xs font-mono text-stone-500">
                 Period: {startDate} → {endDate}
               </span>
+              {report?.authority && (
+                <>
+                  <span className="text-stone-300 hidden sm:inline">•</span>
+                  <span className="text-[11px] font-mono text-stone-500 hidden sm:inline">
+                    {report.authority}
+                  </span>
+                </>
+              )}
             </div>
             <h2 className="text-base sm:text-lg font-bold text-stone-900 tracking-tight">
-              Executive Drafting Studio: {report?.title || "Memorandum Drafter"}
+              Prepare Memo: {report?.title || "Memorandum Drafter"}
             </h2>
           </div>
 
@@ -328,6 +342,29 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
                 </>
               )}
             </div>
+
+            {/* Step Navigation Footer */}
+            <div className="border-t border-stone-200 bg-stone-50/70 px-5 py-2.5 flex items-center justify-between shrink-0">
+              <button
+                type="button"
+                disabled={activeTabIndex <= 0 || loading}
+                onClick={() => setActiveTab(tabs[activeTabIndex - 1].id)}
+                className="btn-tactile px-3 py-1.5 text-xs font-medium text-stone-700 bg-white hover:bg-stone-100 border border-stone-200 rounded-lg inline-flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft size={14} /> Back
+              </button>
+              <span className="text-[11px] font-mono text-stone-500">
+                Step {activeTabIndex + 1} of {tabs.length}
+              </span>
+              <button
+                type="button"
+                disabled={activeTabIndex >= tabs.length - 1 || loading}
+                onClick={() => setActiveTab(tabs[activeTabIndex + 1].id)}
+                className="btn-tactile px-3 py-1.5 text-xs font-semibold text-green-800 bg-green-50 hover:bg-green-100 border border-green-200 rounded-lg inline-flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Next <ChevronRight size={14} />
+              </button>
+            </div>
           </div>
 
           {/* Right Pane: Live A4 Memorandum Sheet Preview */}
@@ -396,14 +433,36 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
 
         {/* Studio Action Footer */}
         <div className="bg-stone-50 border-t border-stone-200 px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={fetchDraft}
-            disabled={loading || generating}
-            className="btn-tactile text-xs font-semibold text-stone-600 hover:text-stone-900 flex items-center gap-1.5 transition-colors disabled:opacity-50"
-          >
-            <RotateCcw size={13} /> Reset to System Defaults
-          </button>
+          {confirmReset ? (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-stone-600 font-medium">Discard edits and reset?</span>
+              <button
+                type="button"
+                onClick={fetchDraft}
+                disabled={loading || generating}
+                className="btn-tactile px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-md transition-colors disabled:opacity-50"
+              >
+                Confirm Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                disabled={loading || generating}
+                className="btn-tactile px-2.5 py-1 bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 font-medium rounded-md transition-colors"
+              >
+                Keep Edits
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              disabled={loading || generating}
+              className="btn-tactile text-xs font-semibold text-stone-600 hover:text-stone-900 flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            >
+              <RotateCcw size={13} /> Reset to System Defaults
+            </button>
+          )}
 
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <button
