@@ -12,6 +12,26 @@ def validate_license_file_size(value):
     return value
 
 
+def validate_file_content(value):
+    """Reject files whose bytes do not match their declared extension."""
+    ext = value.name.rsplit(".", 1)[-1].lower()
+    signatures = {
+        "pdf": b"%PDF-",
+        "jpg": b"\xff\xd8\xff",
+        "jpeg": b"\xff\xd8\xff",
+        "png": b"\x89PNG\r\n\x1a\n",
+    }
+    signature = signatures.get(ext)
+    if signature is None:
+        return value
+    value.open("rb")
+    header = value.read(1024)
+    value.seek(0)
+    if signature not in header:
+        raise ValidationError("File content does not match its extension.")
+    return value
+
+
 class User(AbstractUser):
     email = models.EmailField(unique=True, null=True, blank=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
@@ -89,6 +109,7 @@ class FarmerDocument(models.Model):
         validators=[
             FileExtensionValidator(allowed_extensions=["pdf", "jpg", "jpeg", "png"]),
             validate_license_file_size,
+            validate_file_content,
         ],
     )
     license_number = EncryptedCharField(max_length=255, null=True, blank=True)

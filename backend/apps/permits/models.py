@@ -1,5 +1,8 @@
+import logging
+
+from requests.exceptions import RequestException
 from django.db import models
-from apps.api.models import User
+from apps.api.models import User, validate_file_content
 from apps.api.crypto import EncryptedCharField, file_sha256
 from apps.maps.models import Barangay
 from django.core.validators import FileExtensionValidator
@@ -7,6 +10,8 @@ from django.utils import timezone
 from datetime import timedelta
 import secrets
 from django.core.exceptions import ValidationError
+
+logger = logging.getLogger(__name__)
 
 
 def validate_file_size(value):
@@ -17,25 +22,6 @@ def validate_file_size(value):
         raise ValidationError("The maximum file size that can be uploaded is 10MB")
     else:
         return value
-
-def validate_file_content(value):
-    """Reject files whose bytes do not match their declared extension."""
-    ext = value.name.rsplit(".", 1)[-1].lower()
-    signatures = {
-        "pdf": b"%PDF-",
-        "jpg": b"\xff\xd8\xff",
-        "jpeg": b"\xff\xd8\xff",
-        "png": b"\x89PNG\r\n\x1a\n",
-    }
-    signature = signatures.get(ext)
-    if signature is None:
-        return value
-    value.open("rb")
-    header = value.read(1024)
-    value.seek(0)
-    if signature not in header:
-        raise ValidationError("File content does not match its extension.")
-    return value
 
 
 def document_id():
@@ -163,15 +149,28 @@ class SubmittedDocument(models.Model):
         unique_together = [('origin', 'document_type')]
 
     def save(self, *args, **kwargs):
-        if self.file:
-            digest = file_sha256(self.file)
+        update_fields = kwargs.get("update_fields")
+        should_hash = bool(self.file) and (
+            update_fields is None or "file" in update_fields or not self.sha256
+        )
+        if should_hash:
+            try:
+                digest = file_sha256(self.file)
+            except (OSError, RequestException):
+                # Cloudinary raises IOError on 404 or RequestException on HTTP/network errors.
+                # Keep the document submittable without crashing, and clear stale review state.
+                logger.warning(
+                    "Could not hash SubmittedDocument file %s; clearing sha256.",
+                    self.file.name,
+                )
+                digest = ""
             if digest != self.sha256:
                 self.sha256 = digest
                 self.reviewed_by = None
                 self.reviewed_at = None
                 self.reviewed_sha256 = ""
-                if kwargs.get("update_fields") is not None:
-                    kwargs["update_fields"] = set(kwargs["update_fields"]) | {
+                if update_fields is not None:
+                    kwargs["update_fields"] = set(update_fields) | {
                         "sha256", "reviewed_by", "reviewed_at", "reviewed_sha256"
                     }
         super().save(*args, **kwargs)
@@ -200,7 +199,8 @@ class PermitApplicationDocument(models.Model):
         upload_to='submitted_docs/',
         validators=[
             FileExtensionValidator(allowed_extensions=['pdf', 'jpg', 'jpeg', 'png']),
-            validate_file_size
+            validate_file_size,
+            validate_file_content,
         ]
     )
     uploaded_at = models.DateTimeField(auto_now_add=True)

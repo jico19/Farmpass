@@ -179,6 +179,13 @@ def resubmit_permit(files, application, user):
         doc = serializer.save()
         document_ids.append(doc.id)
 
+        if doc_type in ('handlers_license', 'transport_carrier_reg'):
+            models.PermitApplicationDocument.objects.update_or_create(
+                application=application,
+                document_type=doc_type,
+                defaults={'file': doc.file},
+            )
+
         # Clear OCR results for updated documents
         models.OCRValidationResult.objects.filter(document=doc).delete()
 

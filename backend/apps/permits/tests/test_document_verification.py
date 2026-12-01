@@ -1,6 +1,7 @@
 import hashlib
 import io
 import uuid
+from unittest.mock import patch
 from datetime import timedelta
 
 import pytest
@@ -8,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
+from requests.exceptions import RequestException
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
@@ -19,7 +21,10 @@ from apps.permits.models import (
     SubmittedDocument,
     TransportOrigin,
 )
-from apps.permits.serializers import SubmittedDocumentWriteSerializer
+from apps.permits.serializers import (
+    SubmittedDocumentListSerializer,
+    SubmittedDocumentWriteSerializer,
+)
 from apps.permits.services.application import approve_application
 from apps.permits.services.permit import verify_permit
 
@@ -69,6 +74,41 @@ def test_upload_records_sha256(reviewed_app):
     doc.file.open("rb")
     expected = hashlib.sha256(doc.file.read()).hexdigest()
     assert doc.sha256 == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("exc", [OSError("missing"), RequestException("403 forbidden")])
+def test_missing_storage_file_does_not_block_submission(reviewed_app, exc):
+    _, doc, _ = reviewed_app
+    with patch("apps.permits.models.file_sha256", side_effect=exc):
+        attached = SubmittedDocument.objects.create(
+            origin=doc.origin,
+            document_type="handlers_license",
+            file="farmer_licenses/missing.pdf",
+        )
+    assert attached.sha256 == ""
+
+
+@pytest.mark.django_db
+def test_review_save_does_not_rehash_file(reviewed_app):
+    _, doc, agri = reviewed_app
+    doc.reviewed_by = agri
+    doc.reviewed_at = timezone.now()
+    doc.reviewed_sha256 = doc.sha256
+    with patch("apps.permits.models.file_sha256") as mock_hash:
+        doc.save(update_fields=["reviewed_by", "reviewed_at", "reviewed_sha256"])
+    mock_hash.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_is_reviewed_false_when_hash_mismatch(reviewed_app):
+    _, doc, agri = reviewed_app
+    doc.reviewed_by = agri
+    doc.reviewed_at = timezone.now()
+    doc.reviewed_sha256 = "0" * 64
+    doc.save(update_fields=["reviewed_by", "reviewed_at", "reviewed_sha256"])
+    data = SubmittedDocumentListSerializer(doc).data
+    assert data["is_reviewed"] is False
 
 
 @pytest.mark.django_db
