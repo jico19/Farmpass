@@ -795,9 +795,9 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                             method=pay_channel,
                             status=pay_status,
                             amount=150,
-                            paymongo_payment_id=f"pay_{uuid.uuid4().hex[:20]}" if is_paid else "",
-                            paymongo_session_id=f"cs_{uuid.uuid4().hex[:20]}" if is_paid else "",
-                            paymongo_payment_intent_id=f"pi_{uuid.uuid4().hex[:20]}" if is_paid else "",
+                            gateway_payment_id=f"py-{uuid.uuid4().hex[:20]}" if is_paid else "",
+                            gateway_session_id=f"ps-{uuid.uuid4().hex[:20]}" if is_paid else "",
+                            gateway_request_id=f"pr-{uuid.uuid4().hex[:20]}" if is_paid else "",
                             confirmed_by=confirming_officer,
                             confirmed_at=payment_time if is_paid else None,
                             or_number=f"{random.randint(1000000, 9999999)}" if is_paid else ""
@@ -891,7 +891,7 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                     target_user=farmer,
                     action_type=AuditTrail.ActionType.UPDATE,
                     what_performed=(
-                        f"[PAYMENT_GATEWAY_ERROR] - PayMongo returned HTTP 401 (account_not_enabled) "
+                        f"[PAYMENT_GATEWAY_ERROR] - Xendit returned HTTP 401 (account_not_enabled) "
                         f"while opening checkout for Application #{app.application_id} "
                         f"(Permit #{permit_number}). Payment not released; farmer retried."
                     ),
@@ -907,7 +907,7 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                     target_user=farmer,
                     action_type=AuditTrail.ActionType.UPDATE,
                     what_performed=(
-                        f"[PAYMENT_VERIFY_SUCCESS] - PayMongo confirmed payment for "
+                        f"[PAYMENT_VERIFY_SUCCESS] - Xendit confirmed payment for "
                         f"Application #{app.application_id} / Permit #{permit_number}."
                     ),
                     ip_address="127.0.0.1",

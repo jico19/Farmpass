@@ -4,7 +4,7 @@ FarmPass: farm/hog livestock transport permit system for Sariaya Municipal Agric
 
 ## Layout & stack
 
-- `backend/` — Django 6.0 + DRF (Python 3.14). Apps under `backend/apps/`: `api` (custom `User`, notifications, `AuditTrail`), `permits` (core application→OPV→issue workflow), `payment` (PayMongo), `ocr`, `documents`, `dashboard`, `inspector` (QR scans), `sms`, `maps` (barangay, hog survey).
+- `backend/` — Django 6.0 + DRF (Python 3.14). Apps under `backend/apps/`: `api` (custom `User`, notifications, `AuditTrail`), `permits` (core application→OPV→issue workflow), `payment` (Xendit), `ocr`, `documents`, `dashboard`, `inspector` (QR scans), `sms`, `maps` (barangay, hog survey).
 - `frontend/` — React 19 + Vite + Tailwind v4 + daisyUI 5. No frontend test suite; lint only.
 - Root `*.MD` files are the living specs (e.g. `Design.MD`, `README.md`, `backend/IMPROVEMENT_SPECS.md`, `docs/security/`) — read them before touching those areas.
 
@@ -29,7 +29,7 @@ Frontend:
 
 ## Environment
 
-- `backend/.env`: `SECRET_KEY`, `DEBUG`, `DB_NAME/USER/PASSWORD/HOST/PORT`, plus service keys: `OCR_API_URL/KEY`, `PAYMONGO_*`, `SMS_*`, `GEMINI_API_KEY`, Cloudinary (prod only).
+- `backend/.env`: `SECRET_KEY`, `DEBUG`, `DB_NAME/USER/PASSWORD/HOST/PORT`, plus service keys: `OCR_API_URL/KEY`, `XENDIT_*`, `SMS_*`, `GEMINI_API_KEY`, Cloudinary (prod only).
 - `frontend/.env`: `VITE_BASE_URL=http://127.0.0.1:8000` — **no `/api` suffix**. App viewsets are mounted at the root of `backend/config/urls.py`, so endpoints are `/login/`, `/user/me/`, `/application/`, `/opv/`, `/payment/` etc. Only `/admin/`, `/dashboard/`, and `/api/health-check/` live under prefixes. (`TEST_CREDENTIALS.txt` showing `.../api/` is stale.)
 
 ## Architecture notes

@@ -71,7 +71,7 @@ class TestPaymentSecurityBaseline:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="cs_test_123",
+            gateway_session_id="cs_test_123",
         )
         client = APIClient()
         client.force_authenticate(user=agri_user)
@@ -90,9 +90,9 @@ class TestPaymentSecurityBaseline:
             "or_number",
             "confirmed_by",
             "confirmed_at",
-            "paymongo_payment_id",
-            "paymongo_session_id",
-            "paymongo_payment_intent_id",
+            "gateway_payment_id",
+            "gateway_session_id",
+            "gateway_request_id",
         ]
         fields = PaymentWriteAndDetailSerializer().fields
         for field_name in immutable_fields:
@@ -105,7 +105,7 @@ class TestPaymentSecurityBaseline:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-test99991234567890123456789012",
+            gateway_session_id="ps-test99991234567890123456789012",
         )
 
         gateway_amount = int(issued_permit.permit_fee) + 9999
@@ -115,7 +115,7 @@ class TestPaymentSecurityBaseline:
                 "amount": gateway_amount,
             }
             with pytest.raises(ValidationError):
-                services.verify_paymongo_session(application.pk, farmer_user)
+                services.verify_session(application.pk, farmer_user)
 
         application.refresh_from_db()
         assert application.status != PermitApplication.Status.RELEASED

@@ -225,17 +225,17 @@ def test_old_jobs_and_certificate_files_do_not_imply_confirmation(case, status):
 def test_gateway_success_waits_then_confirmation_resumes_release(case, django_capture_on_commit_callbacks):
     from apps.api.models import AuditTrail
     from apps.payment.models import PaymentHistory
-    from apps.payment.services import verify_paymongo_session
+    from apps.payment.services import verify_session
     from apps.permits.models import IssuedPermit
     app, users, client = ready_for_confirmation(case, "PAYMENT_PENDING")
     permit = IssuedPermit.objects.create(application=app, issued_by=users["Agri"], permit_number="LEGACY", permit_fee=150)
     history = PaymentHistory.objects.create(
         issued_permit=permit, amount=150,
-        paymongo_session_id="ps-old1234567890123456789012345", status="PENDING",
+        gateway_session_id="ps-old1234567890123456789012345", status="PENDING",
     )
     with mock.patch("apps.payment.services.xendit.get_session") as get:
-        get.return_value = {"status": "COMPLETED", "amount": 15000}
-        assert verify_paymongo_session(app.pk, users["Farmer"])[0]
+        get.return_value = {"status": "COMPLETED", "amount": 150}
+        assert verify_session(app.pk, users["Farmer"])[0]
     app.refresh_from_db()
     permit.refresh_from_db()
     history.refresh_from_db()

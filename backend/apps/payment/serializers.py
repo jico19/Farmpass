@@ -86,8 +86,8 @@ class PaymentListSerializer(serializers.ModelSerializer):
             'application_id',
             'destination',
             'total_heads',
-            'paymongo_session_id',
-            'paymongo_payment_intent_id',
+            'gateway_session_id',
+            'gateway_request_id',
             'expires_at',
             'payment_deadline',
             'is_expired',
@@ -104,7 +104,7 @@ class PaymentWriteAndDetailSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = [
             'status', 'amount', 'method', 'or_number', 'confirmed_by',
-            'confirmed_at', 'paymongo_session_id',
-            'paymongo_payment_intent_id', 'paymongo_payment_id',
+            'confirmed_at', 'gateway_session_id',
+            'gateway_request_id', 'gateway_payment_id',
             'expires_at', 'issued_permit', 'created_at',
         ]

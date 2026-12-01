@@ -12,7 +12,7 @@ FarmPass is an end-to-end digital governance and biosecurity platform for livest
 * **Online Permit Application:** Apply from any mobile device or PC with multi-origin and destination specs.
 * **Document Upload & Pre-check:** Upload required clearances (Barangay Endorsement, CIS, Trader's Pass, Handler's License) with immediate deletion/replace capabilities.
 * **Application Tracker:** Visual stage-by-stage status tracker from submission to release.
-* **Flexible Payments:** Pay online via PayMongo (GCash, Maya, Cards) with an active countdown timer, or pay in person at MAO.
+* **Flexible Payments:** Pay online via Xendit (GCash, Maya, Cards, QRPh) with an active countdown timer, or pay in person at MAO.
 * **Permit Download:** Download official PDF transport permits with a registry-checked QR token once payment is confirmed.
 
 ### 🏛️ 2. Municipal Agriculture Office (MAO) Portal (`/agri`)
@@ -76,7 +76,7 @@ FarmPass is an end-to-end digital governance and biosecurity platform for livest
 * **Document Extraction (OCR):** OCR.space Engine 2 pipeline and Philippine regulatory parsers
 * **AI & Analytics:** Google Gemini 2.5 Flash REST API (`insights_engine.py`) with deterministic fallback
 * **PDF & Security:** ReportLab PDF generator + role-gated document verification workflow + QR token lookup
-* **Integrations:** PayMongo API (e-wallets/cards), Android SMS Gateway
+* **Integrations:** Xendit API (e-wallets/cards/QRPh), Android SMS Gateway
 
 ### Frontend
 * **Core:** React 19 + Vite 8
@@ -186,7 +186,7 @@ capstoneV2/
 │   │   ├── inspector/    # Checkpoint scans and QR token verification
 │   │   ├── maps/         # Barangay boundaries, hog census surveys, density aggregations
 │   │   ├── ocr/          # OCR.space pipeline and regulatory parsers
-│   │   ├── payment/      # PayMongo checkout, payment countdowns, cash logs
+│   │   ├── payment/      # Xendit checkout, payment countdowns, cash logs
 │   │   ├── permits/      # Core application, verification, OPV workflow, document locking
 │   │   └── sms/          # Android SMS Gateway integration
 │   ├── config/           # Django settings, root URLs, DRF DefaultRouter

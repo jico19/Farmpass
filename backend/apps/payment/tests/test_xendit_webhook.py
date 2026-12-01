@@ -35,7 +35,7 @@ class TestXenditWebhook:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-webhook1234567890123456789012",
+            gateway_session_id="ps-webhook1234567890123456789012",
         )
         payload = {
             "event": "payment_session.completed",
@@ -72,7 +72,7 @@ class TestXenditWebhook:
         assert application.status == PermitApplication.Status.RELEASED
         assert issued_permit.is_paid is True
         assert history.status == payment_models.PaymentHistory.Status.SUCCESS
-        assert history.paymongo_payment_id == "py-webhook-123"
+        assert history.gateway_payment_id == "py-webhook-123"
         permit_task.enqueue.assert_called_once()
         aic_task.enqueue.assert_called_once()
         mao_task.enqueue.assert_called_once()
@@ -85,7 +85,7 @@ class TestXenditWebhook:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-mismatch123456789012345678901",
+            gateway_session_id="ps-mismatch123456789012345678901",
         )
         response = APIClient().post(
             self._url(),
@@ -115,7 +115,7 @@ class TestXenditWebhook:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-active12345678901234567890123",
+            gateway_session_id="ps-active12345678901234567890123",
         )
         response = APIClient().post(
             self._url(),
@@ -142,7 +142,7 @@ class TestXenditWebhook:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-expired1234567890123456789012",
+            gateway_session_id="ps-expired1234567890123456789012",
         )
         response = APIClient().post(
             self._url(),

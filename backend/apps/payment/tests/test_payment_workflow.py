@@ -106,7 +106,7 @@ class TestPaymentWorkflowCharacterization:
         assert history.status == payment_models.PaymentHistory.Status.PENDING
         assert history.method == "ONLINE"
         assert history.amount == fee
-        assert history.paymongo_session_id == response["payment_session_id"]
+        assert history.gateway_session_id == response["payment_session_id"]
 
     def test_gateway_short_circuits_when_payment_already_success(
         self, farmer_user, agri_user
@@ -124,7 +124,7 @@ class TestPaymentWorkflowCharacterization:
             "apps.payment.services.xendit.get_session",
             side_effect=AssertionError("gateway must not be called"),
         ):
-            is_success, history = services.verify_paymongo_session(application.pk, farmer_user)
+            is_success, history = services.verify_session(application.pk, farmer_user)
 
         assert is_success is True
         assert history.status == payment_models.PaymentHistory.Status.SUCCESS
@@ -136,14 +136,14 @@ class TestPaymentWorkflowCharacterization:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-test1234567890123456789012",
+            gateway_session_id="ps-test1234567890123456789012",
         )
         with mock.patch("apps.payment.services.xendit.get_session") as mock_get:
             mock_get.return_value = {
                 "status": "COMPLETED",
                 "amount": int(issued_permit.permit_fee),
             }
-            is_success, history = services.verify_paymongo_session(application.pk, farmer_user)
+            is_success, history = services.verify_session(application.pk, farmer_user)
 
         assert is_success is True
         assert history.status == payment_models.PaymentHistory.Status.SUCCESS
@@ -164,15 +164,15 @@ class TestPaymentWorkflowCharacterization:
             status=payment_models.PaymentHistory.Status.PENDING,
             method=payment_models.PaymentHistory.Method.QRPH,
             amount=int(issued_permit.permit_fee),
-            paymongo_payment_intent_id="pr-test789012345678901234567890",
+            gateway_request_id="pr-test789012345678901234567890",
         )
         with mock.patch("apps.payment.services.xendit.get_payment_request") as mock_get:
             mock_get.return_value = {
                 "status": "SUCCEEDED",
                 "request_amount": int(issued_permit.permit_fee),
             }
-            assert services.verify_paymongo_session(application.pk, farmer_user)[0] is True
-            assert services.verify_paymongo_session(application.pk, farmer_user)[0] is True
+            assert services.verify_session(application.pk, farmer_user)[0] is True
+            assert services.verify_session(application.pk, farmer_user)[0] is True
             assert mock_get.call_count == 1
 
         history = payment_models.PaymentHistory.objects.get(issued_permit=issued_permit)
@@ -188,13 +188,13 @@ class TestPaymentWorkflowCharacterization:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-test401789012345678901234567",
+            gateway_session_id="ps-test401789012345678901234567",
         )
         with mock.patch(
             "apps.payment.services.xendit.get_session",
             side_effect=ValidationError("invalid api key"),
         ):
-            is_success, _ = services.verify_paymongo_session(application.pk, farmer_user)
+            is_success, _ = services.verify_session(application.pk, farmer_user)
 
         assert is_success is False
         issued_permit.refresh_from_db()
@@ -212,11 +212,11 @@ class TestPaymentWorkflowCharacterization:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-testunpaid0123456789012345678901",
+            gateway_session_id="ps-testunpaid0123456789012345678901",
         )
         with mock.patch("apps.payment.services.xendit.get_session") as mock_get:
             mock_get.return_value = {"status": "ACTIVE"}
-            is_success, _ = services.verify_paymongo_session(application.pk, farmer_user)
+            is_success, _ = services.verify_session(application.pk, farmer_user)
 
         assert is_success is False
         issued_permit.refresh_from_db()
@@ -231,13 +231,13 @@ class TestPaymentWorkflowCharacterization:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-testtimeout123456789012345678901",
+            gateway_session_id="ps-testtimeout123456789012345678901",
         )
         with mock.patch(
             "apps.payment.services.xendit.get_session",
             side_effect=ValidationError("Payment provider is unreachable. Please try again later."),
         ):
-            is_success, _ = services.verify_paymongo_session(application.pk, farmer_user)
+            is_success, _ = services.verify_session(application.pk, farmer_user)
 
         assert is_success is False
         issued_permit.refresh_from_db()
@@ -255,11 +255,11 @@ class TestPaymentWorkflowCharacterization:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-testnostatus0123456789012345678901",
+            gateway_session_id="ps-testnostatus0123456789012345678901",
         )
         with mock.patch("apps.payment.services.xendit.get_session") as mock_get:
             mock_get.return_value = {"amount": int(issued_permit.permit_fee)}
-            is_success, _ = services.verify_paymongo_session(application.pk, farmer_user)
+            is_success, _ = services.verify_session(application.pk, farmer_user)
 
         assert is_success is False
         issued_permit.refresh_from_db()
@@ -294,7 +294,7 @@ class TestPaymentWorkflowCharacterization:
             status=payment_models.PaymentHistory.Status.PENDING,
             method="ONLINE",
             amount=int(issued_permit.permit_fee),
-            paymongo_session_id="ps-oldsession123456789012345678",
+            gateway_session_id="ps-oldsession123456789012345678",
         )
         with mock.patch("apps.payment.services.xendit.cancel_session") as mock_cancel, \
                 mock.patch("apps.payment.services.xendit.create_qrph_request") as mock_qrph:
@@ -306,8 +306,8 @@ class TestPaymentWorkflowCharacterization:
 
         mock_cancel.assert_called_once_with("ps-oldsession123456789012345678")
         history = payment_models.PaymentHistory.objects.get(issued_permit=issued_permit)
-        assert history.paymongo_session_id == ""
-        assert history.paymongo_payment_intent_id == "pr-newqrph12345678901234567890"
+        assert history.gateway_session_id == ""
+        assert history.gateway_request_id == "pr-newqrph12345678901234567890"
 
     def test_create_checkout_rejects_expired_deadline(self, farmer_user, agri_user):
         from datetime import timedelta
