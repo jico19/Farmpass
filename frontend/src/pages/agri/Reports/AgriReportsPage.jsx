@@ -16,41 +16,61 @@ import {
 import { toast } from 'sonner';
 import ReportDrafterModal from './ReportDrafterModal';
 
+const toLocalDateStr = (date) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
+
+const getPresetRange = (preset) => {
+    const now = new Date();
+    const end = toLocalDateStr(now);
+
+    if (preset === 'today') return { start: end, end };
+    if (preset === '7days') {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+        return { start: toLocalDateStr(d), end };
+    }
+    if (preset === 'month') {
+        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+        return { start: toLocalDateStr(firstDay), end };
+    }
+    if (preset === '30days') {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
+        return { start: toLocalDateStr(d), end };
+    }
+    return { start: end, end };
+};
+
+const PRESETS = [
+    { id: 'today', label: 'Today' },
+    { id: '7days', label: 'Past 7 Days' },
+    { id: 'month', label: 'Month to Date' },
+    { id: '30days', label: 'Past 30 Days' },
+];
+
 /**
- * Agri Reports Page — Municipal Authority Hub (Option A: Executive Studio)
- * Generates and downloads official LGU PDF memorandums and CSV audits for chosen periods.
- * Designed to adhere strictly to FarmPass Design System 2.1 & antislop guidelines.
+ * Agri Reports Page
+ * Generates and exports official LGU PDF memorandums and CSV data for a chosen date range.
  */
 const AgriReportsPage = () => {
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
+    const defaultRange = useMemo(() => getPresetRange('month'), []);
 
-    const [startDate, setStartDate] = useState(todayStr);
-    const [endDate, setEndDate] = useState(todayStr);
+    const [startDate, setStartDate] = useState(defaultRange.start);
+    const [endDate, setEndDate] = useState(defaultRange.end);
     const [selectedReportForDraft, setSelectedReportForDraft] = useState(null);
     const [loadingKey, setLoadingKey] = useState(null);
 
-    // Date Presets for quick selection
+    const activePreset = useMemo(() => {
+        return PRESETS.find((p) => {
+            const range = getPresetRange(p.id);
+            return range.start === startDate && range.end === endDate;
+        })?.id ?? null;
+    }, [startDate, endDate]);
+
     const applyPreset = (preset) => {
-        const now = new Date();
-        const end = now.toISOString().split('T')[0];
-        let start = end;
-
-        if (preset === 'today') {
-            start = end;
-        } else if (preset === '7days') {
-            const d = new Date();
-            d.setDate(d.getDate() - 7);
-            start = d.toISOString().split('T')[0];
-        } else if (preset === 'month') {
-            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-            start = firstDay.toISOString().split('T')[0];
-        } else if (preset === '30days') {
-            const d = new Date();
-            d.setDate(d.getDate() - 30);
-            start = d.toISOString().split('T')[0];
-        }
-
+        const { start, end } = getPresetRange(preset);
         setStartDate(start);
         setEndDate(end);
     };
@@ -166,24 +186,17 @@ const AgriReportsPage = () => {
 
     return (
         <div className="p-4 md:p-8 space-y-8 bg-stone-50/40 min-h-full">
-            {/* Header: Grounded Municipal Context */}
+            {/* Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-stone-200 pb-6">
                 <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-green-700 uppercase tracking-wider">
-                            Republic of the Philippines
-                        </span>
-                        <span className="text-stone-300">•</span>
-                        <span className="text-xs font-medium text-stone-500">
-                            Municipality of Sariaya
-                        </span>
-                    </div>
+                    <span className="text-xs font-semibold text-green-700 uppercase tracking-wider">
+                        Sariaya Municipal Agriculture Office
+                    </span>
                     <h1 className="text-2xl md:text-3xl font-black text-stone-800 tracking-tight">
-                        Municipal Reports & Audits
+                        Official Reports
                     </h1>
                     <p className="text-sm text-stone-600 max-w-2xl leading-relaxed">
-                        Compile verified municipal records into official LGU Memorandums under RA 7160.
-                        Open the Executive Drafting Studio to customize transmittal routing, observations, and attestation chains with live A4 preview.
+                        Choose a reporting period, review or customize the memo, and export as an official LGU PDF.
                     </p>
                 </div>
             </div>
@@ -194,48 +207,37 @@ const AgriReportsPage = () => {
                     <div className="flex items-center gap-2.5 text-stone-700">
                         <Calendar size={18} className="text-green-700 shrink-0" />
                         <span className="text-xs font-bold uppercase tracking-wider text-stone-700">
-                            Reporting Scope & Period Filter
+                            Reporting Period
                         </span>
                     </div>
 
                     {/* Quick Presets */}
                     <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-medium text-stone-500 mr-1 hidden sm:inline">Presets:</span>
-                        <button
-                            type="button"
-                            onClick={() => applyPreset('today')}
-                            className="btn-tactile px-2.5 py-1 text-xs font-medium rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 transition-colors"
-                        >
-                            Today
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => applyPreset('7days')}
-                            className="btn-tactile px-2.5 py-1 text-xs font-medium rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 transition-colors"
-                        >
-                            Past 7 Days
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => applyPreset('month')}
-                            className="btn-tactile px-2.5 py-1 text-xs font-medium rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 transition-colors"
-                        >
-                            Month to Date
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => applyPreset('30days')}
-                            className="btn-tactile px-2.5 py-1 text-xs font-medium rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 transition-colors"
-                        >
-                            Past 30 Days
-                        </button>
+                        {PRESETS.map((preset) => {
+                            const isActive = activePreset === preset.id;
+                            return (
+                                <button
+                                    key={preset.id}
+                                    type="button"
+                                    onClick={() => applyPreset(preset.id)}
+                                    className={`btn-tactile px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
+                                        isActive
+                                            ? 'bg-green-700 text-white border-green-700 shadow-2xs'
+                                            : 'border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700'
+                                    }`}
+                                >
+                                    {preset.label}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-stone-100 items-end">
                     <div className="space-y-1">
                         <label htmlFor="report-start-date" className="block text-xs font-semibold text-stone-600">
-                            Period Start Date
+                            Start Date
                         </label>
                         <input
                             id="report-start-date"
@@ -249,7 +251,7 @@ const AgriReportsPage = () => {
 
                     <div className="space-y-1">
                         <label htmlFor="report-end-date" className="block text-xs font-semibold text-stone-600">
-                            Period End Date
+                            End Date
                         </label>
                         <input
                             id="report-end-date"
@@ -261,8 +263,8 @@ const AgriReportsPage = () => {
                         />
                     </div>
 
-                    <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-3 h-10 px-3 rounded-lg bg-stone-50 border border-stone-200 text-xs">
-                        <span className="text-stone-500 font-medium">Active Ledger Range:</span>
+                    <div className="sm:col-span-2 flex items-center sm:justify-end gap-2 h-10 text-xs text-stone-600">
+                        <span className="text-stone-500">Selected range:</span>
                         <span className="font-semibold text-stone-800 font-mono">
                             {startDate === endDate ? startDate : `${startDate} → ${endDate}`}
                         </span>
@@ -277,7 +279,7 @@ const AgriReportsPage = () => {
                 )}
             </div>
 
-            {/* Reports Grid (Dossier Cards) */}
+            {/* Reports Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {reports.map((report) => {
                     const isPdfLoading = loadingKey === `${report.id}-pdf`;
@@ -308,23 +310,10 @@ const AgriReportsPage = () => {
                                         {report.description}
                                     </p>
                                 </div>
-
-                                {/* Statutory Authority & Signatory Metadata */}
-                                <div className="pt-3 border-t border-stone-100 space-y-1 text-[11px] text-stone-500">
-                                    <div className="flex items-center gap-1.5 truncate">
-                                        <span className="font-semibold text-stone-600">Legal Authority:</span>
-                                        <span className="font-mono text-stone-700 truncate">{report.authority}</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 truncate">
-                                        <span className="font-semibold text-stone-600">Signatory:</span>
-                                        <span className="text-stone-700 truncate">{report.signatory}</span>
-                                    </div>
-                                </div>
                             </div>
 
-                            {/* Card Actions: Clean Hierarchy */}
+                            {/* Card Actions */}
                             <div className="p-4 bg-stone-50/70 border-t border-stone-200 space-y-2.5">
-                                {/* Primary Action: Open Drafting Studio */}
                                 <button
                                     type="button"
                                     disabled={isPeriodInvalid}
@@ -332,10 +321,9 @@ const AgriReportsPage = () => {
                                     className="btn-tactile w-full py-2.5 px-4 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg shadow-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                     <FileEdit size={15} />
-                                    Open Executive Drafting Studio
+                                    Prepare &amp; Export Memo
                                 </button>
 
-                                {/* Secondary Quick Downloads */}
                                 <div className={`grid ${report.hasCsv ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
                                     {report.hasCsv && (
                                         <button
@@ -345,9 +333,9 @@ const AgriReportsPage = () => {
                                             className="btn-tactile py-2 px-3 text-xs font-medium text-stone-700 bg-white hover:bg-stone-100 border border-stone-200 rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
                                         >
                                             {isCsvLoading ? (
-                                                <><Loader2 size={13} className="animate-spin text-stone-600" /> Generating CSV...</>
+                                                <><Loader2 size={13} className="animate-spin text-stone-600" /> Exporting CSV...</>
                                             ) : (
-                                                <><Download size={13} className="text-stone-500" /> Raw CSV</>
+                                                <><Download size={13} className="text-stone-500" /> Export CSV</>
                                             )}
                                         </button>
                                     )}
@@ -361,7 +349,7 @@ const AgriReportsPage = () => {
                                         {isPdfLoading ? (
                                             <><Loader2 size={13} className="animate-spin text-stone-600" /> Generating PDF...</>
                                         ) : (
-                                            <><Download size={13} className="text-stone-500" /> Quick PDF</>
+                                            <><Download size={13} className="text-stone-500" /> Download Default PDF</>
                                         )}
                                     </button>
                                 </div>

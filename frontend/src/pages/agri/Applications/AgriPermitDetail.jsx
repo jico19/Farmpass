@@ -327,7 +327,7 @@ const AgriPermitDetail = () => {
                         <DocumentList documents={application?.all_documents} fixData={fixDataHandler} documentView={viewDocument} viewedDocIds={reviewedDocIds} />
                     </section>
 
-                    {application.status === 'MANUAL' || application.status === 'OCR_VALIDATED' ? (
+                    {['SUBMITTED', 'MANUAL', 'OCR_VALIDATED'].includes(application.status) ? (
                         <ApprovalControls
                             onApprove={approveHandler}
                             onReject={rejectHandler}

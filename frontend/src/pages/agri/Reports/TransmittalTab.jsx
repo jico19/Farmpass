@@ -1,55 +1,63 @@
-import { Building2, Stethoscope, Scale, FileText } from "lucide-react";
+import { Building2, Stethoscope, Scale } from "lucide-react";
+
+const RECIPIENT_PRESETS = [
+  {
+    id: "mayor",
+    label: "Municipal Mayor (Hon. Marcelo P. Gayeta)",
+    value: "HON. MARCELO P. GAYETA, Municipal Mayor",
+    icon: Building2,
+  },
+  {
+    id: "opv",
+    label: "Provincial Veterinarian (OPV Quezon)",
+    value: "DR. FLOMIELLA A. CADA, Provincial Veterinarian (OPV - Quezon)",
+    icon: Stethoscope,
+  },
+  {
+    id: "sb",
+    label: "Sangguniang Bayan (Committee on Agriculture)",
+    value: "COMMITTEE ON AGRICULTURE, Sangguniang Bayan of Sariaya",
+    icon: Scale,
+  },
+];
 
 /**
- * Tab 1: Transmittal & Routing
+ * Tab 1: Header & Recipient
  * Formatted for standard Philippine Local Government Unit Memorandum header.
  */
 const TransmittalTab = ({ transmittal, onChange, onRecipientPreset }) => {
   return (
-    <div className="space-y-6">
-      {/* Official Routing Notice */}
-      <div className="bg-stone-50 border border-stone-200 rounded-lg p-3.5 flex items-start gap-3">
-        <FileText size={16} className="text-green-700 shrink-0 mt-0.5" />
-        <div className="space-y-0.5">
-          <p className="text-xs font-bold text-stone-800">
-            Standard Philippine LGU Memorandum Routing
-          </p>
-          <p className="text-xs text-stone-600 leading-relaxed">
-            Header formatted for formal submission under RA 7160. Choose a recipient preset below to auto-fill or enter a custom address line.
-          </p>
-        </div>
-      </div>
-
+    <div className="space-y-5">
       {/* Recipient Presets */}
       <div className="space-y-2">
-        <label className="block text-xs font-semibold text-stone-600">
-          Official Recipient Presets
-        </label>
+        <div className="space-y-0.5">
+          <label className="block text-xs font-semibold text-stone-700">
+            Quick Recipient Presets
+          </label>
+          <p className="text-[11px] text-stone-500">
+            Select a recipient to auto-fill MEMORANDUM FOR, or edit the fields below directly.
+          </p>
+        </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => onRecipientPreset("mayor")}
-            className="btn-tactile text-xs font-medium px-3 py-1.5 bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200 rounded-lg shadow-2xs transition-colors flex items-center gap-1.5"
-          >
-            <Building2 size={13} className="text-stone-500" />
-            Municipal Mayor (Hon. Marcelo P. Gayeta)
-          </button>
-          <button
-            type="button"
-            onClick={() => onRecipientPreset("opv")}
-            className="btn-tactile text-xs font-medium px-3 py-1.5 bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200 rounded-lg shadow-2xs transition-colors flex items-center gap-1.5"
-          >
-            <Stethoscope size={13} className="text-stone-500" />
-            Provincial Veterinarian (OPV Quezon)
-          </button>
-          <button
-            type="button"
-            onClick={() => onRecipientPreset("sb")}
-            className="btn-tactile text-xs font-medium px-3 py-1.5 bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200 rounded-lg shadow-2xs transition-colors flex items-center gap-1.5"
-          >
-            <Scale size={13} className="text-stone-500" />
-            Sangguniang Bayan (Committee on Agriculture)
-          </button>
+          {RECIPIENT_PRESETS.map((preset) => {
+            const Icon = preset.icon;
+            const isActive = transmittal.memo_for === preset.value;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => onRecipientPreset(preset.id)}
+                className={`btn-tactile text-xs font-medium px-3 py-1.5 border rounded-lg shadow-2xs transition-colors flex items-center gap-1.5 ${
+                  isActive
+                    ? "bg-green-700 text-white border-green-700"
+                    : "bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200"
+                }`}
+              >
+                <Icon size={13} className={isActive ? "text-white" : "text-stone-500"} />
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
