@@ -1,4 +1,5 @@
 import re
+from unittest.mock import Mock, patch
 
 from django.core import mail
 from django.core.cache import cache
@@ -83,3 +84,26 @@ class PasswordResetTests(APITestCase):
             self.client.post(url, {"email": self.user.email}).status_code,
             status.HTTP_429_TOO_MANY_REQUESTS,
         )
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        RESEND_API_KEY="re_test_key",
+        DEFAULT_FROM_EMAIL="FarmPass <noreply@farmpass-ph.me>",
+    )
+    @patch("apps.api.emails.requests.post")
+    def test_reset_uses_resend_api_when_configured(self, mock_post):
+        mock_response = Mock()
+        mock_response.raise_for_status.return_value = None
+        mock_post.return_value = mock_response
+
+        response = self.client.post(
+            reverse("password_reset"), {"email": self.user.email}
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        mock_post.assert_called_once()
+        _, kwargs = mock_post.call_args
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer re_test_key")
+        self.assertEqual(kwargs["json"]["from"], "FarmPass <noreply@farmpass-ph.me>")
+        self.assertEqual(kwargs["json"]["to"], [self.user.email])
+        self.assertIn("Reset Password", kwargs["json"]["html"])
+        self.assertIn("/reset-password/", kwargs["json"]["text"])
