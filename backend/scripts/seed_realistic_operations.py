@@ -10,6 +10,7 @@ Usage:
 """
 
 import hashlib
+import io
 import os
 import random
 import uuid
@@ -143,11 +144,10 @@ def _sample_file_bytes(file_type: str = "png") -> bytes:
             b"xref\n0 4\n0000000000 65535 f\n0000000010 00000 n\n0000000053 00000 n\n0000000102 00000 n\n"
             b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n178\n%%EOF\n"
         )
-    return (
-        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
-        b"\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05"
-        b"\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
-    )
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 80), color=(245, 245, 244)).save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def get_shared_sample_media(folder: str, file_type: str = "png") -> tuple[str, str]:
