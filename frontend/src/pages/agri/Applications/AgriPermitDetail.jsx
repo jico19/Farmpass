@@ -63,13 +63,19 @@ const AgriPermitDetail = () => {
     );
 
     const markReviewed = async (doc_id) => {
-        if (!doc_id || reviewedDocIds.includes(doc_id)) return;
+        const isReviewable = reviewableDocs.some(d => d.id === doc_id);
+        if (!doc_id || !isReviewable || reviewedDocIds.includes(doc_id)) return;
         try {
             await api.post(`/document/${doc_id}/review/`);
             query.invalidateQueries({ queryKey: ['application'] });
-        } catch {
+        } catch (err) {
+            const data = err?.response?.data;
+            const detail =
+                data?.detail ||
+                data?.error ||
+                (Array.isArray(data) ? data[0] : null);
             toast.error("Review not saved", {
-                description: "The document review could not be recorded. Please try again."
+                description: detail || "The document review could not be recorded. Please try again."
             });
         }
     }
