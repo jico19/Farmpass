@@ -111,6 +111,12 @@ class SubmittedDocumentViewSet(BaseModelViewSet):
             raise PermissionDenied("Only MAO staff can verify documents.")
 
         doc = self.get_object()
+        if not doc.sha256 and doc.file:
+            doc.save(update_fields=["file"])
+        if not doc.sha256:
+            raise ValidationError(
+                "Document file could not be verified because it is missing or unreadable in storage."
+            )
         doc.reviewed_by = request.user
         doc.reviewed_at = timezone.now()
         doc.reviewed_sha256 = doc.sha256

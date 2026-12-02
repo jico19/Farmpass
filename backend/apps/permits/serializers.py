@@ -73,7 +73,7 @@ class SubmittedDocumentListSerializer(serializers.ModelSerializer):
         ]
 
     def get_is_reviewed(self, obj):
-        return bool(obj.reviewed_at and obj.reviewed_sha256 == obj.sha256)
+        return bool(obj.sha256 and obj.reviewed_at and obj.reviewed_sha256 == obj.sha256)
 
 
 class SubmittedDocumentWriteSerializer(serializers.ModelSerializer):
