@@ -434,19 +434,40 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
 
     now = timezone.now()
     start_time = now - timedelta(days=months * 30)
-    timestamps = []
-    total_seconds = int((now - start_time).total_seconds())
+    # Seasonal trading weights (Jan-Dec):
+    # Q1 (Jan-Mar): Lower trading activity (fewer pig shipments)
+    # Q2 (Apr-Jun): Moderate activity (regular trading)
+    # Q3 (Jul-Sep): Variable activity (preparation for year-end demand)
+    # Q4 (Oct-Dec): Highest trading activity (Christmas and New Year)
+    seasonal_weights = (
+        0.55, 0.60, 0.65,
+        0.95, 1.05, 1.00,
+        0.85, 1.15, 1.00,
+        1.35, 1.50, 1.75,
+    )
+    start_date = start_time.date()
+    end_date = now.date()
+    candidate_days = []
+    day_weights = []
+    total_days = (end_date - start_date).days + 1
+    for day_offset in range(total_days):
+        day = start_date + timedelta(days=day_offset)
+        if day.weekday() == 6:
+            continue
+        candidate_days.append(day)
+        day_weights.append(seasonal_weights[day.month - 1])
 
-    for _ in range(total_applications):
-        weight = random.random() ** 1.35
-        offset_seconds = int(total_seconds * weight)
-        app_dt = start_time + timedelta(seconds=offset_seconds)
+    timestamps = []
+    for day in random.choices(candidate_days, weights=day_weights, k=total_applications):
         hour = random.randint(7, 16)
         minute = random.randint(0, 59)
         second = random.randint(0, 59)
-        app_dt = app_dt.replace(hour=hour, minute=minute, second=second)
-        if app_dt.weekday() == 6:
-            app_dt += timedelta(days=1)
+        app_dt = timezone.make_aware(
+            datetime.datetime.combine(day, datetime.time(hour, minute, second)),
+            timezone.get_current_timezone(),
+        )
+        if app_dt > now:
+            app_dt = now - timedelta(minutes=random.randint(1, 120))
         timestamps.append(app_dt)
 
     timestamps.sort()

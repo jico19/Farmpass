@@ -71,6 +71,8 @@ const AgriMapPage = () => {
         topOutflows,
         topShifts,
         unreportedBarangays,
+        matchingBarangays,
+        filteredTotals,
         totalPigs,
         isMapDataUpdating,
     } = useMapInsights({
@@ -112,6 +114,8 @@ const AgriMapPage = () => {
             topOutflows={topOutflows}
             topShifts={topShifts}
             unreportedBarangays={unreportedBarangays}
+            matchingBarangays={matchingBarangays}
+            filteredTotals={filteredTotals}
             transportVolume={transportVolume || []}
         />
     );
@@ -126,60 +130,39 @@ const AgriMapPage = () => {
 
     return (
         <div className="flex-1 min-w-0 p-3 md:p-4 lg:p-5 space-y-3 bg-stone-100 min-h-full font-sans">
-            {/* Page actions and period filters */}
+            {/* Page actions and unified filters */}
             <MapToolbar
                 map={map}
                 survey={survey || []}
                 filters={displayFilters}
+                filteredTotals={filteredTotals}
                 onOpenUpload={() => setIsUploadModalOpen(true)}
             />
 
             {/* Map-first workspace */}
             <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-                <div className="flex min-w-0 flex-col bg-white rounded-xl border border-stone-200 relative h-[max(440px,66dvh)] xl:h-[max(520px,calc(100dvh-210px))] overflow-hidden shadow-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-white px-2.5 py-2">
-                        <div className="inline-flex flex-wrap gap-1 rounded-lg bg-stone-100 p-1" role="group" aria-label="Map layer">
-                            {[
-                                ['density', 'Population'],
-                                ['transport', 'Permit outflows'],
-                                ...(filters.isCompareMode ? [['growth', 'Population change']] : []),
-                            ].map(([layer, label]) => (
+                <div className="flex min-w-0 flex-col bg-white rounded-xl border border-stone-200 relative h-[max(460px,68dvh)] xl:h-[max(540px,calc(100dvh-200px))] overflow-hidden shadow-xs">
+                    {(isMapDataUpdating || !wideScreen) && (
+                        <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
+                            {!wideScreen && (
                                 <button
-                                    key={layer}
                                     type="button"
-                                    aria-pressed={filters.activeMapLayer === layer}
-                                    onClick={() => filters.setActiveMapLayer(layer)}
-                                    className={`min-h-10 rounded-md px-3 text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
-                                        filters.activeMapLayer === layer
-                                            ? 'bg-white text-green-700 shadow-xs'
-                                            : 'text-stone-600 hover:text-stone-800'
-                                    }`}
+                                    onClick={() => setDetailsOpen(true)}
+                                    className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-green-700 shadow-sm transition-colors hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700"
                                 >
-                                    {label}
+                                    <PanelRightOpen size={15} aria-hidden="true" /> View details
                                 </button>
-                            ))}
-                        </div>
-
-                        <div className="flex items-center gap-2">
+                            )}
                             {isMapDataUpdating && (
-                                <div role="status" className="inline-flex items-center gap-1.5 rounded-md bg-stone-100 px-2.5 py-1.5">
+                                <div role="status" className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-2 shadow-sm">
                                     <Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none text-green-700" />
                                     <span className="text-xs font-semibold text-stone-700">
                                         Updating…
                                     </span>
                                 </div>
                             )}
-                            {!wideScreen && (
-                                <button
-                                    type="button"
-                                    onClick={() => setDetailsOpen(true)}
-                                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold text-green-700 transition-colors hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700"
-                                >
-                                    <PanelRightOpen size={16} aria-hidden="true" /> View details
-                                </button>
-                            )}
                         </div>
-                    </div>
+                    )}
 
                     {/* Interactive Map */}
                     <MainMap
@@ -187,8 +170,6 @@ const AgriMapPage = () => {
                         mapData={map}
                         surveyData={survey}
                         activeFilters={filters.activeFilters}
-                        toggleFilter={filters.toggleFilter}
-                        onResetDensityFilters={filters.resetDensityFilters}
                         selectedBarangay={filters.selectedBarangay}
                         setSelectedBarangay={selectBarangay}
                         isCompareMode={filters.isCompareMode}

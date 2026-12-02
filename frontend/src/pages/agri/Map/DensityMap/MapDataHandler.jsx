@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { useMap } from '../../../../components/ui/map';
 import { mapMotionOptions } from '../../../../lib/mapMotion';
 import { getPolygonBoundsAndCenter } from './mapBounds';
+import { computeGrowthTier, LAYER_FEATURE_PROP } from './mapTiers';
 
 /**
  * Renders barangay choropleth polygons, centroid labels, and hover/click interactions.
@@ -107,11 +108,7 @@ const MapDataHandler = ({
                 const transportLevel = transportRecord.volume_level || 'Stable';
 
                 const diff = surveyRecord.has_observations && compareRecord.has_observations ? totalPigs - compareTotalPigs : null;
-                let growthTier = diff === null ? 'no_data' : 'stable';
-                if (diff > 50) growthTier = 'growth_high';
-                else if (diff > 0) growthTier = 'growth_mod';
-                else if (diff < -50) growthTier = 'drop_high';
-                else if (diff !== null && diff < 0) growthTier = 'drop_mod';
+                const growthTier = computeGrowthTier(diff);
 
                 return {
                     type: 'Feature',
@@ -287,24 +284,32 @@ const MapDataHandler = ({
         }
     }, [map, isLoaded, activeMapLayer, isCompareMode, mapData, surveyData, compareSurveyData, transportVolumeData]);
 
-    // Update density visibility based on filter checkboxes
+    // Dim non-matching barangays across all layers while keeping geographic outlines
     useEffect(() => {
         if (!map || !isLoaded || !map.getLayer('fields-fill')) return;
 
-        if (activeMapLayer === 'density') {
-            map.setFilter('fields-fill', [
-                'in',
-                ['get', 'density'],
-                ['literal', activeFilters]
+        map.setFilter('fields-fill', null);
+        map.setFilter('fields-outline', null);
+
+        const propName = LAYER_FEATURE_PROP[activeMapLayer] || 'density';
+        const isMatch = ['in', ['get', propName], ['literal', activeFilters]];
+
+        map.setPaintProperty('fields-fill', 'fill-opacity', [
+            'case',
+            ['boolean', ['feature-state', 'selected'], false],
+            ['case', isMatch, 0.88, 0.38],
+            ['boolean', ['feature-state', 'hover'], false],
+            ['case', isMatch, 0.75, 0.25],
+            ['case', isMatch, 0.54, 0.08],
+        ]);
+
+        if (map.getLayer('fields-outline')) {
+            map.setPaintProperty('fields-outline', 'line-opacity', [
+                'case',
+                ['any', ['boolean', ['feature-state', 'selected'], false], ['boolean', ['feature-state', 'hover'], false]],
+                1,
+                ['case', isMatch, 0.9, 0.28],
             ]);
-            map.setFilter('fields-outline', [
-                'in',
-                ['get', 'density'],
-                ['literal', activeFilters]
-            ]);
-        } else {
-            map.setFilter('fields-fill', null);
-            map.setFilter('fields-outline', null);
         }
     }, [map, isLoaded, activeFilters, activeMapLayer]);
 
