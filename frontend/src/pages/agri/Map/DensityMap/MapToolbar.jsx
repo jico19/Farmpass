@@ -1,17 +1,31 @@
-import { useId, useMemo, useRef, useState } from 'react';
-import { Search, X, Upload, SlidersHorizontal, RotateCcw, ArrowLeftRight } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Search, X, Upload, SlidersHorizontal, RotateCcw, ArrowLeftRight, Layers, Check } from 'lucide-react';
+import { LAYER_LABELS, LAYER_TIERS } from './mapTiers';
 
 const PERIODS = ['Jan–Mar', 'Apr–Jun', 'Jul–Sep', 'Oct–Dec'];
 const control = 'min-h-11 rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-800 transition-colors focus:border-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700';
 
-export default function MapToolbar({ map = [], survey = [], filters, onOpenUpload }) {
+export default function MapToolbar({ map = [], survey = [], filters, filteredTotals, onOpenUpload }) {
     const [query, setQuery] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const compareTriggerRef = useRef(null);
+    const [tierMenuOpen, setTierMenuOpen] = useState(false);
+    const tierMenuRef = useRef(null);
     const inputRef = useRef(null);
     const listboxId = useId();
+    const tierPopoverId = useId();
+
+    useEffect(() => {
+        if (!tierMenuOpen) return;
+        const onPointerDown = (event) => {
+            if (tierMenuRef.current && !tierMenuRef.current.contains(event.target)) {
+                setTierMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onPointerDown);
+        return () => document.removeEventListener('mousedown', onPointerDown);
+    }, [tierMenuOpen]);
 
     const surveyByName = useMemo(() => {
         const lookup = new globalThis.Map();
@@ -43,9 +57,19 @@ export default function MapToolbar({ map = [], survey = [], filters, onOpenUploa
         : undefined;
 
     const periodSummary = `${PERIODS[filters.selectedQuarter - 1] || 'Period'} ${filters.selectedYear || ''}`.trim();
+    const currentTiers = LAYER_TIERS[filters.activeMapLayer] || LAYER_TIERS.density;
+    const selectedTierObjects = currentTiers.filter(t => filters.activeFilters.includes(t.key));
+    const totalBarangays = filteredTotals?.totalBarangays ?? map.length;
+    const matchingCount = filteredTotals?.matchingCount ?? totalBarangays;
+
+    const layers = [
+        ['density', 'Population'],
+        ['transport', 'Permit outflows'],
+        ...(filters.isCompareMode ? [['growth', 'Population change']] : []),
+    ];
 
     return (
-        <header className="space-y-3">
+        <header className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <h1 className="text-xl md:text-2xl font-black uppercase tracking-tight text-stone-800">
@@ -65,10 +89,35 @@ export default function MapToolbar({ map = [], survey = [], filters, onOpenUploa
                 </button>
             </div>
 
-            <div className="rounded-xl border border-stone-200 bg-white p-2.5 shadow-xs">
+            <div className="rounded-xl border border-stone-200 bg-white p-2.5 shadow-xs space-y-2.5">
                 <div className="flex flex-wrap items-end gap-2.5">
+                    {/* Layer Switcher */}
+                    <div className="flex flex-col gap-1">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                            Map layer
+                        </span>
+                        <div className="inline-flex min-h-11 flex-wrap items-center gap-1 rounded-lg bg-stone-100 p-1" role="group" aria-label="Map layer">
+                            {layers.map(([layer, label]) => (
+                                <button
+                                    key={layer}
+                                    type="button"
+                                    aria-pressed={filters.activeMapLayer === layer}
+                                    onClick={() => filters.setActiveMapLayer(layer)}
+                                    className={`min-h-9 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
+                                        filters.activeMapLayer === layer
+                                            ? 'bg-white text-green-700 shadow-xs'
+                                            : 'text-stone-600 hover:text-stone-800'
+                                    }`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Barangay Search */}
                     <div
-                        className="relative min-w-0 flex-1 basis-56"
+                        className="relative min-w-0 flex-1 basis-52"
                         onBlur={event => {
                             if (!event.currentTarget.contains(event.relatedTarget)) {
                                 setSearchOpen(false);
@@ -191,6 +240,7 @@ export default function MapToolbar({ map = [], survey = [], filters, onOpenUploa
                         )}
                     </div>
 
+                    {/* Mobile Filters Toggle */}
                     <button
                         type="button"
                         aria-expanded={filtersOpen}
@@ -207,6 +257,7 @@ export default function MapToolbar({ map = [], survey = [], filters, onOpenUploa
                         </span>
                     </button>
 
+                    {/* Period, Compare & Tier Filters */}
                     <div id="map-period-filters" className={`${filtersOpen ? 'flex' : 'hidden'} w-full flex-wrap items-end gap-2.5 pt-1 md:flex md:w-auto md:pt-0`}>
                         {filters.isCompareMode && (
                             <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-green-700">
@@ -239,9 +290,85 @@ export default function MapToolbar({ map = [], survey = [], filters, onOpenUploa
                                 ))}
                             </select>
                         </label>
+
+                        {/* Tier Filter Popover */}
+                        <div className="relative" ref={tierMenuRef}>
+                            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                                Tiers
+                            </span>
+                            <button
+                                type="button"
+                                aria-expanded={tierMenuOpen}
+                                aria-controls={tierPopoverId}
+                                onClick={() => setTierMenuOpen(open => !open)}
+                                className={`${control} inline-flex items-center gap-1.5 font-semibold ${
+                                    filters.isTierFiltered ? 'border-green-700/30 bg-green-50 text-green-700' : 'text-stone-700 hover:bg-stone-50'
+                                }`}
+                            >
+                                <Layers size={14} aria-hidden="true" />
+                                <span>Tiers</span>
+                                <span className={`rounded-md px-1.5 py-0.5 text-[11px] tabular-nums ${
+                                    filters.isTierFiltered ? 'bg-green-700 text-white' : 'bg-stone-100 text-stone-600'
+                                }`}>
+                                    {filters.activeFilters.length}/{currentTiers.length}
+                                </span>
+                            </button>
+                            {tierMenuOpen && (
+                                <div
+                                    id={tierPopoverId}
+                                    role="dialog"
+                                    aria-label={`${LAYER_LABELS[filters.activeMapLayer]} tier filters`}
+                                    className="absolute right-0 top-full z-30 mt-1.5 w-64 rounded-xl border border-stone-200 bg-white p-2 shadow-md"
+                                >
+                                    <div className="flex items-center justify-between border-b border-stone-100 px-1.5 pb-1.5">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                                            {LAYER_LABELS[filters.activeMapLayer]} tiers
+                                        </span>
+                                        {filters.isTierFiltered && (
+                                            <button
+                                                type="button"
+                                                onClick={filters.resetTierFilters}
+                                                className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-green-700 hover:bg-green-50"
+                                            >
+                                                Show all
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="mt-1.5 space-y-0.5">
+                                        {currentTiers.map(({ key, label, range, color }) => {
+                                            const isActive = filters.activeFilters.includes(key);
+                                            const isLightSwatch = color === '#e2e8f0' || color === '#eab308' || color === '#cbd5e1' || color === '#34d399';
+                                            return (
+                                                <button
+                                                    key={key}
+                                                    type="button"
+                                                    aria-pressed={isActive}
+                                                    onClick={() => filters.toggleFilter(key)}
+                                                    className={`flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors ${
+                                                        isActive ? 'text-stone-800 hover:bg-stone-50' : 'text-stone-400 hover:bg-stone-50'
+                                                    }`}
+                                                >
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className={`flex size-3.5 shrink-0 items-center justify-center rounded-sm border border-stone-300 ${
+                                                            isActive ? 'opacity-100' : 'opacity-35'
+                                                        }`}
+                                                        style={{ backgroundColor: color }}
+                                                    >
+                                                        {isActive && <Check size={10} strokeWidth={3} className={isLightSwatch ? 'text-stone-900' : 'text-white'} />}
+                                                    </span>
+                                                    <span className="flex-1 truncate font-medium">{label}</span>
+                                                    <span className="shrink-0 text-[11px] tabular-nums text-stone-500">{range}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
                         <button
                             type="button"
-                            ref={compareTriggerRef}
                             aria-pressed={filters.isCompareMode}
                             disabled={filters.years.length < 2}
                             onClick={() => filters.setIsCompareMode(!filters.isCompareMode)}
@@ -250,22 +377,92 @@ export default function MapToolbar({ map = [], survey = [], filters, onOpenUploa
                             }`}
                         >
                             <ArrowLeftRight size={14} aria-hidden="true" />
-                            {filters.isCompareMode ? 'Comparing' : 'Compare years'}
+                            {filters.isCompareMode ? 'Comparing' : 'Compare'}
                         </button>
-                        {filters.hasActiveFilters && (
+                    </div>
+                </div>
+
+                {/* Active Filter Chips & Live Matching Count */}
+                {filters.hasActiveFilters && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {filters.activeMapLayer !== 'density' && (
+                                <button
+                                    type="button"
+                                    onClick={() => filters.setActiveMapLayer('density')}
+                                    className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-xs font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-100"
+                                >
+                                    <span>Layer: {LAYER_LABELS[filters.activeMapLayer]}</span>
+                                    <X size={13} aria-hidden="true" className="text-stone-500" />
+                                </button>
+                            )}
+                            {filters.isCompareMode && (
+                                <button
+                                    type="button"
+                                    onClick={() => filters.setIsCompareMode(false)}
+                                    className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-green-700/25 bg-green-50 px-2 py-1 text-xs font-medium text-green-800 transition-colors hover:bg-green-100"
+                                >
+                                    <span>Compare: {filters.baselineYear} vs {filters.selectedYear}</span>
+                                    <X size={13} aria-hidden="true" />
+                                </button>
+                            )}
+                            {filters.selectedBarangay && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        filters.setSelectedBarangay(null);
+                                        setQuery('');
+                                    }}
+                                    className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-green-700/25 bg-green-50 px-2 py-1 text-xs font-medium text-green-800 transition-colors hover:bg-green-100"
+                                >
+                                    <span>Barangay: {filters.selectedBarangay}</span>
+                                    <X size={13} aria-hidden="true" />
+                                </button>
+                            )}
+                            {filters.isTierFiltered && (
+                                selectedTierObjects.length > 0 ? (
+                                    selectedTierObjects.map(tier => (
+                                        <button
+                                            key={tier.key}
+                                            type="button"
+                                            onClick={() => filters.toggleFilter(tier.key)}
+                                            className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50"
+                                        >
+                                            <span className="size-2.5 shrink-0 rounded-full border border-stone-300" style={{ backgroundColor: tier.color }} aria-hidden="true" />
+                                            <span>{tier.label}</span>
+                                            <X size={13} aria-hidden="true" className="text-stone-400" />
+                                        </button>
+                                    ))
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={filters.resetTierFilters}
+                                        className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                                    >
+                                        <span>No tiers selected · Show all</span>
+                                    </button>
+                                )
+                            )}
                             <button
                                 type="button"
                                 onClick={() => {
                                     filters.clearFilters();
                                     setQuery('');
                                 }}
-                                className={`${control} inline-flex items-center gap-1.5 font-medium text-stone-600 hover:bg-stone-50 hover:text-stone-800`}
+                                className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-800"
                             >
-                                <RotateCcw size={14} aria-hidden="true" /> Reset
+                                <RotateCcw size={12} aria-hidden="true" />
+                                Reset all
                             </button>
+                        </div>
+
+                        {totalBarangays > 0 && (
+                            <span className="inline-flex items-center rounded-md bg-stone-100 px-2 py-1 text-xs font-semibold tabular-nums text-stone-700">
+                                {matchingCount} of {totalBarangays} barangays
+                            </span>
                         )}
                     </div>
-                </div>
+                )}
             </div>
         </header>
     );

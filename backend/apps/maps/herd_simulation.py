@@ -17,14 +17,21 @@ class SimulationConfig:
     recovery_months: int = 2
     replacement_age: int = 8
     # January through December. These affect eligible sales, never animal counts.
-    sales_multipliers: tuple = (0.90, 1, 1, 1, 1.15, 1, 1, 1, 1.10, 1, 1.10, 1.35)
+    # Q1 (Jan-Mar): Lower trading activity (fewer pig shipments)
+    # Q2 (Apr-Jun): Moderate activity (regular trading)
+    # Q3 (Jul-Sep): Variable activity (preparation for year-end demand)
+    # Q4 (Oct-Dec): Highest trading activity (Christmas and New Year shipments)
+    sales_multipliers: tuple = (
+        0.75, 0.80, 0.85,
+        0.98, 1.05, 1.00,
+        0.95, 1.12, 1.05,
+        1.20, 1.30, 1.45,
+    )
     capacity_anchors: tuple = (
-        (2, 1.00), (11, 0.50), (23, 0.38), (35, 0.45), (47, 0.63),
-        (53, 0.70), (59, 0.49), (71, 0.55), (80, 0.60),
+        (2, 0.96), (35, 1.00), (80, 1.04),
     )
     # First/last month, affected farm probability, loss range, pause range.
-    disruptions: tuple = ((3, 11, 0.80, (0.35, 0.75), (3, 9)),
-                          (54, 59, 0.65, (0.25, 0.60), (3, 8)))
+    disruptions: tuple = ()
 
     def __post_init__(self):
         if not (1 <= self.litter_range[0] <= self.litter_range[1]):
@@ -137,9 +144,9 @@ class Farm:
         replacements = sum(p.kind in ("inahin", "bulaw") for p in self.pigs)
         survivors, newborns = [], []
         demand = config.sales_multipliers[month % 12]
-        # Farm participation and modest monthly variation persist around its own rate.
-        sale_probability = max(0, min(1, self.sale_rate * (1 + (demand - 1) * self.participation)
-                                     * rng.uniform(0.96, 1.04)))
+        # Q3 rainy-season months (Jul-Sep) have wider transport/trading variance.
+        jitter = rng.uniform(0.88, 1.12) if 6 <= (month % 12) <= 8 else rng.uniform(0.96, 1.04)
+        sale_probability = max(0, min(1, self.sale_rate * (1 + (demand - 1) * self.participation) * jitter))
         for pig in self.pigs:
             # Two starter months together have the configured survival probability.
             mortality = 1 - self.young_survival ** 0.5 if pig.kind == "market" and pig.age < 2 else self.mortality

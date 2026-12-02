@@ -1,3 +1,5 @@
+import { computeGrowthTier } from "./mapTiers";
+
 const PERIOD_LABELS = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
 
 const useMapInsights = ({
@@ -9,7 +11,7 @@ const useMapInsights = ({
     compareSurveyFetching,
     filters,
 }) => {
-    const { isCompareMode, selectedBarangay, selectedYear, baselineYear } = filters;
+    const { isCompareMode, selectedBarangay, selectedYear, baselineYear, activeMapLayer, activeFilters = [] } = filters;
     const observed = survey.filter(row => row.has_observations);
     const totalPigs = observed.reduce((sum, row) => sum + Number(row.total_pigs || 0), 0);
 
@@ -101,6 +103,61 @@ const useMapInsights = ({
         .filter(name => !observedNames.has(name.toLowerCase()))
         .sort((a, b) => a.localeCompare(b));
 
+    const surveyByName = new Map(survey.map(row => [row.barangay?.toLowerCase(), row]));
+    const compareByName = new Map(compareSurvey.map(row => [row.barangay?.toLowerCase(), row]));
+    const transportByName = new Map(transportVolume.map(row => [row.barangay?.toLowerCase(), row]));
+
+    const allBarangayItems = map.map(item => {
+        const key = item.name.toLowerCase();
+        const s = surveyByName.get(key) || {};
+        const c = compareByName.get(key) || {};
+        const t = transportByName.get(key) || {};
+        const density = s.density_level || 'No data';
+        const total = Number(s.total_pigs || 0);
+        const transported = Number(t.total_transported || 0);
+        const transportLevel = t.volume_level || 'Stable';
+        const diff = s.has_observations && c.has_observations ? total - Number(c.total_pigs || 0) : null;
+        const growthTier = computeGrowthTier(diff);
+        const tierKey = activeMapLayer === 'transport' ? transportLevel : activeMapLayer === 'growth' ? growthTier : density;
+
+        return {
+            name: item.name,
+            tierKey,
+            density,
+            totalPigs: total,
+            hasObservations: Boolean(s.has_observations),
+            transportedPigs: transported,
+            transportLevel,
+            diff,
+            growthTier,
+        };
+    });
+
+    const matchingBarangays = allBarangayItems
+        .filter(item => {
+            if (selectedBarangay) return item.name.toLowerCase() === selectedBarangay.toLowerCase();
+            return activeFilters.includes(item.tierKey);
+        })
+        .sort((a, b) => {
+            if (activeMapLayer === 'transport') return b.transportedPigs - a.transportedPigs || a.name.localeCompare(b.name);
+            if (activeMapLayer === 'growth') {
+                if (a.diff === null && b.diff === null) return a.name.localeCompare(b.name);
+                if (a.diff === null) return 1;
+                if (b.diff === null) return -1;
+                return Math.abs(b.diff) - Math.abs(a.diff) || a.name.localeCompare(b.name);
+            }
+            return b.totalPigs - a.totalPigs || a.name.localeCompare(b.name);
+        });
+
+    const filteredTotals = {
+        totalBarangays: map.length,
+        matchingCount: matchingBarangays.length,
+        totalPigs: matchingBarangays.reduce((sum, item) => sum + (item.hasObservations ? item.totalPigs : 0), 0),
+        totalTransported: matchingBarangays.reduce((sum, item) => sum + item.transportedPigs, 0),
+        netDiff: matchingBarangays.reduce((sum, item) => sum + (item.diff ?? 0), 0),
+        comparableCount: matchingBarangays.filter(item => item.diff !== null).length,
+    };
+
     return {
         comparisonStats,
         operationalTakeaway,
@@ -111,6 +168,8 @@ const useMapInsights = ({
         topOutflows,
         topShifts,
         unreportedBarangays,
+        matchingBarangays,
+        filteredTotals,
         isMapDataUpdating: surveyFetching || (isCompareMode && compareSurveyFetching),
     };
 };

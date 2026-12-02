@@ -1,6 +1,7 @@
 import Skeleton from 'react-loading-skeleton';
 import { useRef } from "react";
-import { ArrowLeft, ArrowUpRight, Truck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Truck, Filter } from "lucide-react";
+import { LAYER_TIERS } from './mapTiers';
 
 const PERIOD_LABELS = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
 
@@ -32,8 +33,9 @@ const CensusStatusPanel = ({
     comparisonLoading = false, comparisonPlaceholder = false, comparisonError = false,
     transportLoading = false, transportError = false,
     compareSurvey = [], topHotspots = [], topOutflows = [], topShifts = [], unreportedBarangays = [],
+    matchingBarangays = [], filteredTotals = null,
 }) => {
-    const { isCompareMode, selectedYear, selectedQuarter, baselineYear, selectedBarangay, setSelectedBarangay, activeMapLayer } = filters;
+    const { isCompareMode, selectedYear, selectedQuarter, baselineYear, selectedBarangay, setSelectedBarangay, activeMapLayer, isTierFiltered, resetTierFilters } = filters;
     const headingRef = useRef(null);
     const selectedRecord = selectedBarangay
         ? survey.find(row => row.barangay.toLowerCase() === selectedBarangay.toLowerCase()) : null;
@@ -142,7 +144,80 @@ const CensusStatusPanel = ({
                         <Skeleton width={120} height={28} />
                         <Skeleton width="75%" height={12} />
                     </div>
-                ) : surveyError ? (
+                ) : null}
+
+                {censusReady && !selectedBarangay && isTierFiltered && (
+                    <div className="space-y-2.5 rounded-xl border border-green-700/25 bg-green-50/40 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-green-800">
+                                <Filter size={12} aria-hidden="true" />
+                                Filtered · {filteredTotals?.matchingCount ?? matchingBarangays.length} of {filteredTotals?.totalBarangays ?? 0}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={resetTierFilters}
+                                className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-green-700 hover:bg-green-100 focus-visible:outline-2 focus-visible:outline-green-700"
+                            >
+                                Show all
+                            </button>
+                        </div>
+
+                        {matchingBarangays.length === 0 ? (
+                            <p className="text-xs leading-relaxed text-stone-600">
+                                No barangays match the selected tiers.
+                            </p>
+                        ) : (
+                            <>
+                                <div className="rounded-lg border border-stone-200 bg-white px-3 py-2">
+                                    <p className="text-[11px] font-medium text-stone-500">
+                                        {activeMapLayer === 'transport'
+                                            ? 'Filtered permit outflows'
+                                            : activeMapLayer === 'growth'
+                                                ? 'Filtered net change'
+                                                : 'Filtered recorded pigs'}
+                                    </p>
+                                    <p className="mt-0.5 text-xl font-black tracking-tight tabular-nums text-stone-800">
+                                        {activeMapLayer === 'transport'
+                                            ? `${Number(filteredTotals?.totalTransported || 0).toLocaleString()} pigs`
+                                            : activeMapLayer === 'growth'
+                                                ? `${filteredTotals?.netDiff > 0 ? '+' : ''}${Number(filteredTotals?.netDiff || 0).toLocaleString()} pigs`
+                                                : `${Number(filteredTotals?.totalPigs || 0).toLocaleString()} pigs`}
+                                    </p>
+                                </div>
+
+                                <ol className="max-h-52 divide-y divide-stone-100 overflow-y-auto rounded-xl border border-stone-200 bg-white p-1">
+                                    {matchingBarangays.map(item => {
+                                        const tierMeta = (LAYER_TIERS[activeMapLayer] || LAYER_TIERS.density).find(t => t.key === item.tierKey);
+                                        const valueLabel = activeMapLayer === 'transport'
+                                            ? `${item.transportedPigs.toLocaleString()}`
+                                            : activeMapLayer === 'growth'
+                                                ? (item.diff === null ? 'No data' : `${item.diff > 0 ? '+' : '−'}${Math.abs(item.diff).toLocaleString()}`)
+                                                : (item.hasObservations ? item.totalPigs.toLocaleString() : 'No data');
+                                        return (
+                                            <li key={item.name}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => selectAndFocus(item.name)}
+                                                    className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700"
+                                                >
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="size-2.5 shrink-0 rounded-full border border-stone-300"
+                                                        style={{ backgroundColor: tierMeta?.color || '#cbd5e1' }}
+                                                    />
+                                                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-stone-800">{item.name}</span>
+                                                    <span className="shrink-0 text-xs font-bold tabular-nums text-stone-700">{valueLabel}</span>
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ol>
+                            </>
+                        )}
+                    </div>
+                )}
+
+                {censusUpdating ? null : surveyError ? (
                     <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 leading-relaxed">
                         <p className="font-semibold text-stone-800">Census could not be loaded</p>
                         <p className="mt-1 text-stone-600">Refresh the page to try again.</p>

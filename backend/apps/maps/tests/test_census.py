@@ -64,7 +64,8 @@ def test_generator_reproducible_stable_and_bounded():
     for i, r in enumerate(first):
         r.pk = i + 1
     rows = census_rows(first, (2026, 3), barangays)
-    assert all(r["density_level"] == "None" and r["total_pigs"] == 0
+    # Zero-respondent barangays report "No data" and total_pigs=None.
+    assert all(r["density_level"] == "No data" and r["total_pigs"] is None
                for r in rows if POPULATION_TARGETS[r["barangay"]] == 0)
     assert any(r["total_pigs"] > 0 for r in rows)
     assert max(r.survey_date for r in generate_surveys(barangays, "2026-09-30")) == date(2026, 9, 30)
@@ -265,16 +266,16 @@ def test_generated_census_across_api_surfaces_and_csv():
     user = get_user_model().objects.create_user(username="agri", role="Agri")
     client.force_authenticate(user)
     rows = client.get("/hog-survey/survey_data/").data
-    expected_total = sum(r["total_pigs"] for r in rows)
+    expected_total = sum(r["total_pigs"] or 0 for r in rows)
     cache.clear()
     dashboard = client.get("/dashboard/agri-metrics/").data
     assert dashboard["kpis"]["total_pigs_registered"] == expected_total
     assert dashboard["census"]["date"] == "2022-06-30"
-    assert dashboard["census"]["coverage"]["observed_barangays"] == 43
+    assert dashboard["census"]["coverage"]["observed_barangays"] == 41
     history = client.get("/hog-survey/census_history/").data
-    assert sum(r["total_pigs"] for r in history if r["census_date"] == "2022-06-30") == expected_total
+    assert sum(r["total_pigs"] or 0 for r in history if r["census_date"] == "2022-06-30") == expected_total
     roster = client.get("/hog-survey/farmer_roster/").data
-    assert len(roster) == 43 * 8
+    assert len(roster) == 225
     export = client.get("/hog-survey/export_csv/").content.decode()
     exported = list(csv.DictReader(io.StringIO(export)))
     assert len(exported) == expected_count

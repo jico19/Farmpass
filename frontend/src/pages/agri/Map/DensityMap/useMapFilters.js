@@ -1,13 +1,19 @@
 import { useMemo, useState } from "react";
+import { getTierKeys } from "./mapTiers";
 
-const DENSITY_LEVELS = ['Low', 'Medium', 'High', 'Very High', 'None', 'No data'];
+const createInitialTierFilters = () => ({
+    density: getTierKeys('density'),
+    transport: getTierKeys('transport'),
+    growth: getTierKeys('growth'),
+});
+
 const today = new Date();
 const CURRENT_CALENDAR_PERIOD = {
     year: today.getFullYear(),
     quarter: Math.floor(today.getMonth() / 3) + 1,
 };
 
-/** Owns the selected quarterly census period and map display state. */
+/** Owns the selected quarterly census period and cross-layer map filter state. */
 const useMapFilters = (metadata) => {
     const periods = useMemo(() => metadata?.periods || [], [metadata?.periods]);
     const currentObservedPeriod = periods.find(period =>
@@ -19,7 +25,7 @@ const useMapFilters = (metadata) => {
     const [selectedQuarterState, setSelectedQuarterState] = useState(null);
     const [isCompareMode, setIsCompareMode] = useState(false);
     const [baselineYear, setBaselineYear] = useState('');
-    const [activeFilters, setActiveFilters] = useState(DENSITY_LEVELS);
+    const [tierFiltersByLayer, setTierFiltersByLayer] = useState(createInitialTierFilters);
     const [selectedBarangay, setSelectedBarangay] = useState(null);
     const [activeMapLayer, setActiveMapLayer] = useState('density');
 
@@ -48,10 +54,27 @@ const useMapFilters = (metadata) => {
             : fallback;
     }, [baselineYear, selectedYear, years]);
 
-    const toggleFilter = (level) => setActiveFilters(previous =>
-        previous.includes(level) ? previous.filter(item => item !== level) : [...previous, level]
-    );
-    const resetDensityFilters = () => setActiveFilters(DENSITY_LEVELS);
+    const allTierKeys = getTierKeys(activeMapLayer);
+    const activeFilters = tierFiltersByLayer[activeMapLayer] || allTierKeys;
+    const isTierFiltered = activeFilters.length < allTierKeys.length;
+
+    const toggleFilter = (tierKey) => {
+        setTierFiltersByLayer(previous => {
+            const current = previous[activeMapLayer] || getTierKeys(activeMapLayer);
+            const next = current.includes(tierKey)
+                ? current.filter(item => item !== tierKey)
+                : [...current, tierKey];
+            return { ...previous, [activeMapLayer]: next };
+        });
+    };
+
+    const resetTierFilters = () => {
+        setTierFiltersByLayer(previous => ({
+            ...previous,
+            [activeMapLayer]: getTierKeys(activeMapLayer),
+        }));
+    };
+
     const setSelectedYear = (year) => {
         setSelectedYearState(String(year));
         setSelectedBarangay(null);
@@ -70,17 +93,18 @@ const useMapFilters = (metadata) => {
         setSelectedBarangay(null);
         setIsCompareMode(false);
         setActiveMapLayer('density');
-        setActiveFilters(DENSITY_LEVELS);
+        setTierFiltersByLayer(createInitialTierFilters());
     };
 
     return {
         selectedYear, selectedQuarter, availableQuarters, periods,
         isCompareMode, baselineYear: effectiveBaselineYear, years,
-        activeFilters, selectedBarangay, activeMapLayer,
+        activeFilters, allTierKeys, isTierFiltered, selectedBarangay, activeMapLayer,
         setActiveMapLayer, setSelectedYear, setSelectedQuarter, setBaselineYear,
-        setIsCompareMode: setCompareMode, setSelectedBarangay, toggleFilter, resetDensityFilters, clearFilters,
-        allDensityLevelsCount: DENSITY_LEVELS.length,
-        hasActiveFilters: selectedBarangay !== null || isCompareMode || activeFilters.length < DENSITY_LEVELS.length || activeMapLayer !== 'density'
+        setIsCompareMode: setCompareMode, setSelectedBarangay, toggleFilter,
+        resetTierFilters, resetDensityFilters: resetTierFilters, clearFilters,
+        allDensityLevelsCount: allTierKeys.length,
+        hasActiveFilters: selectedBarangay !== null || isCompareMode || isTierFiltered || activeMapLayer !== 'density'
             || selectedYearState !== null || selectedQuarterState !== null,
     };
 };

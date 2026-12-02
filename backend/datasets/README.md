@@ -40,14 +40,15 @@ There are no model, migration, CSV column, or HTTP interface changes.
 * History starts with established herds on December 31, 2019. Quarterly snapshots
   start March 31, 2020, and include quarter ends on or before `as_of`. The default
   date uses Asia/Manila. Partial quarters are omitted.
-* Initial capacity is 22,000 head. The existing 43 barangay weights are retained
-  proportionately (their raw sum is 19,165). The three zero weight barangays stay
-  zero. Eight farm capacity weights remain 0.9, 1.6, 2.8, 4.2, 1.3, 2.0, 0.7, 1.1.
-  Allocation occurs once at initialization, never to force a later census total.
+* Initial capacity is 14,000 head across the 43 barangays, weighted by
+  research-informed evidence groups (Group A > Group B > Group C). Group A
+  barangays receive 12–18 respondents, Group B 6–10, and Group C 1–5 (with
+  Barangay 4 and Barangay 6 left at zero). Respondents are sampled across
+  backyard (68%), small commercial (20%), medium commercial (9%), and large
+  commercial (3%) profiles.
 * Each farm has its own seeded random stream. Sorting canonical barangay names
-  preserves the existing synthetic farmer names and contacts. Input ordering and
+  preserves unique Filipino farmer names and contacts. Input ordering and
   extending the end date cannot change previously generated records or reports.
-  Zero stock farms still have quarterly observations.
 * Three of eight farm slots finish purchased stock without breeding females.
   Breeding farms target sows at 5.5 to 8.5 percent of capacity. Initial sow schedules
   span pregnancy and recovery. A 65 percent artificial insemination probability
@@ -66,9 +67,12 @@ There are no model, migration, CSV column, or HTTP interface changes.
   by `1 + (monthly demand multiplier - 1) * market participation`, with 4 percent
   monthly variation and clipping to [0, 1]. Farm market participation ranges from
   0.4 to 1.2. Increased demand affects eligible sales and can lower standing stock.
-* Demand multipliers from January to December are 0.90, 1, 1, 1, 1.15, 1, 1, 1,
-  1.10, 1, 1.10, 1.35. May and September increases are assumptions around Agawan
-  and the town fiesta. These values are not measured consumption changes.
+* Demand multipliers from January to December are 0.75, 0.80, 0.85 (Q1 lower
+  trading activity), 0.98, 1.05, 1.00 (Q2 moderate regular trading with a mild
+  May Agawan festival bump), 0.95, 1.12, 1.05 (Q3 variable activity preparing for
+  year-end demand), and 1.20, 1.30, 1.45 (Q4 highest trading activity for
+  Christmas and New Year). These values are modeling assumptions, not measured
+  consumption changes.
 * Farms anticipate demand when attempting conception, looking ahead by gestation
   plus their market age, and when purchasing, looking ahead from age 2 to market
   age. Purchases fill vacant capacity in batches of 15 to 30 percent of capacity,
@@ -76,21 +80,8 @@ There are no model, migration, CSV column, or HTTP interface changes.
   target by `25 percent * (future multiplier - 1) * participation`. Breeding farms
   can instead buy five month old replacement gilts to restore missing breeders.
   Purchases are external inflows, not transfers between simulated farms.
-* Capacity multipliers are linearly interpolated monthly through these anchors:
-  2020 Q1 1.00, 2020 Q4 0.50, 2021 Q4 0.38, 2022 Q4 0.45, 2023 Q4 0.63,
-  2024 Q2 0.70, 2024 Q4 0.49, 2025 Q4 0.55, 2026 Q3 0.60. The last value is
-  held for future months. Capacity controls purchases and breeding decisions.
-  Animals are never removed or multiplied merely to match an anchor. Existing
-  pregnancies can finish even while capacity declines or a farm pauses breeding.
-  A smaller sow target leaves some existing sows idle while other sows continue
-  breeding within that target.
-* During April to December 2020, 80 percent of farms receive one independently
-  timed loss event with a 35 to 75 percent loss probability per animal and a
-  3 to 9 month breeding and purchase pause. During July to December 2024, the
-  corresponding assumptions are 65 percent of farms, 25 to 60 percent losses,
-  and 3 to 8 months paused. Restocking waits a further farm purchase interval.
-  The 2022 recovery is represented by rising capacity and delayed restocking,
-  maturation, conception, and births, without injecting immediate replacement herds.
+* Capacity multipliers are smoothly interpolated from 0.96 (2020 Q1) to 1.04
+  (2026 Q3) with no simulated ASF outbreak crashes (`disruptions = ()`).
 * Every farm month balances: closing = opening + births + purchases - sales -
   deaths. Aging and category changes preserve headcount. Capacity is a management
   target, so births and previously scheduled pregnancies can exceed it temporarily.

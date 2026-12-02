@@ -4,7 +4,10 @@ from datetime import date
 import pytest
 
 from apps.maps.models import Barangay, HogSurvey
-from apps.maps.survey_generation import BASELINE_CAPACITY, POPULATION_TARGETS, generate_history, generate_surveys
+from apps.maps.survey_generation import (
+    BASELINE_CAPACITY, EVIDENCE_GROUPS, POPULATION_TARGETS,
+    generate_history, generate_surveys, summarize_generation,
+)
 
 
 @pytest.fixture
@@ -35,7 +38,7 @@ def test_reproducible_history_independent_of_order_and_horizon(barangays):
     assert flows == later_flows[:len(flows)]
     assert max(r.survey_date for r in later) == date(2026, 9, 30)
     assert signature(early) != signature(generate_surveys(barangays, "2021-12-31", seed=43))
-    assert len({r.barangay_id for r in early}) == 43
+    assert len({r.barangay_id for r in early}) == 41
     assert all(r.total_pigs == sum(getattr(r, f) for f in HogSurvey.PIG_FIELDS) for r in later)
     for flow in later_flows:
         assert flow["closing_stock"] == (flow["opening_stock"] + flow["births"] + flow["purchases"]
@@ -43,10 +46,37 @@ def test_reproducible_history_independent_of_order_and_horizon(barangays):
         month = date.fromisoformat(flow["month"])
         if month.month % 3 == 0:
             assert flow["closing_stock"] == sum(r.total_pigs for r in later if r.survey_date == month)
-    assert sum(f["disrupted_farms"] for f in later_flows) > 0
+    assert sum(f["disrupted_farms"] for f in later_flows) == 0
 
 
 def test_requires_exactly_all_barangays(barangays):
     for invalid in (barangays[:-1], barangays + [barangays[0]]):
         with pytest.raises(ValueError, match="43"):
             generate_surveys(invalid, "2020-03-31")
+
+
+def test_seasonal_sales_pattern(barangays):
+    _, flows = generate_history(barangays, "2026-09-30")
+    quarter_sales = {1: 0, 2: 0, 3: 0, 4: 0}
+    quarter_months = {1: 0, 2: 0, 3: 0, 4: 0}
+    for flow in flows:
+        when = date.fromisoformat(flow["month"])
+        if 2020 <= when.year <= 2025:
+            quarter = (when.month - 1) // 3 + 1
+            quarter_sales[quarter] += flow["sales"]
+            quarter_months[quarter] += 1
+    avg_sales = {q: quarter_sales[q] / quarter_months[q] for q in (1, 2, 3, 4)}
+    assert avg_sales[1] < avg_sales[2] < avg_sales[4]
+    assert avg_sales[4] == max(avg_sales.values())
+
+
+def test_evidence_groups_and_unique_names(barangays):
+    all_grouped = set().union(*EVIDENCE_GROUPS.values())
+    assert len(all_grouped) == 43
+    records = generate_surveys(barangays, "2026-09-30")
+    latest = [r for r in records if r.survey_date == date(2026, 9, 30)]
+    names = [r.farmer_name for r in latest]
+    assert len(names) == len(set(names))
+    summary = summarize_generation(records, barangays)
+    assert summary["backyard_pct"] > 50.0
+    assert set(summary["zero_barangays"]) == {"barangay 4", "barangay 6"}
