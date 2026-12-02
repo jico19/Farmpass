@@ -150,7 +150,7 @@ class SubmittedDocument(models.Model):
 
     def save(self, *args, **kwargs):
         update_fields = kwargs.get("update_fields")
-        should_hash = bool(self.file) and (
+        should_hash = bool(self.file) and not (self._state.adding and self.sha256) and (
             update_fields is None or "file" in update_fields or not self.sha256
         )
         if should_hash:

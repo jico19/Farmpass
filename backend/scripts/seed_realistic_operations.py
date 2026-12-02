@@ -9,12 +9,15 @@ Usage:
     python manage.py runscript seed_realistic_operations --script-args mode=apply accounts-only
 """
 
+import hashlib
 import os
 import random
 import uuid
 import datetime
 from datetime import timedelta
 from decimal import Decimal
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.utils import timezone
 from django.db import connection, transaction
 from django.conf import settings
@@ -127,36 +130,58 @@ DESTINATION_CATALOG = [
 # Dummy Physical File Helper
 # ---------------------------------------------------------------------------
 
+_SEED_SAMPLE_FILES = {}
+
+
+def _sample_file_bytes(file_type: str = "png") -> bytes:
+    if file_type == "pdf":
+        return (
+            b"%PDF-1.4\n"
+            b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+            b"2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n"
+            b"3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<<>>>>endobj\n"
+            b"xref\n0 4\n0000000000 65535 f\n0000000010 00000 n\n0000000053 00000 n\n0000000102 00000 n\n"
+            b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n178\n%%EOF\n"
+        )
+    return (
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+        b"\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05"
+        b"\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+
+
+def get_shared_sample_media(folder: str, file_type: str = "png") -> tuple[str, str]:
+    """
+    Upload one shared sample file per (folder, file_type) through Django's
+    default_storage (Cloudinary in prod, MEDIA_ROOT in dev) and cache its
+    stored name and SHA-256 hex digest for reuse across seeded records.
+    """
+    key = (folder, file_type)
+    if key in _SEED_SAMPLE_FILES:
+        return _SEED_SAMPLE_FILES[key]
+
+    content = _sample_file_bytes(file_type)
+    digest = hashlib.sha256(content).hexdigest()
+    ext = "pdf" if file_type == "pdf" else "png"
+    target_path = f"{folder.strip('/')}/seed_sample.{ext}"
+
+    if default_storage.exists(target_path):
+        stored_name = target_path
+    else:
+        stored_name = default_storage.save(target_path, ContentFile(content))
+
+    _SEED_SAMPLE_FILES[key] = (stored_name, digest)
+    return stored_name, digest
+
+
 def ensure_sample_media_file(relative_path: str, file_type: str = "pdf") -> str:
     """
-    Creates a valid minimal placeholder file in the media directory if it does
-    not already exist, preventing FileNotFoundError and 404 errors when testing.
+    Creates a valid minimal placeholder file via Django's default_storage if it
+    does not already exist, preventing FileNotFoundError and 404 errors when testing.
     """
-    full_path = os.path.join(settings.MEDIA_ROOT, relative_path)
-    os.makedirs(os.path.dirname(full_path), exist_ok=True)
-
-    if not os.path.exists(full_path):
-        if file_type == "pdf":
-            pdf_content = (
-                b"%PDF-1.4\n"
-                b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-                b"2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n"
-                b"3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<<>>>>endobj\n"
-                b"xref\n0 4\n0000000000 65535 f\n0000000010 00000 n\n0000000053 00000 n\n0000000102 00000 n\n"
-                b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n178\n%%EOF\n"
-            )
-            with open(full_path, "wb") as f:
-                f.write(pdf_content)
-        else:
-            png_content = (
-                b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
-                b"\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05"
-                b"\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
-            )
-            with open(full_path, "wb") as f:
-                f.write(png_content)
-
-    return relative_path
+    if default_storage.exists(relative_path):
+        return relative_path
+    return default_storage.save(relative_path, ContentFile(_sample_file_bytes(file_type)))
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +191,7 @@ def ensure_sample_media_file(relative_path: str, file_type: str = "pdf") -> str:
 @transaction.atomic
 def run(*args, total_applications: int = 160, months: int = 12, clean: bool = False,
         mode="apply", as_of=None, seed=42):
+    _SEED_SAMPLE_FILES.clear()
     import argparse
     from apps.maps.survey_generation import generate_history, script_arguments
     from apps.maps.survey_import import preview, apply_records
@@ -381,10 +407,8 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
             continue
 
         # Seed Verified Farmer KYC Documents
-        hl_file = f"farmer_licenses/HL_{uname}.pdf"
-        tcr_file = f"farmer_licenses/TCR_{uname}.pdf"
-        ensure_sample_media_file(hl_file, "pdf")
-        ensure_sample_media_file(tcr_file, "pdf")
+        hl_file, _ = get_shared_sample_media("farmer_licenses", "png")
+        tcr_file, _ = get_shared_sample_media("farmer_licenses", "png")
 
         FarmerDocument.objects.update_or_create(
             user=farmer_user,
@@ -572,8 +596,7 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                     PermitApplicationDocument.DocumentType.TRANSPORT_CARRIER_REG,
                 ]
                 for adtype in app_doc_types:
-                    doc_filename = f"submitted_docs/app_doc_{adtype}_{app.pk}.pdf"
-                    ensure_sample_media_file(doc_filename, "pdf")
+                    doc_filename, _ = get_shared_sample_media("submitted_docs", "png")
                     PermitApplicationDocument.objects.create(
                         application=app,
                         document_type=adtype,
@@ -628,15 +651,28 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                 if random.random() < 0.80:
                     origin_doc_types.append(SubmittedDocument.DocumentType.ENDORSEMENT_CERTIFICATE)
 
+                mao_reviewed_statuses = {
+                    'FORWARDED_TO_OPV', 'OPV_VALIDATED', 'OPV_REJECTED',
+                    'PERMIT_ISSUED', 'PAYMENT_PENDING', 'RELEASED',
+                }
+                is_mao_reviewed = status in mao_reviewed_statuses
+                reviewer = random.choice(agri_officers) if is_mao_reviewed else None
+
                 for origin in origins:
                     for dtype in origin_doc_types:
-                        doc_filename = f"submitted_docs/mock_{dtype}_{app.pk}_{origin.pk}.pdf"
-                        ensure_sample_media_file(doc_filename, "pdf")
+                        doc_filename, doc_sha256 = get_shared_sample_media("submitted_docs", "png")
 
                         sub_doc = SubmittedDocument.objects.create(
                             origin=origin,
                             document_type=dtype,
-                            file=doc_filename
+                            file=doc_filename,
+                            sha256=doc_sha256,
+                            reviewed_by=reviewer,
+                            reviewed_at=(
+                                submitted_at + timedelta(minutes=random.randint(15, 60))
+                                if is_mao_reviewed else None
+                            ),
+                            reviewed_sha256=doc_sha256 if is_mao_reviewed else "",
                         )
 
                         ocr_time = submitted_at + timedelta(minutes=random.randint(2, 12))
@@ -700,10 +736,8 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                     opv_status = OPVValidation.Status.REJECTED if status == 'OPV_REJECTED' else OPVValidation.Status.VALIDATED
 
                     if opv_status == OPVValidation.Status.VALIDATED:
-                        vhc_file = f"opv_docs/vhc/VHC_{app.pk}_{created_at.strftime('%Y%m%d')}.pdf"
-                        pass_file = f"opv_docs/pass/PASS_{app.pk}_{created_at.strftime('%Y%m%d')}.pdf"
-                        ensure_sample_media_file(vhc_file, "pdf")
-                        ensure_sample_media_file(pass_file, "pdf")
+                        vhc_file, _ = get_shared_sample_media("opv_docs/vhc", "png")
+                        pass_file, _ = get_shared_sample_media("opv_docs/pass", "png")
                         remarks_msg = f"Veterinary Health Inspection cleared. All {total_swine_in_app} swine certified free from ASF and clinical signs of contagious diseases."
                     else:
                         vhc_file = None
@@ -759,13 +793,14 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                             else IssuedPermit.PaymentMethodChoices.OFFLINE
                         ) if is_paid else ""
 
-                        permit_pdf_path = f"issued_docs/permits/PERMIT_{permit_number}.pdf"
                         aic_number = f"AIC-{issued_time.strftime('%m%d')}-{random.randint(100, 999):03d}-{issued_time.strftime('%y')}"
-                        aic_pdf_path = f"issued_docs/aic/AIC_{permit_number}.pdf"
 
                         if is_paid:
-                            ensure_sample_media_file(permit_pdf_path, "pdf")
-                            ensure_sample_media_file(aic_pdf_path, "pdf")
+                            permit_pdf_path, _ = get_shared_sample_media("issued_docs/permits", "pdf")
+                            aic_pdf_path, _ = get_shared_sample_media("issued_docs/aic", "pdf")
+                        else:
+                            permit_pdf_path = None
+                            aic_pdf_path = None
 
                         issued_permit = IssuedPermit.objects.create(
                             permit_number=permit_number,

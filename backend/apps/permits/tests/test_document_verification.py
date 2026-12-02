@@ -207,3 +207,79 @@ def test_qr_scan_rejects_permit_not_released_for_transport(
 
     with pytest.raises(ValidationError, match="not been released"):
         verify_permit(permit.qr_token, agri)
+
+
+@pytest.mark.django_db
+def test_empty_sha256_cannot_pass_review_or_approval(reviewed_app):
+    app, doc, agri = reviewed_app
+    with patch("apps.permits.models.file_sha256", side_effect=OSError("missing")):
+        missing_doc = SubmittedDocument.objects.create(
+            origin=doc.origin,
+            document_type="handlers_license",
+            file="submitted_docs/missing.png",
+        )
+    assert missing_doc.sha256 == ""
+
+    SubmittedDocument.objects.filter(pk=missing_doc.pk).update(
+        reviewed_by=agri,
+        reviewed_at=timezone.now(),
+        reviewed_sha256="",
+    )
+    missing_doc.refresh_from_db()
+
+    assert SubmittedDocumentListSerializer(missing_doc).data["is_reviewed"] is False
+
+    doc.reviewed_by = agri
+    doc.reviewed_at = timezone.now()
+    doc.reviewed_sha256 = doc.sha256
+    doc.save(update_fields=["reviewed_by", "reviewed_at", "reviewed_sha256"])
+
+    with pytest.raises(ValidationError, match="reviewed by MAO staff"):
+        approve_application(app, agri, remarks="")
+
+    client = APIClient()
+    client.force_authenticate(user=agri)
+    with patch("apps.permits.models.file_sha256", side_effect=OSError("missing")):
+        resp = client.post(reverse("submitteddocument-review", kwargs={"pk": missing_doc.pk}))
+    assert resp.status_code == 400
+
+
+@pytest.mark.django_db
+def test_seeded_shared_sample_media_uses_default_storage():
+    from django.core.files.storage import default_storage
+    from scripts import seed_realistic_operations as seed
+
+    seed._SEED_SAMPLE_FILES.clear()
+    stored_name = None
+    try:
+        stored_name, digest = seed.get_shared_sample_media("submitted_docs_test", "png")
+        assert default_storage.exists(stored_name)
+        with default_storage.open(stored_name, "rb") as f:
+            assert hashlib.sha256(f.read()).hexdigest() == digest
+
+        with patch("apps.permits.models.file_sha256") as mock_hash:
+            barangay = Barangay.objects.create(name="Seed Test Barangay")
+            farmer = User.objects.create_user(
+                username="seed-doc-farmer", password="pw", role="Farmer",
+                email="seed-doc-farmer@example.com", phone_no="09333333333",
+            )
+            app = PermitApplication.objects.create(
+                farmer=farmer,
+                destination="Lucena",
+                transport_date=timezone.now().date() + timedelta(days=2),
+                purpose="Slaughter",
+                status=PermitApplication.Status.SUBMITTED,
+            )
+            origin = TransportOrigin.objects.create(application=app, barangay=barangay, fattener=5)
+            seeded_doc = SubmittedDocument.objects.create(
+                origin=origin,
+                document_type="cis",
+                file=stored_name,
+                sha256=digest,
+            )
+        mock_hash.assert_not_called()
+        assert seeded_doc.sha256 == digest
+    finally:
+        seed._SEED_SAMPLE_FILES.clear()
+        if stored_name and default_storage.exists(stored_name):
+            default_storage.delete(stored_name)

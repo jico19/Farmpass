@@ -177,7 +177,7 @@ def approve_application(application, user, remarks):
 
         unreviewed = [
             doc for doc in models.SubmittedDocument.objects.filter(origin__application=app_locked)
-            if not doc.reviewed_at or doc.reviewed_sha256 != doc.sha256
+            if not doc.sha256 or not doc.reviewed_at or doc.reviewed_sha256 != doc.sha256
         ]
         if unreviewed:
             raise ValidationError(
