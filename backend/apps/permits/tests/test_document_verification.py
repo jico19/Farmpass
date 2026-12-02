@@ -255,7 +255,9 @@ def test_seeded_shared_sample_media_uses_default_storage():
         stored_name, digest = seed.get_shared_sample_media("submitted_docs_test", "png")
         assert default_storage.exists(stored_name)
         with default_storage.open(stored_name, "rb") as f:
-            assert hashlib.sha256(f.read()).hexdigest() == digest
+            raw = f.read()
+            assert hashlib.sha256(raw).hexdigest() == digest
+            Image.open(io.BytesIO(raw)).load()
 
         with patch("apps.permits.models.file_sha256") as mock_hash:
             barangay = Barangay.objects.create(name="Seed Test Barangay")
