@@ -506,3 +506,41 @@ def test_concurrent_opv_approvals_issue_one_certificate(case):
     app.refresh_from_db()
     assert_no_mao_certificate(app)
     assert not MaoCertNumberCounter.objects.exists()
+
+
+@pytest.mark.django_db
+def test_issued_permit_detail_reports_generating_when_mao_pdf_pending(case):
+    from apps.permits.services import issue_permit
+    from apps.payment.services import confirm_offline_payment
+    from apps.documents.services import generate_aic_pdf, generate_permit_pdf, generate_mao_certificate_pdf
+
+    app, users, client = case
+    forward(app)
+    approve_opv_validation(app, users["Opv"], {"aic_verified": True}, documents())
+    app.refresh_from_db()
+    with mock.patch("apps.documents.services.generate_mao_certificate_pdf"):
+        confirm_mao_certificate(app, users["Agri"], confirmed=True, reference="Official review 123")
+    issue_permit(app, users["Agri"])
+    confirm_offline_payment(app.pk, users["Agri"], "OR-MAO-TIMING-GEN")
+    app.refresh_from_db()
+
+    generate_aic_pdf.func(app.pk)
+    generate_permit_pdf.func(app.pk)
+
+    client.force_authenticate(users["Farmer"])
+    url = reverse("issuedpermit-detail", args=[app.pk])
+
+    pending_res = client.get(url)
+    assert pending_res.status_code == 200
+    assert pending_res.data["is_generating"] is True
+    assert pending_res.data["generating"] == ["mao_certificate"]
+    assert pending_res.data["mao_certificate"] is None
+    assert pending_res.data["issued_permit_pdf"]
+    assert pending_res.data["animal_inspection_certificate"]
+
+    generate_mao_certificate_pdf.func(app.pk)
+    ready_res = client.get(url)
+    assert ready_res.status_code == 200
+    assert ready_res.data["is_generating"] is False
+    assert ready_res.data["generating"] == []
+    assert ready_res.data["mao_certificate"]

@@ -7,7 +7,8 @@ import {
     ArrowLeft,
     FileBadge,
     FileCheck2,
-    ShieldCheck
+    ShieldCheck,
+    Loader2
 } from "lucide-react"
 import DownloadCard from "./DownloadCard"
 import { documentAccessNotice } from '../../../lib/documentAccess';
@@ -85,6 +86,13 @@ const DownloadApplication = () => {
                         <div className="flex-1 border-t border-stone-200"></div>
                     </div>
 
+                    {docs?.is_generating && (
+                        <div role="status" className="bg-amber-50 border border-amber-200 p-4 flex items-center gap-3 text-xs text-amber-800 font-medium">
+                            <Loader2 size={16} className="animate-spin shrink-0 text-amber-700" />
+                            <span>Some official PDFs are still being finalized. This page will update automatically as soon as each document is ready.</span>
+                        </div>
+                    )}
+
                     <div className="grid gap-4">
                         {/* Primary Permit */}
                         <DownloadCard
@@ -94,6 +102,7 @@ const DownloadApplication = () => {
                             fileName={`Permit_${id}.pdf`}
                             icon={FileBadge}
                             isPrimary={true}
+                            isGenerating={Boolean(docs?.generating?.includes('issued_permit_pdf'))}
                         />
 
                         {/* AIC */}
@@ -103,6 +112,7 @@ const DownloadApplication = () => {
                             url={docs?.animal_inspection_certificate}
                             fileName={`AIC_${id}.pdf`}
                             icon={FileCheck2}
+                            isGenerating={Boolean(docs?.generating?.includes('animal_inspection_certificate'))}
                         />
 
                         {/* MAO Certificate */}
@@ -112,6 +122,7 @@ const DownloadApplication = () => {
                             url={docs?.mao_certificate}
                             fileName={`MAO_Certificate_${id}.pdf`}
                             icon={ShieldCheck}
+                            isGenerating={Boolean(docs?.generating?.includes('mao_certificate'))}
                         />
 
                         {/* VHC */}

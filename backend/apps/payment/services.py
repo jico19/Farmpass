@@ -24,17 +24,25 @@ def _release_permit_and_queue_pdfs(application, *, queue_mao=True):
     from apps.permits.services import handle_application_status_change
     # Re-read under lock: legacy callbacks must preserve payment without releasing.
     with transaction.atomic():
-        permits.IssuedPermit.objects.select_for_update().get(application_id=application.pk)
+        issued_permit = permits.IssuedPermit.objects.select_for_update().get(application_id=application.pk)
         application = permits.PermitApplication.objects.select_for_update().get(pk=application.pk)
         if application.status == application.Status.RELEASED:
             return False
         if not application.mao_confirmed_at or not application.mao_confirmed_by_id or not application.mao_confirmation_reference:
             return False
+        if application.mao_certificate_pdf and not issued_permit.mao_certificate_pdf:
+            issued_permit.mao_certificate_pdf = application.mao_certificate_pdf.name
+            if not issued_permit.mao_certificate_number and application.mao_certificate_number:
+                issued_permit.mao_certificate_number = application.mao_certificate_number
+                issued_permit.save(update_fields=["mao_certificate_pdf", "mao_certificate_number"])
+            else:
+                issued_permit.save(update_fields=["mao_certificate_pdf"])
         handle_application_status_change(application, permits.PermitApplication.Status.RELEASED)
     p_app_pk = application.pk
+    has_mao_pdf = bool(application.mao_certificate_pdf or issued_permit.mao_certificate_pdf)
     transaction.on_commit(lambda f=generate_permit_pdf, k=p_app_pk: f.enqueue(permit_application_id=k))
     transaction.on_commit(lambda f=generate_aic_pdf, k=p_app_pk: f.enqueue(permit_application_id=k))
-    if queue_mao:
+    if queue_mao and not has_mao_pdf:
         transaction.on_commit(lambda f=generate_mao_certificate_pdf, k=p_app_pk: f.enqueue(permit_application_id=k))
     return True
 
