@@ -100,6 +100,24 @@ class IssuedPermitViewSet(BaseModelViewSet):
                 )
             raise
 
+        issued_permit_url = (
+            request.build_absolute_uri(issued_permit_instance.permit_pdf.url)
+            if issued_permit_instance.permit_pdf
+            else None
+        )
+        aic_file = issued_permit_instance.aic_pdf or application_instance.aic_pdf
+        aic_url = request.build_absolute_uri(aic_file.url) if aic_file else None
+        mao_file = issued_permit_instance.mao_certificate_pdf or application_instance.mao_certificate_pdf
+        mao_url = request.build_absolute_uri(mao_file.url) if mao_file else None
+
+        generating = []
+        if not issued_permit_url:
+            generating.append("issued_permit_pdf")
+        if not aic_url:
+            generating.append("animal_inspection_certificate")
+        if not mao_url:
+            generating.append("mao_certificate")
+
         return Response(
             {
                 "veterinary_health_certificate": (
@@ -116,27 +134,11 @@ class IssuedPermitViewSet(BaseModelViewSet):
                     if opv_docs_instance.transportation_pass
                     else None
                 ),
-                "issued_permit_pdf": request.build_absolute_uri(
-                    issued_permit_instance.permit_pdf.url
-                ),
-                "animal_inspection_certificate": (
-                    request.build_absolute_uri(
-                        issued_permit_instance.aic_pdf.url
-                        if issued_permit_instance.aic_pdf
-                        else application_instance.aic_pdf.url
-                    )
-                    if (issued_permit_instance.aic_pdf or application_instance.aic_pdf)
-                    else None
-                ),
-                "mao_certificate": (
-                    request.build_absolute_uri(
-                        issued_permit_instance.mao_certificate_pdf.url
-                        if issued_permit_instance.mao_certificate_pdf
-                        else application_instance.mao_certificate_pdf.url
-                    )
-                    if (issued_permit_instance.mao_certificate_pdf or application_instance.mao_certificate_pdf)
-                    else None
-                ),
+                "issued_permit_pdf": issued_permit_url,
+                "animal_inspection_certificate": aic_url,
+                "mao_certificate": mao_url,
+                "is_generating": bool(generating),
+                "generating": generating,
             },
             status=status.HTTP_200_OK,
         )

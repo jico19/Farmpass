@@ -1,6 +1,6 @@
 import LoadingLayout from '../../../components/ui/LoadingLayout';
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useApplicationDetail, useOCRUpdate } from '../../../hooks/useApplications';
 import DocumentList from "../../../components/ui/DocumentList";
 import OCRModal from "./OCRModal";
@@ -342,65 +342,15 @@ const AgriPermitDetail = () => {
                         />
                     ) : null}
 
-                    <MAOCertificatePanel application={application} />
-
-                    {application.status === 'OPV_VALIDATED' ? (
-                        <div className="pt-8 border-t border-stone-200">
-                             <div className="bg-white border border-stone-200 p-6 sm:p-8 rounded-xl shadow-xs flex flex-col items-center gap-6">
-                                <div className="text-center space-y-1.5">
-                                    <h2 className="text-lg font-bold text-stone-900 tracking-tight">Issue Permit</h2>
-                                    <p className="text-xs sm:text-sm text-stone-500 font-normal">{application.mao_confirmed_at ? 'MAO confirmation is complete. Issue the permit using the configured municipal fees below.' : 'Confirm the MAO Certificate before issuing this permit.'}</p>
-                                </div>
-                                
-                                <div className="w-full max-w-md space-y-3" aria-busy={isLoadingFees}>
-                                    {isLoadingFees ? (
-                                        <p role="status" className="text-sm text-stone-500 text-center">Loading municipal fees...</p>
-                                    ) : isFeeError ? (
-                                        <div role="alert" className="text-sm text-center space-y-2">
-                                            <p className="text-red-600">Could not load municipal fees. Try again before issuing.</p>
-                                            <button type="button" onClick={() => refetchFees()} className="text-emerald-700 font-semibold underline rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
-                                                Retry loading fees
-                                            </button>
-                                        </div>
-                                    ) : feeConfig ? (
-                                        <>
-                                            <dl className="bg-stone-50 border border-stone-200 rounded-lg px-4 divide-y divide-stone-200 text-sm">
-                                                {[
-                                                    ['Veterinary Health Certificate', feeConfig.vet_health_cert_fee],
-                                                    ['Transport Pass', feeConfig.transport_pass_fee],
-                                                    ['Local Transport Permit', feeConfig.local_transport_permit_fee],
-                                                ].map(([label, amount]) => (
-                                                    <div key={label} className="flex items-center justify-between gap-4 py-3">
-                                                        <dt className="text-stone-600">{label}</dt>
-                                                        <dd className="font-mono font-semibold text-stone-900 shrink-0">₱{Number(amount).toFixed(2)}</dd>
-                                                    </div>
-                                                ))}
-                                                <div className="flex items-center justify-between gap-4 py-3 font-bold">
-                                                    <dt className="text-stone-900">Total Permit Fee</dt>
-                                                    <dd className="font-mono text-emerald-700 shrink-0">₱{Number(feeConfig.permit_fee).toFixed(2)}</dd>
-                                                </div>
-                                            </dl>
-                                            <p className="text-xs text-stone-500 text-center">Fees are set in municipal settings and cannot be changed during issuance.</p>
-                                        </>
-                                    ) : null}
-                                </div>
-
-                                <button
-                                    type="button"
-                                    className="btn-tactile w-full sm:w-auto bg-emerald-700 hover:bg-emerald-600 text-white px-8 py-3 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                                    disabled={!application.mao_confirmed_at || isIssuingPermit || isLoadingFees || isFeeError || !feeConfig}
-                                    onClick={() => handleIssuePermit(application.id)}
-                                >
-                                    {isIssuingPermit ? (
-                                        <span className="w-4 h-4 border-2 border-t-transparent border-white rounded-full animate-spin"></span>
-                                    ) : (
-                                        <CheckCircle size={15} />
-                                    )}
-                                    Issue Permit
-                                </button>
-                             </div>
-                        </div>
-                    ) : null}
+                    <MAOCertificatePanel
+                        application={application}
+                        feeConfig={feeConfig}
+                        isLoadingFees={isLoadingFees}
+                        isFeeError={isFeeError}
+                        onRetryFees={refetchFees}
+                        onIssuePermit={handleIssuePermit}
+                        isIssuingPermit={isIssuingPermit}
+                    />
 
                 </div>
 

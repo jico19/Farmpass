@@ -106,6 +106,7 @@ export const useGetPermit = (id) => {
         queryFn: async () => {
             const res = await api.get(`/issued-permit/${id}/`)
             return res.data
-        }
+        },
+        refetchInterval: (query) => (query.state.data?.is_generating ? 3000 : false),
     })
 }
