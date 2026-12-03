@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { withAnimatedDialog } from '../../lib/withAnimatedDialog';
 import { Users, X, Check } from 'lucide-react';
@@ -7,7 +8,7 @@ import { Users, X, Check } from 'lucide-react';
  */
 const FarmerFormModal = ({ user, onClose, onSubmit, isSubmitting, barangays }) => {
     const isEdit = !!user;
-    const { register, handleSubmit, formState: { errors } } = useForm({
+    const { register, handleSubmit, reset, formState: { errors } } = useForm({
         defaultValues: {
             username: user?.username || '',
             email: user?.email || '',
@@ -21,18 +22,43 @@ const FarmerFormModal = ({ user, onClose, onSubmit, isSubmitting, barangays }) =
         }
     });
 
+    useEffect(() => {
+        reset({
+            username: user?.username || '',
+            email: user?.email || '',
+            first_name: user?.first_name || '',
+            last_name: user?.last_name || '',
+            phone_no: user?.phone_no || '',
+            address: user?.address || '',
+            barangay: user?.barangay || '',
+            receive_sms: user?.receive_sms !== undefined ? user.receive_sms : true,
+            is_active: user?.is_active !== undefined ? user.is_active : true,
+        });
+    }, [user, reset]);
+
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-xs">
-            <div className="bg-white w-full max-w-xl border border-stone-200 shadow-xl rounded-2xl overflow-hidden max-h-[90vh] flex flex-col">
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-xs"
+            onClick={(e) => {
+                if (e.target === e.currentTarget && !isSubmitting) onClose();
+            }}
+        >
+            <div className="bg-white w-full max-w-xl border border-stone-200 shadow-xl rounded-xl overflow-hidden max-h-[90vh] flex flex-col">
                 {/* Header */}
                 <div className="flex justify-between items-center px-6 py-4 border-b border-stone-200 bg-stone-50/60 shrink-0">
                     <div className="flex items-center gap-2.5">
-                        <Users size={18} className="text-emerald-700" />
+                        <Users size={18} className="text-green-700" />
                         <h3 className="text-sm font-bold text-stone-900 tracking-tight">
                             {isEdit ? "Update Farmer Profile" : "Register Swine Owner"}
                         </h3>
                     </div>
-                    <button onClick={onClose} disabled={isSubmitting} className="text-stone-400 hover:text-stone-600 p-1.5 rounded-lg hover:bg-stone-100 transition-colors">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={isSubmitting}
+                        aria-label="Close modal"
+                        className="text-stone-500 hover:text-stone-800 p-1.5 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer"
+                    >
                         <X size={18} />
                     </button>
                 </div>
@@ -42,74 +68,80 @@ const FarmerFormModal = ({ user, onClose, onSubmit, isSubmitting, barangays }) =
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {/* Username */}
                         <div className="space-y-1">
-                            <label className="text-xs font-semibold text-stone-700">Username / Account ID</label>
+                            <label htmlFor="farmer-username" className="text-xs font-semibold text-stone-700">Username / Account ID</label>
                             <input
+                                id="farmer-username"
                                 type="text"
                                 {...register('username', { required: "Username is required." })}
                                 disabled={isSubmitting}
-                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
                                 placeholder="john_doe"
                             />
-                            {errors.username && <p className="text-xs font-medium text-rose-600 mt-1">{errors.username.message}</p>}
+                            {errors.username && <p className="text-xs font-medium text-red-600 mt-1">{errors.username.message}</p>}
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-xs font-semibold text-stone-700">Email Address</label>
+                            <label htmlFor="farmer-email" className="text-xs font-semibold text-stone-700">Email Address</label>
                             <input
+                                id="farmer-email"
                                 type="email"
                                 {...register('email', { required: "Email address is required." })}
                                 disabled={isSubmitting}
-                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
                                 placeholder="farmer@example.com"
                             />
-                            {errors.email && <p className="text-xs font-medium text-rose-600 mt-1">{errors.email.message}</p>}
+                            {errors.email && <p className="text-xs font-medium text-red-600 mt-1">{errors.email.message}</p>}
                         </div>
 
                         {/* Password (only if registering) */}
                         {!isEdit && (
                             <div className="space-y-1">
-                                <label className="text-xs font-semibold text-stone-700">Account Password</label>
+                                <label htmlFor="farmer-password" className="text-xs font-semibold text-stone-700">Account Password</label>
                                 <input
+                                    id="farmer-password"
                                     type="password"
                                     {...register('password', { required: "Password is required for new accounts." })}
                                     disabled={isSubmitting}
-                                    className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                                    className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
                                     placeholder="••••••••"
                                 />
-                                {errors.password && <p className="text-xs font-medium text-rose-600 mt-1">{errors.password.message}</p>}
+                                {errors.password && <p className="text-xs font-medium text-red-600 mt-1">{errors.password.message}</p>}
                             </div>
                         )}
                         
                         {/* First Name */}
                         <div className="space-y-1">
-                            <label className="text-xs font-semibold text-stone-700">First Name</label>
+                            <label htmlFor="farmer-first-name" className="text-xs font-semibold text-stone-700">First Name</label>
                             <input
+                                id="farmer-first-name"
                                 type="text"
                                 {...register('first_name', { required: "First name is required." })}
                                 disabled={isSubmitting}
-                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
                                 placeholder="Juan"
                             />
-                            {errors.first_name && <p className="text-xs font-medium text-rose-600 mt-1">{errors.first_name.message}</p>}
+                            {errors.first_name && <p className="text-xs font-medium text-red-600 mt-1">{errors.first_name.message}</p>}
                         </div>
 
                         {/* Last Name */}
                         <div className="space-y-1">
-                            <label className="text-xs font-semibold text-stone-700">Last Name</label>
+                            <label htmlFor="farmer-last-name" className="text-xs font-semibold text-stone-700">Last Name</label>
                             <input
+                                id="farmer-last-name"
                                 type="text"
                                 {...register('last_name', { required: "Last name is required." })}
                                 disabled={isSubmitting}
-                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
                                 placeholder="Dela Cruz"
                             />
-                            {errors.last_name && <p className="text-xs font-medium text-rose-600 mt-1">{errors.last_name.message}</p>}
+                            {errors.last_name && <p className="text-xs font-medium text-red-600 mt-1">{errors.last_name.message}</p>}
                         </div>
 
                         {/* Phone Number */}
                         <div className="space-y-1">
-                            <label className="text-xs font-semibold text-stone-700">Contact Number</label>
+                            <label htmlFor="farmer-phone" className="text-xs font-semibold text-stone-700">Contact Number</label>
                             <input
+                                id="farmer-phone"
                                 type="text"
                                 {...register('phone_no', { 
                                     required: "Phone number is required.",
@@ -119,39 +151,41 @@ const FarmerFormModal = ({ user, onClose, onSubmit, isSubmitting, barangays }) =
                                     }
                                 })}
                                 disabled={isSubmitting}
-                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
                                 placeholder="09171234567"
                             />
-                            {errors.phone_no && <p className="text-xs font-medium text-rose-600 mt-1">{errors.phone_no.message}</p>}
+                            {errors.phone_no && <p className="text-xs font-medium text-red-600 mt-1">{errors.phone_no.message}</p>}
                         </div>
 
                         {/* Barangay Dropdown */}
                         <div className="space-y-1">
-                            <label className="text-xs font-semibold text-stone-700">Barangay</label>
+                            <label htmlFor="farmer-barangay" className="text-xs font-semibold text-stone-700">Barangay</label>
                             <select
+                                id="farmer-barangay"
                                 {...register('barangay', { required: "Selecting a barangay is required." })}
                                 disabled={isSubmitting}
-                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-semibold text-stone-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 cursor-pointer transition-colors"
+                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-semibold text-stone-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 cursor-pointer transition-colors"
                             >
                                 <option value="">Select Barangay</option>
                                 {barangays.map((b) => (
                                     <option key={b.id} value={b.id}>{b.name}</option>
                                 ))}
                             </select>
-                            {errors.barangay && <p className="text-xs font-medium text-rose-600 mt-1">{errors.barangay.message}</p>}
+                            {errors.barangay && <p className="text-xs font-medium text-red-600 mt-1">{errors.barangay.message}</p>}
                         </div>
 
                         {/* Address */}
                         <div className="space-y-1 sm:col-span-2">
-                            <label className="text-xs font-semibold text-stone-700">Complete Address</label>
+                            <label htmlFor="farmer-address" className="text-xs font-semibold text-stone-700">Complete Address</label>
                             <input
+                                id="farmer-address"
                                 type="text"
                                 {...register('address', { required: "Complete address is required." })}
                                 disabled={isSubmitting}
-                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                                className="h-10 w-full rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
                                 placeholder="Purok 4, Sariaya, Quezon"
                             />
-                            {errors.address && <p className="text-xs font-medium text-rose-600 mt-1">{errors.address.message}</p>}
+                            {errors.address && <p className="text-xs font-medium text-red-600 mt-1">{errors.address.message}</p>}
                         </div>
 
                         {/* Options */}
@@ -193,7 +227,7 @@ const FarmerFormModal = ({ user, onClose, onSubmit, isSubmitting, barangays }) =
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="btn-tactile inline-flex items-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white px-5 py-2.5 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="btn-tactile inline-flex items-center gap-2 rounded-lg bg-green-700 hover:bg-green-600 text-white px-5 py-2.5 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {isSubmitting ? (
                                 <>

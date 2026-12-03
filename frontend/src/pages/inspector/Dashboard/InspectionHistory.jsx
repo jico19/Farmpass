@@ -21,7 +21,7 @@ const InspectionHistory = () => {
     const [page, setPage] = useState(1);
     const PAGE_SIZE = 6;
 
-    const { logs, isLoading, isError } = useInspectorLogs(page, PAGE_SIZE);
+    const { logs, isLoading, isError, refetch } = useInspectorLogs(page, PAGE_SIZE);
 
     const totalCount = logs?.count || 0;
     const totalPages = Math.ceil(totalCount / PAGE_SIZE) || 1;
@@ -32,19 +32,29 @@ const InspectionHistory = () => {
     if (isError) {
         return (
             <div className="p-4 sm:p-6 max-w-xl mx-auto">
-                <div className="bg-red-50 border border-red-200 rounded-xl p-6 sm:p-8 flex flex-col items-center text-center space-y-3">
+                <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-6 sm:p-8 flex flex-col items-center text-center space-y-3">
                     <h2 className="text-base font-black text-red-700 uppercase tracking-tight">
-                        Connection Error
+                        Could Not Load Inspection Logs
                     </h2>
                     <p className="text-xs text-stone-600 leading-relaxed">
-                        Could not synchronize checkpoint inspection history.
+                        Could not load checkpoint inspection history. Please check your connection and try again.
                     </p>
-                    <button
-                        onClick={() => navigate(-1)}
-                        className="h-11 px-6 bg-stone-900 hover:bg-stone-800 text-white text-xs font-black uppercase tracking-widest rounded-lg transition-colors mt-2"
-                    >
-                        Back to Dashboard
-                    </button>
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 mt-2">
+                        <button
+                            type="button"
+                            onClick={() => refetch()}
+                            className="h-11 px-6 bg-red-700 hover:bg-red-800 text-white text-xs font-black uppercase tracking-widest rounded-lg transition-colors cursor-pointer"
+                        >
+                            Try Again
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/inspector/')}
+                            className="h-11 px-6 bg-stone-900 hover:bg-stone-800 text-white text-xs font-black uppercase tracking-widest rounded-lg transition-colors cursor-pointer"
+                        >
+                            Back to Dashboard
+                        </button>
+                    </div>
                 </div>
             </div>
         );
@@ -68,7 +78,7 @@ const InspectionHistory = () => {
                         <h1 className="text-xl sm:text-2xl font-black text-stone-900 uppercase tracking-tight leading-none">
                             Inspection Logs
                         </h1>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">
                             Checkpoint Audit Trail
                         </span>
                     </div>
@@ -76,6 +86,7 @@ const InspectionHistory = () => {
 
                 <Link
                     to="/inspector/scan/"
+                    aria-label="Scan QR Permit"
                     className="h-11 px-4 bg-green-700 hover:bg-green-600 text-white font-black text-xs uppercase tracking-widest rounded-lg flex items-center gap-1.5 shadow-xs transition-all active:scale-[0.98]"
                 >
                     <QrCode size={16} />
@@ -145,7 +156,7 @@ const InspectionHistory = () => {
                                 <div className="flex items-center gap-2">
                                     <User size={14} className="text-stone-400 shrink-0" />
                                     <div className="min-w-0">
-                                        <span className="text-[9px] font-black uppercase tracking-wider text-stone-400 block leading-tight">
+                                        <span className="text-[9px] font-black uppercase tracking-wider text-stone-500 block leading-tight">
                                             Farmer / Shipper
                                         </span>
                                         <span className="font-bold text-stone-800 uppercase truncate block">
@@ -157,7 +168,7 @@ const InspectionHistory = () => {
                                 <div className="flex items-center gap-2">
                                     <MapPin size={14} className="text-green-700 shrink-0" />
                                     <div className="min-w-0">
-                                        <span className="text-[9px] font-black uppercase tracking-wider text-stone-400 block leading-tight">
+                                        <span className="text-[9px] font-black uppercase tracking-wider text-stone-500 block leading-tight">
                                             Destination
                                         </span>
                                         <span className="font-bold text-stone-800 uppercase truncate block">
@@ -180,7 +191,7 @@ const InspectionHistory = () => {
                             {/* Notes */}
                             {log.notes && (
                                 <div className="bg-stone-50 p-3 rounded-lg border border-stone-200/80">
-                                    <span className="text-[9px] font-black uppercase tracking-wider text-stone-400 block mb-0.5">
+                                    <span className="text-[9px] font-black uppercase tracking-wider text-stone-500 block mb-0.5">
                                         Checkpoint Observation
                                     </span>
                                     <p className="text-xs text-stone-800 font-medium italic">

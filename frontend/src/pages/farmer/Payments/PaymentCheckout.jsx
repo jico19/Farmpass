@@ -41,6 +41,8 @@ const QRCountDown = ({ expiresAt, onExpire }) => {
     );
 };
 
+const ENABLE_PAYMENT_SANDBOX = import.meta.env.VITE_ENABLE_PAYMENT_SANDBOX === 'true';
+
 const PaymentCheckout = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -53,7 +55,8 @@ const PaymentCheckout = () => {
     const [paymentMode, setPaymentMode] = useState('online'); // 'online' or 'qrph'
     const [qrData, setQrData] = useState(null);
     const [isPolling, setIsPolling] = useState(false);
-    const [isExpired, setIsExpired] = useState(false);
+    const [isPermitDeadlineExpired, setIsPermitDeadlineExpired] = useState(false);
+    const [isQrExpired, setIsQrExpired] = useState(false);
 
     // Sandbox (demo) checkout modal states
     const [showSandbox, setShowSandbox] = useState(false);
@@ -88,7 +91,7 @@ const PaymentCheckout = () => {
                 // Call backend endpoint to generate QR Ph payment
                 const response = await api.post(`/payment/${id}/create_qrph_payment/`);
                 setQrData(response.data);
-                setIsExpired(false);
+                setIsQrExpired(false);
                 setIsPolling(true);
                 setIsLoading(false);
                 toast.success("QR Code Generated", {
@@ -100,7 +103,9 @@ const PaymentCheckout = () => {
             const errorMsg = err?.response?.data?.error || "Could not initialize the payment gateway.";
             setError(errorMsg);
             toast.error("Payment Gateway Error", {
-                description: `${errorMsg} You can use the Interactive Demo Simulator below.`
+                description: ENABLE_PAYMENT_SANDBOX
+                    ? `${errorMsg} You can use the Interactive Demo Simulator below.`
+                    : errorMsg
             });
             setIsLoading(false);
         }
@@ -187,7 +192,6 @@ const PaymentCheckout = () => {
         if (!id) return;
 
         const checkReturnedPayment = async () => {
-            setIsLoading(false);
             try {
                 const res = await api.post(`/payment/${id}/verify_session/`);
                 if (res.data?.verified) {
@@ -241,7 +245,7 @@ const PaymentCheckout = () => {
     const handleCancelQR = () => {
         setQrData(null);
         setIsPolling(false);
-        setIsExpired(false);
+        setIsQrExpired(false);
         setIsLoading(false);
     };
 
@@ -249,14 +253,15 @@ const PaymentCheckout = () => {
     if (isError) {
         return (
             <div className="max-w-3xl mx-auto p-8 mt-12">
-                <div className="bg-red-50 border border-red-200 p-8 flex flex-col items-center text-center gap-4 rounded-none">
+                <div role="alert" className="bg-red-50 border border-red-200 p-8 flex flex-col items-center text-center gap-4 rounded-xl shadow-xs">
                     <AlertCircle size={32} className="text-red-600" />
                     <p className="text-xs font-black uppercase tracking-widest text-red-700">Failed to load application data</p>
                     <button
+                        type="button"
                         onClick={() => window.location.reload()}
-                        className="text-xs font-bold text-red-600 underline uppercase"
+                        className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors cursor-pointer"
                     >
-                        Refresh Page
+                        Try Again
                     </button>
                 </div>
             </div>
@@ -267,10 +272,10 @@ const PaymentCheckout = () => {
         <>
                 <ConfirmationModal
                     isOpen={showConfirm}
-                    onClose={() => setShowConfirm(false)}
+                    onClose={() => !isLoading && setShowConfirm(false)}
                     onYes={async () => {
-                        setShowConfirm(false);
                         await handleProceedToPayment();
+                        setShowConfirm(false);
                     }}
                     title={paymentMode === 'online' ? "Confirm Fee Payment?" : "Generate Payment QR?"}
                     message={
@@ -284,33 +289,35 @@ const PaymentCheckout = () => {
                     isSubmitting={isLoading}
                 />
 
-            {/* ── Realistic Interactive Sandbox Gateway Simulator Modal ───────────── */}
-            <AnimatedDialog open={showSandbox} onDismiss={() => { if (sandboxStep !== 3) setShowSandbox(false); }}>
-                <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white w-full max-w-md rounded-none shadow-2xl overflow-hidden border border-stone-300">
+            {/* ── Realistic Interactive Sandbox Gateway Simulator Modal (gated by env flag) ── */}
+            <AnimatedDialog open={ENABLE_PAYMENT_SANDBOX && showSandbox} onDismiss={() => { if (sandboxStep !== 3) setShowSandbox(false); }}>
+                <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white w-full max-w-md rounded-xl shadow-xl overflow-hidden border border-stone-200">
 
                         {/* Modal Header — mimics authentic gateway header */}
                         <div className="bg-stone-900 px-6 py-4 text-white flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <div className="p-1.5 bg-green-500/20 text-green-400 rounded-none border border-green-500/30">
+                                <div className="p-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
                                     <ShieldCheck size={18} />
                                 </div>
                                 <div>
                                     <p className="text-xs font-black uppercase tracking-widest flex items-center gap-2">
                                         Demo Gateway Simulator
-                                        <span className="text-[8px] bg-green-700 text-white px-1.5 py-0.5 font-bold uppercase tracking-wider">
+                                        <span className="text-[8px] bg-green-700 text-white px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider">
                                             Step {sandboxStep} of 3
                                         </span>
                                     </p>
-                                    <p className="text-[9px] font-medium text-stone-400 uppercase tracking-wider">
+                                    <p className="text-[9px] font-medium text-stone-300 uppercase tracking-wider">
                                         Bangko Sentral Compliant Simulation
                                     </p>
                                 </div>
                             </div>
                             <button
+                                type="button"
+                                aria-label="Close demo simulator"
                                 onClick={() => setShowSandbox(false)}
                                 disabled={sandboxStep === 3}
-                                className="text-stone-400 hover:text-white text-xs font-mono font-bold uppercase px-2 py-1"
+                                className="text-stone-300 hover:text-white text-xs font-mono font-bold uppercase px-2 py-1 cursor-pointer"
                             >
                                 ✕
                             </button>
@@ -322,18 +329,18 @@ const PaymentCheckout = () => {
                                 {/* Amount Due Header */}
                                 <div className="px-6 py-5 bg-stone-50/50 flex justify-between items-center">
                                     <div>
-                                        <p className="text-[9px] font-black uppercase tracking-widest text-stone-400">Total Payable</p>
+                                        <p className="text-[9px] font-black uppercase tracking-widest text-stone-500">Total Payable</p>
                                         <p className="text-2xl font-black text-stone-800 font-mono">₱{isApplicationLoading ? <Skeleton width="10ch" /> : totalPrice}</p>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-[9px] font-black uppercase tracking-widest text-stone-400">Permit Ref</p>
+                                        <p className="text-[9px] font-black uppercase tracking-widest text-stone-500">Permit Ref</p>
                                         <p className="text-xs font-mono font-bold text-stone-700">#{isApplicationLoading ? <Skeleton width="10ch" /> : application?.application_id}</p>
                                     </div>
                                 </div>
 
                                 {/* Method Tabs */}
                                 <div className="p-6 space-y-4">
-                                    <p className="text-[9px] font-black uppercase tracking-widest text-stone-400">1. Select Payment Channel</p>
+                                    <p className="text-[9px] font-black uppercase tracking-widest text-stone-500">1. Select Payment Channel</p>
                                     <div className="grid grid-cols-4 gap-1.5">
                                         {[
                                             { id: 'gcash', label: 'GCash', icon: <Smartphone size={14} /> },
@@ -345,13 +352,13 @@ const PaymentCheckout = () => {
                                                 key={m.id}
                                                 type="button"
                                                 onClick={() => setSandboxMethod(m.id)}
-                                                className={`flex flex-col items-center justify-center p-2.5 border text-center transition-all rounded-none gap-1 ${
+                                                className={`flex flex-col items-center justify-center p-2.5 border text-center transition-all rounded-lg gap-1 cursor-pointer ${
                                                     sandboxMethod === m.id
                                                         ? 'border-green-700 bg-green-50 text-green-800 font-black'
-                                                        : 'border-stone-200 text-stone-500 hover:bg-stone-50 font-bold'
+                                                        : 'border-stone-200 text-stone-600 hover:bg-stone-50 font-bold'
                                                 }`}
                                             >
-                                                <span className={sandboxMethod === m.id ? 'text-green-700' : 'text-stone-400'}>
+                                                <span className={sandboxMethod === m.id ? 'text-green-700' : 'text-stone-500'}>
                                                     {m.icon}
                                                 </span>
                                                 <span className="text-[9px] uppercase tracking-wider">{m.label}</span>
@@ -363,20 +370,21 @@ const PaymentCheckout = () => {
                                     <div className="space-y-3 pt-2">
                                         {(sandboxMethod === 'gcash' || sandboxMethod === 'paymaya') && (
                                             <div className="space-y-2">
-                                                <label className="block text-[9px] font-black uppercase tracking-widest text-stone-500">
+                                                <label htmlFor="sandbox-phone" className="block text-[9px] font-black uppercase tracking-widest text-stone-600">
                                                     {sandboxMethod.toUpperCase()} Mobile Number
                                                 </label>
                                                 <div className="relative">
-                                                    <span className="absolute left-3 top-2.5 text-xs font-mono font-bold text-stone-400">+63</span>
+                                                    <span className="absolute left-3 top-2.5 text-xs font-mono font-bold text-stone-500">+63</span>
                                                     <input
+                                                        id="sandbox-phone"
                                                         type="text"
                                                         value={sandboxPhone}
                                                         onChange={(e) => setSandboxPhone(e.target.value)}
                                                         placeholder="0917-000-0000"
-                                                        className="w-full pl-12 pr-3 py-2 border border-stone-300 font-mono text-xs font-bold text-stone-800 focus:outline-none focus:border-green-700 rounded-none"
+                                                        className="w-full pl-12 pr-3 py-2 border border-stone-300 font-mono text-xs font-bold text-stone-800 focus:outline-none focus:border-green-700 rounded-lg"
                                                     />
                                                 </div>
-                                                <p className="text-[9px] text-stone-400 font-medium">
+                                                <p className="text-[9px] text-stone-500 font-medium">
                                                     Demo account: You can leave the mock phone number as is.
                                                 </p>
                                             </div>
@@ -385,37 +393,40 @@ const PaymentCheckout = () => {
                                         {sandboxMethod === 'card' && (
                                             <div className="space-y-3">
                                                 <div>
-                                                    <label className="block text-[9px] font-black uppercase tracking-widest text-stone-500">
+                                                    <label htmlFor="sandbox-card-num" className="block text-[9px] font-black uppercase tracking-widest text-stone-600">
                                                         Card Number
                                                     </label>
                                                     <input
+                                                        id="sandbox-card-num"
                                                         type="text"
                                                         value={sandboxCardNum}
                                                         onChange={(e) => setSandboxCardNum(e.target.value)}
-                                                        className="w-full px-3 py-2 border border-stone-300 font-mono text-xs font-bold text-stone-800 focus:outline-none focus:border-green-700 rounded-none"
+                                                        className="w-full px-3 py-2 border border-stone-300 font-mono text-xs font-bold text-stone-800 focus:outline-none focus:border-green-700 rounded-lg"
                                                     />
                                                 </div>
                                                 <div className="grid grid-cols-2 gap-2">
                                                     <div>
-                                                        <label className="block text-[9px] font-black uppercase tracking-widest text-stone-500">
+                                                        <label htmlFor="sandbox-card-exp" className="block text-[9px] font-black uppercase tracking-widest text-stone-600">
                                                             Expiry Date
                                                         </label>
                                                         <input
+                                                            id="sandbox-card-exp"
                                                             type="text"
                                                             value={sandboxCardExpiry}
                                                             onChange={(e) => setSandboxCardExpiry(e.target.value)}
-                                                            className="w-full px-3 py-2 border border-stone-300 font-mono text-xs font-bold text-stone-800 focus:outline-none focus:border-green-700 rounded-none"
+                                                            className="w-full px-3 py-2 border border-stone-300 font-mono text-xs font-bold text-stone-800 focus:outline-none focus:border-green-700 rounded-lg"
                                                         />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-[9px] font-black uppercase tracking-widest text-stone-500">
+                                                        <label htmlFor="sandbox-card-cvv" className="block text-[9px] font-black uppercase tracking-widest text-stone-600">
                                                             CVV / CVC
                                                         </label>
                                                         <input
+                                                            id="sandbox-card-cvv"
                                                             type="text"
                                                             value={sandboxCardCvv}
                                                             onChange={(e) => setSandboxCardCvv(e.target.value)}
-                                                            className="w-full px-3 py-2 border border-stone-300 font-mono text-xs font-bold text-stone-800 focus:outline-none focus:border-green-700 rounded-none"
+                                                            className="w-full px-3 py-2 border border-stone-300 font-mono text-xs font-bold text-stone-800 focus:outline-none focus:border-green-700 rounded-lg"
                                                         />
                                                     </div>
                                                 </div>
@@ -423,11 +434,11 @@ const PaymentCheckout = () => {
                                         )}
 
                                         {sandboxMethod === 'qrph' && (
-                                            <div className="p-3 bg-stone-50 border border-stone-200 space-y-2">
+                                            <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg space-y-2">
                                                 <p className="text-[9px] font-black uppercase tracking-widest text-stone-700">
                                                     Local Cash Merchant Mode
                                                 </p>
-                                                <p className="text-[9px] text-stone-500 font-medium leading-relaxed">
+                                                <p className="text-[9px] text-stone-600 font-medium leading-relaxed">
                                                     Simulates the local store merchant receiving ₱{isApplicationLoading ? <Skeleton width="10ch" /> : totalPrice} in cash and scanning your QR Ph payment code.
                                                 </p>
                                             </div>
@@ -440,14 +451,14 @@ const PaymentCheckout = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowSandbox(false)}
-                                        className="w-1/3 border border-stone-300 hover:bg-stone-100 text-stone-600 py-3 font-black text-[10px] uppercase tracking-widest transition-colors rounded-none"
+                                        className="w-1/3 border border-stone-300 hover:bg-stone-100 text-stone-700 py-3 font-black text-[10px] uppercase tracking-widest transition-colors rounded-lg cursor-pointer"
                                     >
                                         Cancel
                                     </button>
                                     <button
                                         type="button"
                                         onClick={handleSandboxSubmitStep1}
-                                        className="w-2/3 bg-green-700 hover:bg-green-600 text-white py-3 font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-colors rounded-none"
+                                        className="w-2/3 bg-green-700 hover:bg-green-600 text-white py-3 font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-colors rounded-lg cursor-pointer"
                                     >
                                         Proceed to OTP Challenge <ChevronRight size={14} />
                                     </button>
@@ -459,13 +470,13 @@ const PaymentCheckout = () => {
                         {sandboxStep === 2 && (
                             <div className="p-6 space-y-6">
                                 <div className="text-center space-y-2">
-                                    <div className="inline-flex p-3 bg-blue-50 text-blue-700 border border-blue-200 rounded-none mb-1">
+                                    <div className="inline-flex p-3 bg-sky-50 text-sky-700 border border-sky-200 rounded-lg mb-1">
                                         <Smartphone size={24} />
                                     </div>
                                     <h3 className="text-xs font-black uppercase tracking-widest text-stone-800">
                                         {sandboxMethod === 'card' ? '3D Secure Bank Verification' : 'Security OTP Verification'}
                                     </h3>
-                                    <p className="text-[10px] text-stone-500 font-medium leading-relaxed">
+                                    <p className="text-[10px] text-stone-600 font-medium leading-relaxed">
                                         A 6-digit authentication passcode was sent to{' '}
                                         <span className="font-mono font-bold text-stone-800">{sandboxPhone}</span>.
                                     </p>
@@ -478,6 +489,7 @@ const PaymentCheckout = () => {
                                             <input
                                                 key={idx}
                                                 type="text"
+                                                aria-label={`Sandbox OTP digit ${idx + 1}`}
                                                 maxLength={1}
                                                 value={digit}
                                                 onChange={(e) => {
@@ -486,16 +498,16 @@ const PaymentCheckout = () => {
                                                     next[idx] = val;
                                                     setSandboxOtp(next);
                                                 }}
-                                                className="w-10 h-12 text-center text-lg font-black font-mono border-2 border-stone-300 focus:border-green-700 focus:outline-none bg-stone-50/50 rounded-none"
+                                                className="w-10 h-12 text-center text-lg font-black font-mono border-2 border-stone-300 focus:border-green-700 focus:outline-none bg-stone-50/50 rounded-lg"
                                             />
                                         ))}
                                     </div>
-                                    <div className="flex items-center justify-between text-[9px] text-stone-400 font-bold uppercase tracking-wider">
+                                    <div className="flex items-center justify-between text-[9px] text-stone-500 font-bold uppercase tracking-wider">
                                         <span>Code expires in: <strong className="text-amber-700">00:54</strong></span>
                                         <button
                                             type="button"
                                             onClick={() => setSandboxOtp(['1', '2', '3', '4', '5', '6'])}
-                                            className="text-green-700 hover:underline"
+                                            className="text-green-700 hover:underline cursor-pointer"
                                         >
                                             Auto-Fill 123456
                                         </button>
@@ -503,7 +515,7 @@ const PaymentCheckout = () => {
                                 </div>
 
                                 {/* Security Badge */}
-                                <div className="bg-amber-50 border border-amber-200 p-3 flex gap-2 items-start">
+                                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex gap-2 items-start">
                                     <Info size={14} className="text-amber-700 shrink-0 mt-0.5" />
                                     <p className="text-[9px] text-amber-800 font-medium leading-relaxed uppercase">
                                         Simulated transaction for <strong>₱{isApplicationLoading ? <Skeleton width="10ch" /> : totalPrice}</strong>. Clicking Authorize will confirm payment with the Municipal Agri Office.
@@ -515,14 +527,14 @@ const PaymentCheckout = () => {
                                     <button
                                         type="button"
                                         onClick={handleSandboxExecutePayment}
-                                        className="w-full bg-green-700 hover:bg-green-600 text-white py-4 font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors rounded-none"
+                                        className="w-full bg-green-700 hover:bg-green-600 text-white py-4 font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors rounded-lg cursor-pointer"
                                     >
                                         Authorize & Pay ₱{isApplicationLoading ? <Skeleton width="10ch" /> : totalPrice} with {sandboxMethod.toUpperCase()}
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setSandboxStep(1)}
-                                        className="w-full text-stone-400 hover:text-stone-700 text-[10px] font-black uppercase tracking-widest py-2 transition-colors"
+                                        className="w-full text-stone-600 hover:text-stone-900 text-[10px] font-black uppercase tracking-widest py-2 transition-colors cursor-pointer"
                                     >
                                         ← Change Channel / Mobile Number
                                     </button>
@@ -559,8 +571,9 @@ const PaymentCheckout = () => {
 
                     {/* Navigation */}
                     <button
-                        onClick={() => navigate(-1)}
-                        className="inline-flex items-center gap-2 text-stone-400 hover:text-stone-800 font-black text-[10px] uppercase tracking-widest transition-colors"
+                        type="button"
+                        onClick={() => navigate(`/farmer/application/detail/${id}`)}
+                        className="inline-flex items-center gap-2 text-stone-600 hover:text-stone-900 font-black text-[10px] uppercase tracking-widest transition-colors cursor-pointer"
                     >
                         <ArrowLeft size={14} /> Back to Application
                     </button>
@@ -568,14 +581,14 @@ const PaymentCheckout = () => {
                     {/* Header */}
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 border-b border-stone-200 pb-5 sm:pb-8">
                         <div className="flex items-center gap-3 sm:gap-5">
-                            <div className="p-2.5 sm:p-4 bg-white border border-stone-200 text-stone-800 rounded-md shrink-0">
+                            <div className="p-2.5 sm:p-4 bg-white border border-stone-200 text-stone-800 rounded-xl shrink-0 shadow-xs">
                                 <Wallet size={20} className="sm:w-6 sm:h-6" />
                             </div>
                             <div className="space-y-1">
                                 <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-stone-800 uppercase tracking-tighter leading-none">
                                     Payment Checkout
                                 </h1>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-stone-500">
                                     Secure Municipal Fee Collection
                                 </p>
                             </div>
@@ -584,16 +597,16 @@ const PaymentCheckout = () => {
                         {application?.issued_permit?.payment_deadline && (
                             <PaymentCountdownTimer
                                 deadline={application.issued_permit.payment_deadline}
-                                onExpire={() => setIsExpired(true)}
+                                onExpire={() => setIsPermitDeadlineExpired(true)}
                             />
                         )}
                     </div>
 
-                    {(isExpired || (application?.issued_permit?.payment_deadline && new Date() > new Date(application.issued_permit.payment_deadline))) && (
-                        <div className="bg-red-50 border-l-4 border-red-600 p-5 flex gap-3.5 rounded-none shadow-sm">
+                    {(isPermitDeadlineExpired || (application?.issued_permit?.payment_deadline && new Date() > new Date(application.issued_permit.payment_deadline))) && (
+                        <div role="alert" className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 p-5 flex gap-3.5 rounded-xl shadow-xs">
                             <AlertCircle size={22} className="text-red-600 shrink-0 mt-0.5" />
                             <div className="space-y-1">
-                                <p className="text-xs font-black text-red-800 uppercase tracking-wider">⚠️ Payment Window Expired</p>
+                                <p className="text-xs font-black text-red-800 uppercase tracking-wider">Payment Window Expired</p>
                                 <p className="text-xs text-red-700 font-medium">
                                     The 24-hour payment deadline for this permit has elapsed. Please contact MAO staff or submit a new permit request.
                                 </p>
@@ -602,7 +615,7 @@ const PaymentCheckout = () => {
                     )}
 
                     {error && (
-                        <div className="bg-red-50 border-l-4 border-red-600 p-4 flex gap-3 rounded-none">
+                        <div role="alert" className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 p-4 flex gap-3 rounded-xl shadow-xs">
                             <AlertCircle size={18} className="text-red-600 shrink-0" />
                             <p className="text-xs font-bold text-red-700 uppercase tracking-wide">{error}</p>
                         </div>
@@ -614,19 +627,19 @@ const PaymentCheckout = () => {
                         <div className="lg:col-span-3 space-y-4 sm:space-y-6">
                             
                             {/* Summary Card */}
-                            <div className="bg-white border border-stone-200 rounded-md overflow-hidden">
+                            <div className="bg-white border border-stone-200 rounded-xl shadow-xs overflow-hidden">
                                 <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-stone-200 bg-stone-50/50">
-                                    <h2 className="text-[10px] font-black text-stone-400 uppercase tracking-widest flex items-center gap-2">
+                                    <h2 className="text-[10px] font-black text-stone-600 uppercase tracking-widest flex items-center gap-2">
                                         <FileText size={14} /> Application Summary
                                     </h2>
                                 </div>
                                 <div className="p-4 sm:p-6 divide-y divide-stone-100">
                                     <div className="flex justify-between py-3 sm:py-4 first:pt-0">
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">Reference ID</span>
+                                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">Reference ID</span>
                                         <span className="font-mono font-black text-stone-800 text-xs sm:text-sm">{isApplicationLoading ? <Skeleton width="10ch" /> : application?.application_id}</span>
                                     </div>
                                     <div className="flex justify-between py-3 sm:py-4">
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">Destination</span>
+                                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">Destination</span>
                                         <span className="font-black text-stone-800 text-xs uppercase text-right max-w-[180px] sm:max-w-[200px]">
                                              {isApplicationLoading ? <Skeleton width="10ch" /> : application?.destination}
                                         </span>
@@ -644,39 +657,43 @@ const PaymentCheckout = () => {
 
                             {/* Payment Method Selector (Only shown if QR has not been generated yet) */}
                             {!qrData && (
-                                 <div className="bg-white border border-stone-200 p-4 sm:p-6 space-y-3 sm:space-y-4 rounded-md">
-                                     <h3 className="text-[10px] font-black text-stone-400 uppercase tracking-widest">
+                                 <div className="bg-white border border-stone-200 p-4 sm:p-6 space-y-3 sm:space-y-4 rounded-xl shadow-xs">
+                                     <h3 className="text-[10px] font-black text-stone-600 uppercase tracking-widest">
                                          Select Payment Method
                                      </h3>
                                      
                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                                          <button
+                                             type="button"
+                                             aria-pressed={paymentMode === 'online'}
                                              onClick={() => setPaymentMode('online')}
-                                             className={`p-3.5 sm:p-4 border text-left flex flex-col justify-between min-h-[90px] sm:h-32 rounded-md transition-all ${
+                                             className={`p-3.5 sm:p-4 border text-left flex flex-col justify-between min-h-[90px] sm:h-32 rounded-lg transition-all cursor-pointer ${
                                                  paymentMode === 'online'
                                                      ? 'border-green-700 bg-green-50/20 text-stone-800'
                                                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
                                              }`}
                                          >
-                                             <CreditCard size={18} className={paymentMode === 'online' ? 'text-green-700' : 'text-stone-400'} />
+                                             <CreditCard size={18} className={paymentMode === 'online' ? 'text-green-700' : 'text-stone-500'} />
                                              <div className="space-y-0.5 sm:space-y-1 mt-2">
                                                  <p className="text-xs font-black uppercase tracking-widest">Pay Online</p>
-                                                 <p className="text-[9px] font-semibold text-stone-400 leading-normal uppercase">GCash, Maya, cards online</p>
+                                                 <p className="text-[9px] font-semibold text-stone-500 leading-normal uppercase">GCash, Maya, cards online</p>
                                              </div>
                                          </button>
 
                                          <button
+                                             type="button"
+                                             aria-pressed={paymentMode === 'qrph'}
                                              onClick={() => setPaymentMode('qrph')}
-                                             className={`p-3.5 sm:p-4 border text-left flex flex-col justify-between min-h-[90px] sm:h-32 rounded-md transition-all ${
+                                             className={`p-3.5 sm:p-4 border text-left flex flex-col justify-between min-h-[90px] sm:h-32 rounded-lg transition-all cursor-pointer ${
                                                  paymentMode === 'qrph'
                                                      ? 'border-green-700 bg-green-50/20 text-stone-800'
                                                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
                                              }`}
                                          >
-                                             <QrCode size={18} className={paymentMode === 'qrph' ? 'text-green-700' : 'text-stone-400'} />
+                                             <QrCode size={18} className={paymentMode === 'qrph' ? 'text-green-700' : 'text-stone-500'} />
                                              <div className="space-y-0.5 sm:space-y-1 mt-2">
                                                  <p className="text-xs font-black uppercase tracking-widest">Cash Merchant Payment</p>
-                                                 <p className="text-[9px] font-semibold text-stone-400 leading-normal uppercase">Save QR code & pay cash at store</p>
+                                                 <p className="text-[9px] font-semibold text-stone-500 leading-normal uppercase">Save QR code & pay cash at store</p>
                                              </div>
                                          </button>
                                      </div>
@@ -685,9 +702,9 @@ const PaymentCheckout = () => {
 
                             {/* Secure gateway trust text */}
                             {!qrData && (
-                                <div className="flex gap-3 sm:gap-4 p-3.5 sm:p-5 bg-stone-100 border border-stone-200 rounded-md">
-                                    <ShieldCheck size={18} className="text-stone-400 shrink-0 mt-0.5" />
-                                    <p className="text-[10px] font-medium text-stone-500 leading-relaxed uppercase tracking-widest">
+                                <div className="flex gap-3 sm:gap-4 p-3.5 sm:p-5 bg-stone-100 border border-stone-200 rounded-xl">
+                                    <ShieldCheck size={18} className="text-stone-500 shrink-0 mt-0.5" />
+                                    <p className="text-[10px] font-medium text-stone-600 leading-relaxed uppercase tracking-widest">
                                         Your payment is processed through a secure gateway. No sensitive card information is stored on our servers.
                                     </p>
                                 </div>
@@ -700,16 +717,17 @@ const PaymentCheckout = () => {
                             {!qrData ? (
                                 <div className="space-y-3 sm:space-y-4">
                                     <button
+                                        type="button"
                                         onClick={() => setShowConfirm(true)}
-                                        disabled={isApplicationLoading || isLoading || isExpired || (application?.issued_permit?.payment_deadline && new Date() > new Date(application.issued_permit.payment_deadline))}
-                                        className="bg-green-700 hover:bg-green-600 text-white w-full py-3.5 sm:py-5 rounded-md font-black text-xs uppercase tracking-widest transition-colors flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                                        disabled={isApplicationLoading || isLoading || isPermitDeadlineExpired || (application?.issued_permit?.payment_deadline && new Date() > new Date(application.issued_permit.payment_deadline))}
+                                        className="bg-green-700 hover:bg-green-600 text-white w-full py-3.5 sm:py-5 rounded-lg font-black text-xs uppercase tracking-widest transition-colors flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
                                     >
                                         {isLoading ? (
                                             <>
                                                 <span className="loading loading-spinner loading-sm"></span>
                                                 Processing...
                                             </>
-                                        ) : isExpired ? (
+                                        ) : isPermitDeadlineExpired ? (
                                             <>Payment Expired</>
                                         ) : (
                                             <>
@@ -743,28 +761,30 @@ const PaymentCheckout = () => {
                                                     }
                                                 }}
                                                 disabled={isApplicationLoading || isLoading}
-                                                className="border border-green-700 text-green-800 hover:bg-green-50 w-full py-3 sm:py-3.5 rounded-md font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                className="border border-green-700 text-green-800 hover:bg-green-50 w-full py-3 sm:py-3.5 rounded-lg font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                                             >
                                                 Already Paid? Verify Payment Status
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleStartSandbox('gcash')}
-                                                disabled={isApplicationLoading || isLoading || isExpired || (application?.issued_permit?.payment_deadline && new Date() > new Date(application.issued_permit.payment_deadline))}
-                                                className="border border-stone-300 hover:bg-stone-100 text-stone-700 w-full py-3 sm:py-3.5 rounded-md font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                                            >
-                                                <ShieldCheck size={14} className="text-green-700" />
-                                                Open Interactive Demo Simulator
-                                            </button>
+                                            {ENABLE_PAYMENT_SANDBOX && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleStartSandbox('gcash')}
+                                                    disabled={isApplicationLoading || isLoading || isPermitDeadlineExpired || (application?.issued_permit?.payment_deadline && new Date() > new Date(application.issued_permit.payment_deadline))}
+                                                    className="border border-stone-300 hover:bg-stone-100 text-stone-700 w-full py-3 sm:py-3.5 rounded-lg font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                                >
+                                                    <ShieldCheck size={14} className="text-green-700" />
+                                                    Open Interactive Demo Simulator
+                                                </button>
+                                            )}
                                         </>
                                     )}
 
-                                    <div className="flex items-center justify-center gap-2 py-2 grayscale opacity-50">
-                                        <span className="text-[10px] font-black text-stone-400 uppercase tracking-[0.25em]">Powered by Xendit</span>
+                                    <div className="flex items-center justify-center gap-2 py-2">
+                                        <span className="text-[10px] font-black text-stone-500 uppercase tracking-[0.25em]">Powered by Xendit</span>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="bg-white border border-stone-200 p-6 space-y-6 rounded-none">
+                                <div className="bg-white border border-stone-200 p-6 space-y-6 rounded-xl shadow-xs">
                                     
                                     {/* Timer/Status Banner */}
                                     <div className="bg-amber-50 border-l-4 border-amber-500 p-4 flex justify-between items-center">
@@ -772,13 +792,13 @@ const PaymentCheckout = () => {
                                             <Clock size={16} className="text-amber-700 animate-pulse" />
                                             <span className="text-[10px] font-black uppercase tracking-widest text-amber-800">Time to Pay</span>
                                         </div>
-                                        {isExpired ? (
+                                        {isQrExpired ? (
                                             <span className="text-xs font-black uppercase text-red-600">Expired</span>
                                         ) : (
                                             <QRCountDown 
                                                 expiresAt={qrData.expires_at} 
                                                 onExpire={() => {
-                                                    setIsExpired(true);
+                                                    setIsQrExpired(true);
                                                     setIsPolling(false);
                                                 }}
                                             />
@@ -786,8 +806,8 @@ const PaymentCheckout = () => {
                                     </div>
 
                                     {/* QR Code Container */}
-                                    <div className="flex flex-col items-center justify-center p-4 border border-stone-100 bg-stone-50/30 gap-4">
-                                        {!isExpired ? (
+                                    <div className="flex flex-col items-center justify-center p-4 border border-stone-100 bg-stone-50/30 gap-4 rounded-lg">
+                                        {!isQrExpired ? (
                                             <>
                                                 <img 
                                                     src={qrData.qr_image_url} 
@@ -795,8 +815,9 @@ const PaymentCheckout = () => {
                                                     className="w-48 h-48 border-4 border-white"
                                                 />
                                                 <button
+                                                    type="button"
                                                     onClick={handleSaveQR}
-                                                    className="inline-flex items-center gap-2 border border-stone-800 bg-stone-800 hover:bg-stone-700 text-white px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-colors rounded-none"
+                                                    className="inline-flex items-center gap-2 border border-stone-800 bg-stone-800 hover:bg-stone-700 text-white px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg"
                                                 >
                                                     <Download size={12} /> Save QR to Phone
                                                 </button>
@@ -804,10 +825,12 @@ const PaymentCheckout = () => {
                                         ) : (
                                             <div className="text-center py-6 space-y-3">
                                                 <AlertCircle size={32} className="text-red-500 mx-auto" />
-                                                <p className="text-[10px] font-black text-stone-400 uppercase tracking-widest">This payment code has expired</p>
+                                                <p className="text-[10px] font-black text-stone-500 uppercase tracking-widest">This payment code has expired</p>
                                                 <button
+                                                    type="button"
+                                                    disabled={isPermitDeadlineExpired}
                                                     onClick={handleProceedToPayment}
-                                                    className="inline-flex items-center gap-2 bg-green-700 hover:bg-green-600 text-white px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-colors rounded-none"
+                                                    className="inline-flex items-center gap-2 bg-green-700 hover:bg-green-600 disabled:opacity-50 text-white px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg"
                                                 >
                                                     Create New Payment Code
                                                 </button>
@@ -841,13 +864,13 @@ const PaymentCheckout = () => {
                                             </div>
                                         )}
                                         
-                                        {!isExpired && (
+                                        {ENABLE_PAYMENT_SANDBOX && !isQrExpired && (
                                             <>
                                                 <button
                                                     type="button"
                                                     onClick={handleSimulateXenditQrph}
                                                     disabled={isLoading}
-                                                    className="bg-green-700 hover:bg-green-600 text-white w-full py-3 rounded-none font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                                                    className="bg-green-700 hover:bg-green-600 text-white w-full py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                                                 >
                                                     Complete Xendit QRPh Test Payment
                                                 </button>
@@ -855,7 +878,7 @@ const PaymentCheckout = () => {
                                                     type="button"
                                                     onClick={() => handleStartSandbox('qrph')}
                                                     disabled={isLoading}
-                                                    className="bg-amber-600 hover:bg-amber-500 text-white w-full py-3 rounded-none font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2"
+                                                    className="bg-amber-600 hover:bg-amber-500 text-white w-full py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-colors flex items-center justify-center gap-2"
                                                 >
                                                     Simulate Store Cash Payment (Demo)
                                                 </button>
@@ -863,8 +886,9 @@ const PaymentCheckout = () => {
                                         )}
                                         
                                         <button
+                                            type="button"
                                             onClick={handleCancelQR}
-                                            className="text-stone-400 hover:text-stone-800 text-[10px] font-black uppercase tracking-widest text-center py-2 underline"
+                                            className="text-stone-500 hover:text-stone-800 text-[10px] font-black uppercase tracking-widest text-center py-2 underline"
                                         >
                                             Cancel & Change Payment Method
                                         </button>

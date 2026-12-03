@@ -20,11 +20,14 @@ const AuditDetailModal = ({ isOpen, onClose, log, categoryInfo }) => {
 
     if (!isOpen || !log) return null;
 
-    const handleCopyId = () => {
-        if (log.id) {
-            navigator.clipboard.writeText(String(log.id));
+    const handleCopyId = async () => {
+        if (!log.id || !navigator.clipboard?.writeText) return;
+        try {
+            await navigator.clipboard.writeText(String(log.id));
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
+        } catch {
+            // Clipboard permission denied or insecure context
         }
     };
 
@@ -83,10 +86,12 @@ const AuditDetailModal = ({ isOpen, onClose, log, categoryInfo }) => {
                         </div>
                     </div>
                     <button 
+                        type="button"
                         onClick={onClose}
-                        className="p-1 text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors rounded-lg"
+                        aria-label="Close audit details"
+                        className="p-1.5 text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition-colors rounded-lg"
                     >
-                        <X size={16} />
+                        <X size={16} aria-hidden="true" />
                     </button>
                 </div>
 
@@ -103,7 +108,7 @@ const AuditDetailModal = ({ isOpen, onClose, log, categoryInfo }) => {
                                 </span>
                             </div>
                             <p className="text-sm font-bold text-stone-900">
-                                {log.who_performed_name || 'System / Automated'}
+                                {log.who_performed_username || log.who_performed_name || 'System / Automated'}
                             </p>
                             <p className="text-[10px] text-stone-500 font-mono">
                                 User ID: {log.who_performed || 'N/A'}
@@ -140,22 +145,23 @@ const AuditDetailModal = ({ isOpen, onClose, log, categoryInfo }) => {
 
                     {/* Verbatim Action Narrative */}
                     <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-stone-500 flex items-center gap-1.5">
-                            <FileText size={14} />
+                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-600 flex items-center gap-1.5">
+                            <FileText size={14} aria-hidden="true" />
                             Verbatim Action Narrative
-                        </label>
+                        </p>
                         <div className="p-4 bg-stone-900 text-stone-100 border border-stone-800 text-xs font-mono leading-relaxed rounded-lg select-all break-words">
                             {log.what_performed}
                         </div>
                     </div>
 
                     {/* Raw System ID & Copy */}
-                    <div className="flex items-center justify-between text-stone-400 text-[10px] font-mono pt-2 border-t border-stone-100">
+                    <div className="flex items-center justify-between text-stone-500 text-[10px] font-mono pt-2 border-t border-stone-100">
                         <div className="flex items-center gap-1.5">
-                            <Hash size={14} />
+                            <Hash size={14} aria-hidden="true" />
                             <span>Unique Ref: AUDIT-TR-{log.id}</span>
                         </div>
                         <button
+                            type="button"
                             onClick={handleCopyId}
                             className="flex items-center gap-1 text-stone-600 hover:text-stone-900 font-sans font-bold uppercase text-[9px] tracking-wider transition-colors btn-tactile px-1.5 py-0.5 rounded"
                         >

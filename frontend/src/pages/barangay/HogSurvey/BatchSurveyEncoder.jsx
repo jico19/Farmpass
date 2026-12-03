@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Table, X, Plus, Check, Trash2, RotateCcw } from 'lucide-react';
 import { api } from '../../../lib/api';
 import { PIG_CATEGORIES } from './useBatchSurvey';
+import ConfirmationModal from '../../../components/ui/ConfirmationModal';
+
+const getRowTotal = (row) =>
+    PIG_CATEGORIES.reduce((acc, cat) => acc + (parseInt(row[cat], 10) || 0), 0);
 
 /**
  * Rapid Multi-Row Batch Survey Entry Spreadsheet Grid
@@ -23,11 +27,14 @@ const BatchSurveyEncoder = ({
     const [openForRow, setOpenForRow] = useState(null);
     const [highlighted, setHighlighted] = useState(0);
     const [rowErrors, setRowErrors] = useState({});
+    const [showClearConfirm, setShowClearConfirm] = useState(false);
     const debounceRef = useRef(null);
     const dropdownRef = useRef(null);
     const activeRowRef = useRef(null);
     const dateRef = useRef(null);
     const cellRefs = useRef({});
+    const pendingFocusNewRowRef = useRef(false);
+    const prevRowCountRef = useRef(batchRows.length);
 
     const setCellRef = (key) => (el) => {
         if (el) cellRefs.current[key] = el;
@@ -47,9 +54,36 @@ const BatchSurveyEncoder = ({
     };
 
     const handleClear = () => {
+        const hasAnyInput = batchRows.some(
+            (row) =>
+                (row.farmer_name || '').trim().length > 0 ||
+                (row.contact_number || '').trim().length > 0 ||
+                getRowTotal(row) > 0
+        );
+        if (hasAnyInput) {
+            setShowClearConfirm(true);
+            return;
+        }
         setRowErrors({});
         onClearRows();
     };
+
+    const confirmClear = () => {
+        setShowClearConfirm(false);
+        setRowErrors({});
+        onClearRows();
+    };
+
+    useEffect(() => {
+        if (pendingFocusNewRowRef.current && batchRows.length > prevRowCountRef.current) {
+            pendingFocusNewRowRef.current = false;
+            const newest = batchRows[batchRows.length - 1];
+            if (newest) {
+                focusCell(`${newest.id}_farmer_name`);
+            }
+        }
+        prevRowCountRef.current = batchRows.length;
+    }, [batchRows]);
 
     useEffect(() => {
         const handleClickOutside = (e) => {
@@ -63,21 +97,17 @@ const BatchSurveyEncoder = ({
 
     useEffect(() => () => clearTimeout(debounceRef.current), []);
 
-    const getRowTotal = useMemo(() => {
-        return (row) => PIG_CATEGORIES.reduce((acc, cat) => acc + (parseInt(row[cat], 10) || 0), 0);
-    }, []);
-
     const validBatchRows = useMemo(
         () =>
             batchRows.filter(
                 (row) => (row.farmer_name || '').trim().length > 0 && getRowTotal(row) > 0
             ),
-        [batchRows, getRowTotal]
+        [batchRows]
     );
 
     const batchTotalPigs = useMemo(
         () => validBatchRows.reduce((acc, row) => acc + getRowTotal(row), 0),
-        [validBatchRows, getRowTotal]
+        [validBatchRows]
     );
 
     const handleFarmerNameChange = (idx, value) => {
@@ -166,18 +196,20 @@ const BatchSurveyEncoder = ({
 
         if (e.key === 'Enter') {
             e.preventDefault();
-            handleSubmit();
+            if (idx < batchRows.length - 1) {
+                focusCell(`${batchRows[idx + 1].id}_farmer_name`);
+            } else {
+                pendingFocusNewRowRef.current = true;
+                handleAdd();
+            }
             return;
         }
 
         if (e.key === 'Tab' && !e.shiftKey) {
             if (idx === batchRows.length - 1) {
                 e.preventDefault();
+                pendingFocusNewRowRef.current = true;
                 handleAdd();
-                setTimeout(() => {
-                    const nextCell = cellRefs.current[`${idx + 1}_farmer_name_new`];
-                    if (nextCell) nextCell.focus();
-                }, 0);
             }
         }
     };
@@ -220,12 +252,15 @@ const BatchSurveyEncoder = ({
         }
 
         batchRows.forEach((row, idx) => {
-            if ((row.farmer_name || '').trim().length > 0 || getRowTotal(row) > 0) {
-                if (!(row.farmer_name || '').trim()) {
+            const hasName = (row.farmer_name || '').trim().length > 0;
+            const hasContact = (row.contact_number || '').trim().length > 0;
+            const total = getRowTotal(row);
+            if (hasName || hasContact || total > 0) {
+                if (!hasName) {
                     errors[row.id] = `Row ${idx + 1}: Farmer / owner name is required.`;
                     return;
                 }
-                if (getRowTotal(row) <= 0) {
+                if (total <= 0) {
                     errors[row.id] = `Row ${idx + 1} (${row.farmer_name.trim()}): Enter at least 1 pig count.`;
                 }
             }
@@ -285,7 +320,8 @@ const BatchSurveyEncoder = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-9 h-9 flex items-center justify-center text-stone-400 hover:text-stone-700 rounded-lg hover:bg-stone-100 transition-colors"
+                        aria-label="Close batch form"
+                        className="w-9 h-9 flex items-center justify-center text-stone-500 hover:text-stone-800 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer"
                         title="Close batch form"
                     >
                         <X size={18} />
@@ -330,15 +366,16 @@ const BatchSurveyEncoder = ({
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-md ${
-                                        rowTotal > 0 ? 'bg-green-100 text-green-800' : 'bg-stone-100 text-stone-400'
+                                        rowTotal > 0 ? 'bg-green-100 text-green-800' : 'bg-stone-100 text-stone-500'
                                     }`}>
                                         {rowTotal} pigs
                                     </span>
                                     <button
                                         type="button"
                                         title="Remove household"
+                                        aria-label={`Remove household ${idx + 1}`}
                                         onClick={() => onRemoveRow(idx)}
-                                        className="w-7 h-7 flex items-center justify-center text-stone-300 hover:text-red-600 transition-colors"
+                                        className="w-7 h-7 flex items-center justify-center text-stone-500 hover:text-red-600 transition-colors cursor-pointer"
                                     >
                                         <Trash2 size={14} />
                                     </button>
@@ -451,9 +488,9 @@ const BatchSurveyEncoder = ({
                             <th className="px-3 py-2.5 w-40 border-r border-stone-200">Cellphone No.</th>
                             <th className="px-2 py-2.5 text-center w-20 border-r border-stone-200">Inahin</th>
                             <th className="px-2 py-2.5 text-center w-20 border-r border-stone-200">Barako</th>
-                            <th className="px-2 py-2.5 text-center w-20 border-r border-stone-200">Fattener</th>
-                            <th className="px-2 py-2.5 text-center w-20 border-r border-stone-200">Grower</th>
                             <th className="px-2 py-2.5 text-center w-20 border-r border-stone-200">Starter</th>
+                            <th className="px-2 py-2.5 text-center w-20 border-r border-stone-200">Grower</th>
+                            <th className="px-2 py-2.5 text-center w-20 border-r border-stone-200">Fattener</th>
                             <th className="px-2 py-2.5 text-center w-20 border-r border-stone-200">Bulaw</th>
                             <th className="px-3 py-2.5 text-center w-24 border-r border-stone-200 text-stone-700">Total</th>
                             <th className="px-2 py-2.5 text-center w-10"></th>
@@ -524,7 +561,7 @@ const BatchSurveyEncoder = ({
                                             className="w-full h-10 px-3 py-2 bg-transparent text-xs font-mono text-stone-800 placeholder:text-stone-300 focus:bg-white focus:outline-none focus:ring-1 focus:ring-inset focus:ring-green-700 transition-colors"
                                         />
                                     </td>
-                                    {['inahin', 'barako', 'fattener', 'grower', 'starter', 'bulaw'].map((cat, catIdx) => (
+                                    {PIG_CATEGORIES.map((cat, catIdx) => (
                                         <td key={cat} className="p-0 border-r border-stone-200">
                                             <input
                                                 id={`${cat}_${idx}`}
@@ -539,8 +576,9 @@ const BatchSurveyEncoder = ({
                                                     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                                                         e.preventDefault();
                                                         handleSubmit();
+                                                        return;
                                                     }
-                                                    if (e.key === 'Enter' && catIdx === 5) {
+                                                    if (catIdx === 5 && (e.key === 'Enter' || e.key === 'Tab')) {
                                                         handleLastCellKeyDown(e, idx);
                                                     }
                                                 }}
@@ -551,7 +589,7 @@ const BatchSurveyEncoder = ({
                                         </td>
                                     ))}
                                     <td className="px-3 py-2 text-center border-r border-stone-200 bg-stone-50/40">
-                                        <span className={`inline-block font-mono text-xs font-bold rounded px-2 py-0.5 ${rowTotal > 0 ? 'text-green-700 bg-green-50 border border-green-200' : 'text-stone-300'}`}>
+                                        <span className={`inline-block font-mono text-xs font-bold rounded-md px-2 py-0.5 ${rowTotal > 0 ? 'text-green-700 bg-green-50 border border-green-200' : 'text-stone-500'}`}>
                                             {rowTotal}
                                         </span>
                                     </td>
@@ -559,8 +597,9 @@ const BatchSurveyEncoder = ({
                                         <button
                                             type="button"
                                             title="Remove row"
+                                            aria-label={`Remove row ${idx + 1}`}
                                             onClick={() => onRemoveRow(idx)}
-                                            className="text-stone-300 hover:text-red-600 transition-colors p-1"
+                                            className="text-stone-500 hover:text-red-600 transition-colors p-1 cursor-pointer"
                                         >
                                             <Trash2 size={13} />
                                         </button>
@@ -610,7 +649,7 @@ const BatchSurveyEncoder = ({
                         type="button"
                         onClick={handleSubmit}
                         disabled={isPending || validBatchRows.length === 0}
-                        className="h-12 px-6 bg-green-700 hover:bg-green-600 disabled:bg-stone-200 disabled:text-stone-400 text-white text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 disabled:cursor-not-allowed"
+                        className="h-12 px-6 bg-green-700 hover:bg-green-600 text-white text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                         {isPending ? (
                             <>
@@ -625,6 +664,16 @@ const BatchSurveyEncoder = ({
                     </button>
                 </div>
             </div>
+            <ConfirmationModal
+                isOpen={showClearConfirm}
+                onClose={() => setShowClearConfirm(false)}
+                onYes={confirmClear}
+                title="Clear Batch Entries?"
+                message="This will erase all entered households and pig counts in this batch. Are you sure?"
+                yesText="Yes, Clear All"
+                yesVariant="danger"
+                type="warning"
+            />
         </div>
     );
 };

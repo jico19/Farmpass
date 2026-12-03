@@ -30,6 +30,7 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
     const doc = documentData || {};
     const [zoom, setZoom] = useState(1);
     const [rotation, setRotation] = useState(0);
+    const [imageError, setImageError] = useState(false);
 
 
 
@@ -81,34 +82,38 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
 
     return (
 
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 backdrop-blur-xs p-3 sm:p-6 md:p-10 overflow-hidden">
-            <div className="bg-white w-full max-w-7xl h-full max-h-[92vh] flex flex-col border border-stone-200 rounded-2xl shadow-2xl overflow-hidden">
+        <div
+            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 backdrop-blur-xs p-3 sm:p-6 md:p-10 overflow-hidden"
+        >
+            <div className="bg-white w-full max-w-7xl h-full max-h-[92vh] flex flex-col border border-stone-200 rounded-xl shadow-xl overflow-hidden">
 
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 bg-white">
                     <div>
                         <div className="flex items-center gap-2">
-                            <FileText size={20} className="text-emerald-700" />
+                            <FileText size={20} aria-hidden="true" className="text-green-700" />
                             <h3 className="text-lg sm:text-xl font-bold text-stone-900 tracking-tight leading-none">
                                 {isLoading ? <Skeleton width="20ch" /> : doc.document_type_display}
                             </h3>
                         </div>
                         <div className="flex items-center gap-2 mt-1">
-                            <span className="text-[10px] font-mono text-stone-400 uppercase tracking-wider">
+                            <span className="text-[10px] font-mono text-stone-500 uppercase tracking-wider">
                                 ID: {isLoading ? <Skeleton width="5ch" /> : doc.id}
                             </span>
-                            <span className="text-stone-300">•</span>
-                            <span className="text-[10px] font-medium text-stone-500">
-                                Added on {isLoading ? <Skeleton width="10ch" /> : new Date(doc.uploaded_at).toLocaleDateString()}
+                            <span className="text-stone-300" aria-hidden="true">•</span>
+                            <span className="text-[10px] font-medium text-stone-600">
+                                Added on {isLoading ? <Skeleton width="10ch" /> : (doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : 'N/A')}
                             </span>
                         </div>
                     </div>
                     <button 
                         type="button"
                         onClick={onClose} 
-                        className="btn-tactile p-2 text-stone-400 hover:text-stone-800 rounded-lg transition-colors"
+                        aria-label="Close document viewer"
+                        className="btn-tactile p-2 text-stone-500 hover:text-stone-800 rounded-lg transition-colors"
                     >
-                        <X size={20} />
+                        <X size={20} aria-hidden="true" />
                     </button>
                 </div>
 
@@ -124,28 +129,31 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
                                         type="button"
                                         onClick={handleZoomOut}
                                         title="Zoom Out"
+                                        aria-label="Zoom out"
                                         className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
                                     >
-                                        <ZoomOut size={14} />
+                                        <ZoomOut size={14} aria-hidden="true" />
                                     </button>
-                                    <span className="text-[10px] font-mono text-stone-600 w-12 text-center select-none bg-white py-1.5 border border-stone-200 rounded-md">
+                                    <span className="text-[10px] font-mono text-stone-700 w-12 text-center select-none bg-white py-1.5 border border-stone-200 rounded-md">
                                         {Math.round(zoom * 100)}%
                                     </span>
                                     <button
                                         type="button"
                                         onClick={handleZoomIn}
                                         title="Zoom In"
+                                        aria-label="Zoom in"
                                         className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
                                     >
-                                        <ZoomIn size={14} />
+                                        <ZoomIn size={14} aria-hidden="true" />
                                     </button>
                                     <button
                                         type="button"
                                         onClick={handleRotate}
                                         title="Rotate Clockwise"
+                                        aria-label="Rotate clockwise"
                                         className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
                                     >
-                                        <RotateCw size={14} />
+                                        <RotateCw size={14} aria-hidden="true" />
                                     </button>
                                     <button
                                         type="button"
@@ -215,6 +223,18 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
                                         </a>
                                     </div>
                                 </div>
+                            ) : imageError ? (
+                                <div role="alert" className="bg-white border border-stone-200 rounded-xl p-6 text-center space-y-3 max-w-sm">
+                                    <AlertCircle size={28} className="text-red-600 mx-auto" aria-hidden="true" />
+                                    <p className="text-xs font-semibold text-stone-700">The document image could not be loaded.</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setImageError(false)}
+                                        className="px-4 py-2 bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold rounded-lg"
+                                    >
+                                        Try again
+                                    </button>
+                                </div>
                             ) : (
                                 <div 
                                     className="bg-white p-2 border border-stone-200 rounded-lg inline-block transition-transform duration-100 ease-out shadow-xs"
@@ -225,7 +245,8 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
                                 >
                                     <img
                                         src={fileUrl}
-                                        alt="Document Visual"
+                                        alt={doc.document_type_display || 'Document Visual'}
+                                        onError={() => setImageError(true)}
                                         className="max-w-full max-h-[60vh] object-contain rounded"
                                     />
                                 </div>

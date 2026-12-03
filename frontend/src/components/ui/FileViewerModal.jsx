@@ -81,28 +81,31 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                                     type="button"
                                     onClick={handleZoomOut}
                                     title="Zoom Out"
+                                    aria-label="Zoom out"
                                     className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
                                 >
-                                    <ZoomOut size={16} />
+                                    <ZoomOut size={16} aria-hidden="true" />
                                 </button>
-                                <span className="text-[10px] font-mono text-stone-500 w-10 text-center select-none">
+                                <span className="text-[10px] font-mono text-stone-600 w-10 text-center select-none">
                                     {Math.round(zoom * 100)}%
                                 </span>
                                 <button
                                     type="button"
                                     onClick={handleZoomIn}
                                     title="Zoom In"
+                                    aria-label="Zoom in"
                                     className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
                                 >
-                                    <ZoomIn size={16} />
+                                    <ZoomIn size={16} aria-hidden="true" />
                                 </button>
                                 <button
                                     type="button"
                                     onClick={handleRotate}
                                     title="Rotate Clockwise"
+                                    aria-label="Rotate clockwise"
                                     className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
                                 >
-                                    <RotateCw size={16} />
+                                    <RotateCw size={16} aria-hidden="true" />
                                 </button>
                                 <button
                                     type="button"
@@ -118,9 +121,10 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                             type="button"
                             onClick={() => setIsFullscreen(!isFullscreen)}
                             title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                            aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                             className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors hidden sm:inline-flex"
                         >
-                            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                            {isFullscreen ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
                         </button>
 
                         <a
@@ -129,9 +133,10 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                             target="_blank"
                             rel="noreferrer"
                             title="Download Original"
+                            aria-label="Download original file"
                             className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
                         >
-                            <Download size={16} />
+                            <Download size={16} aria-hidden="true" />
                         </a>
 
                         <a
@@ -139,9 +144,10 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                             target="_blank"
                             rel="noreferrer"
                             title="Open in New Tab"
+                            aria-label="Open file in new tab"
                             className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
                         >
-                            <ExternalLink size={16} />
+                            <ExternalLink size={16} aria-hidden="true" />
                         </a>
 
                         <div className="h-5 w-px bg-stone-200 mx-1" />
@@ -149,9 +155,10 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                         <button
                             type="button"
                             onClick={onClose}
-                            className="p-1.5 text-stone-400 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition-colors"
+                            aria-label="Close document preview"
+                            className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition-colors"
                         >
-                            <X size={20} />
+                            <X size={20} aria-hidden="true" />
                         </button>
                     </div>
                 </div>
@@ -176,16 +183,16 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                                     href={resolvedUrl}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-green-700 hover:bg-green-600 text-white text-[11px] font-black uppercase tracking-widest transition-colors"
+                                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-green-700 hover:bg-green-600 text-white text-[11px] font-black uppercase tracking-widest rounded-lg transition-colors"
                                 >
-                                    <ExternalLink size={15} /> Open in Browser PDF Viewer
+                                    <ExternalLink size={15} aria-hidden="true" /> Open in Browser PDF Viewer
                                 </a>
                                 <a
                                     href={resolvedUrl}
                                     download
-                                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-stone-800 hover:bg-stone-700 text-white text-[11px] font-black uppercase tracking-widest transition-colors"
+                                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-stone-800 hover:bg-stone-700 text-white text-[11px] font-black uppercase tracking-widest rounded-lg transition-colors"
                                 >
-                                    <Download size={15} /> Download
+                                    <Download size={15} aria-hidden="true" /> Download
                                 </a>
                             </div>
                         </div>
@@ -197,7 +204,20 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                                 transformOrigin: 'center center',
                             }}
                         >
-                            {imageFailed && <div role="alert" className="bg-white p-6 text-stone-800"><p>{navigator.onLine ? 'The document could not be loaded.' : 'You?re offline. Check your internet connection.'}</p><button type="button" onClick={() => { setImageFailed(false); setImageAttempt(n => n + 1); }}>Try again</button></div>}
+                            {imageFailed && (
+                                <div role="alert" className="bg-white border border-stone-200 rounded-xl p-6 text-center text-stone-800 space-y-3 shadow-xs">
+                                    <p className="text-xs font-semibold">
+                                        {navigator.onLine ? "The document could not be loaded." : "You're offline. Check your internet connection."}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => { setImageFailed(false); setImageAttempt(n => n + 1); }}
+                                        className="px-4 py-2 bg-stone-800 hover:bg-stone-900 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
+                                    >
+                                        Try again
+                                    </button>
+                                </div>
+                            )}
                             <img
                                 key={`${resolvedUrl}-${imageAttempt}`}
                                 onError={() => setImageFailed(true)}

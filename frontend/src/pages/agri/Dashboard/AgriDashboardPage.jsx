@@ -18,15 +18,22 @@ import ChartTakeaway from '../../../components/ui/ChartTakeaway';
  * Redesigned for high-signal minimalism and full responsiveness.
  */
 const AgriOfficerKPIDashboard = () => {
-    const { data: metrics, isLoading, isError } = useGetAgriDashboard()
+    const { data: metrics, isLoading, isError, refetch } = useGetAgriDashboard()
     const { data: insightData, isLoading: isInsightLoading } = useGetDashboardInsights('Agri');
 
     if (isError || (!isLoading && !metrics)) {
         return (
             <div className="p-4 md:p-8">
-                <div className="bg-red-50 text-red-700 border border-red-200 p-8 rounded-xl flex flex-col items-center text-center shadow-xs">
-                    <AlertCircle size={32} className="mb-4 text-red-600" />
-                    <p className="text-xs font-black uppercase tracking-widest">System Error: Dashboard sync failed</p>
+                <div role="alert" className="bg-red-50 text-red-700 border border-red-200 p-8 rounded-xl flex flex-col items-center text-center shadow-xs gap-3">
+                    <AlertCircle size={32} aria-hidden="true" className="text-red-600" />
+                    <p className="text-xs font-black uppercase tracking-widest">Could not load Operations Summary.</p>
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
+                    >
+                        Try Again
+                    </button>
                 </div>
             </div>
         );

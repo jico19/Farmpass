@@ -23,7 +23,8 @@ function DialogFrame({ children, onDismiss, variant, side, previousFocus }) {
         panel.dataset.motionSurface = '';
         const sheetSide = side || (!native && getComputedStyle(root).alignItems === 'flex-end' ? 'bottom' : null);
         const kind = sheetSide ? 'sheet' : variant;
-        const transition = { ...motionTransition(kind, present, instant), reduceMotion: false };
+        const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const transition = { ...motionTransition(kind, present, instant || prefersReduced) };
         const displacement = sheetSide === 'right' ? { x: '100%' } : sheetSide === 'left' ? { x: '-100%' } : { y: '100%' };
         const closed = sheetSide ? displacement : { scale: present ? 1.02 : 0.98 };
         const opened = sheetSide ? { x: 0, y: 0 } : { scale: 1 };

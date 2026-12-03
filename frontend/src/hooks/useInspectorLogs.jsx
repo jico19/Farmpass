@@ -39,8 +39,12 @@ export const useInspectorLogs = (page = 1, limit = 5) => {
             return res.data;
         },
         onSuccess: () => {
-            toast.success("Inspection logged successfully.");
+            toast.success("Checkpoint Inspection Logged", {
+                description: "The permit inspection has been recorded."
+            });
             queryClient.invalidateQueries({ queryKey: ['inspector-logs'] });
+            queryClient.invalidateQueries({ queryKey: ['inspector_metrics'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboard_insights'] });
         },
         onError: () => {
             toast.error("Failed to log inspection.");
@@ -51,6 +55,7 @@ export const useInspectorLogs = (page = 1, limit = 5) => {
         logs: logsQuery.data,
         isLoading: logsQuery.isLoading,
         isError: logsQuery.isError,
+        refetch: logsQuery.refetch,
         generateReport,
         createLog
     };

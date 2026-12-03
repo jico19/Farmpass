@@ -1,5 +1,5 @@
 import { downloadBlob } from '../lib/utils';
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 
 
@@ -20,7 +20,7 @@ export const usePayment = (limit = 10, offset = 0, { search = '', method = '', s
             const res = await api.get('/payment/', { params });
             return res.data;
         },
-        keepPreviousData: true,
+        placeholderData: keepPreviousData,
     });
 
     const generateReport = useMutation({

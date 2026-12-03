@@ -26,7 +26,7 @@ const BarangayDashboard = () => {
     const { data: insightData, isLoading: isInsightLoading } = useGetDashboardInsights('Barangay');
 
     // Query for current density data of their barangay
-    const { data: densityData = [], isLoading: isDensityLoading } = useQuery({
+    const { data: densityData = [], isLoading: isDensityLoading, isError: isDensityError, refetch: refetchDensity } = useQuery({
         queryKey: ['barangay-density-data'],
         queryFn: async () => {
             const res = await api.get('/hog-survey/survey_data/');
@@ -35,7 +35,7 @@ const BarangayDashboard = () => {
     });
 
     // Query for latest surveys of their barangay
-    const { data: surveysData, isLoading: isSurveysLoading } = useQuery({
+    const { data: surveysData, isLoading: isSurveysLoading, isError: isSurveysError, refetch: refetchSurveys } = useQuery({
         queryKey: ['barangay-surveys-recent'],
         queryFn: async () => {
             const res = await api.get('/hog-survey/', {
@@ -45,10 +45,17 @@ const BarangayDashboard = () => {
         }
     });
 
-    const { data: censusHistory = [], isLoading: isHistoryLoading } = useQuery({
+    const { data: censusHistory = [], isLoading: isHistoryLoading, isError: isHistoryError, refetch: refetchHistory } = useQuery({
         queryKey: ['barangay-census-history', user?.barangay],
         queryFn: async () => (await api.get('/hog-survey/census_history/')).data,
     });
+
+    const hasLoadError = isDensityError || isSurveysError || isHistoryError;
+    const handleRetryAll = () => {
+        refetchDensity();
+        refetchSurveys();
+        refetchHistory();
+    };
 
     const barangayStats = densityData[0] || {
         total_pigs: null,
@@ -60,13 +67,13 @@ const BarangayDashboard = () => {
 
     const isPageLoading = isDensityLoading || isSurveysLoading || isHistoryLoading;
 
-// Chart 1: Current Stage Breakdown mapping
+    // Chart 1: Current Stage Breakdown mapping (canonical lifecycle order)
     const stageChartData = [
         { type: 'Inahin', count: barangayStats.breakdown.inahin },
         { type: 'Barako', count: barangayStats.breakdown.barako },
-        { type: 'Fattener', count: barangayStats.breakdown.fattener },
-        { type: 'Grower', count: barangayStats.breakdown.grower },
         { type: 'Starter', count: barangayStats.breakdown.starter },
+        { type: 'Grower', count: barangayStats.breakdown.grower },
+        { type: 'Fattener', count: barangayStats.breakdown.fattener },
         { type: 'Bulaw', count: barangayStats.breakdown.bulaw },
     ];
 
@@ -79,15 +86,30 @@ const BarangayDashboard = () => {
     return (
         <LoadingLayout loading={isPageLoading}>
         <div className="p-4 md:p-8 space-y-8 bg-stone-50/50 min-h-full">
+            {hasLoadError && (
+                <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs font-bold text-red-700">
+                        Could not load barangay census data. Check your internet connection and try again.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={handleRetryAll}
+                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
+                    >
+                        Try Again
+                    </button>
+                </div>
+            )}
+
             {/* Header */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-stone-200 pb-6 gap-4">
                 <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Barangay Official Panel</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">Barangay Official Panel</p>
                     <h1 className="text-2xl md:text-3xl font-black text-stone-800 uppercase tracking-tighter mt-1">Hello, {user?.first_name || 'Official'}</h1>
                 </div>
                 <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2 bg-green-50 border border-green-200/50 px-4 py-2 text-green-800">
-                        <MapPin size={16} />
+                    <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg px-4 py-2 text-green-800">
+                        <MapPin size={16} aria-hidden="true" />
                         <span className="text-xs font-black uppercase tracking-wider">{user?.barangay_name || 'Sariaya Barangay'}</span>
                     </div>
                 </div>
@@ -118,26 +140,26 @@ const BarangayDashboard = () => {
                     value={barangayStats.breakdown.inahin} 
                     subtitle="Breeders" 
                     icon={Shield} 
-                    colorClass="bg-blue-50 text-blue-700 border-blue-200" 
+                    colorClass="bg-sky-50 text-sky-700 border-sky-200" 
                 />
                 <KPICard 
                     title="Boars (Barako)" 
                     value={barangayStats.breakdown.barako} 
                     subtitle="Breeders" 
                     icon={Calendar} 
-                    colorClass="bg-purple-50 text-purple-700 border-purple-200" 
+                    colorClass="bg-amber-50 text-amber-700 border-amber-200" 
                 />
             </div>
 
             {/* Visual Charts Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Distribution Chart */}
-                <div className="bg-white border border-stone-200 p-6 flex flex-col">
+                <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 flex flex-col">
                     <div className="mb-6 border-l-4 border-green-700 pl-4">
-                        <h2 className="text-[10px] font-black text-stone-800 uppercase tracking-widest">Swine Stage Breakdown</h2>
-                        <p className="text-[10px] text-stone-400 font-medium mt-1">Current distribution of pigs by category in {user?.barangay_name}.</p>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Swine Stage Breakdown</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Current distribution of pigs by category in {user?.barangay_name}.</p>
                     </div>
-                    <div className="flex-1 min-h-[250px] bg-white border border-stone-50 p-4">
+                    <div className="flex-1 min-h-[250px] bg-white border border-stone-100 rounded-lg p-4">
                         {isPageLoading || barangayStats.total_pigs > 0 ? (
                             <>
                                 <BarChartComponent
@@ -153,8 +175,8 @@ const BarangayDashboard = () => {
                                 />
                             </>
                         ) : (
-                            <div className="flex flex-col items-center justify-center h-full text-stone-300 py-12">
-                                <Activity size={48} className="mb-2" />
+                            <div className="flex flex-col items-center justify-center h-full text-stone-500 py-12">
+                                <Activity size={48} className="mb-2 text-stone-400" />
                                 <p className="text-xs font-black uppercase tracking-wider">{barangayStats.has_observations ? 'No pigs recorded in this census' : 'No observations in this census quarter'}</p>
                             </div>
                         )}
@@ -162,12 +184,12 @@ const BarangayDashboard = () => {
                 </div>
 
                 {/* Historical Population Trend Chart */}
-                <div className="bg-white border border-stone-200 p-6 flex flex-col">
+                <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 flex flex-col">
                     <div className="mb-6 border-l-4 border-green-700 pl-4">
-                        <h2 className="text-[10px] font-black text-stone-800 uppercase tracking-widest">Hog Population Trend</h2>
-                        <p className="text-[10px] text-stone-400 font-medium mt-1">Quarterly census totals, using the latest observation per raiser.</p>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Hog Population Trend</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Quarterly census totals, using the latest observation per raiser.</p>
                     </div>
-                    <div className="flex-1 min-h-[250px] bg-white border border-stone-50 p-4">
+                    <div className="flex-1 min-h-[250px] bg-white border border-stone-100 rounded-lg p-4">
                         {isPageLoading || trendChartData.length > 0 ? (
                             <>
                                 <LineChartComponent
@@ -183,8 +205,8 @@ const BarangayDashboard = () => {
                                 />
                             </>
                         ) : (
-                            <div className="flex flex-col items-center justify-center h-full text-stone-300 py-12">
-                                <TrendingUp size={48} className="mb-2" />
+                            <div className="flex flex-col items-center justify-center h-full text-stone-500 py-12">
+                                <TrendingUp size={48} className="mb-2 text-stone-400" />
                                 <p className="text-xs font-black uppercase tracking-wider">No historical data to display trend</p>
                             </div>
                         )}
@@ -195,9 +217,9 @@ const BarangayDashboard = () => {
             {/* Recent Submissions Table & Quick Actions */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Recent Submissions Detailed Table */}
-                <div className="lg:col-span-2 bg-white border border-stone-200 overflow-hidden flex flex-col">
+                <div className="lg:col-span-2 bg-white border border-stone-200 rounded-xl shadow-xs overflow-hidden flex flex-col">
                     <div className="px-6 py-4 border-b border-stone-200 bg-stone-50/50 flex justify-between items-center">
-                        <h2 className="text-[10px] font-black text-stone-800 uppercase tracking-widest">Recent Detailed Survey Logs</h2>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Recent Detailed Survey Logs</h2>
                         <Link to="/barangay/hog-surveys/" className="text-[10px] font-black text-green-700 uppercase tracking-widest flex items-center gap-1 hover:underline">
                             Manage All <ArrowRight size={12} />
                         </Link>
@@ -222,13 +244,13 @@ const BarangayDashboard = () => {
                             {
                                 header: "Grow-Out Stage",
                                 align: "center",
-                                render: (s) => (s.fattener + s.grower + s.starter + s.bulaw),
+                                render: (s) => (s.starter + s.grower + s.fattener + s.bulaw),
                             },
                             {
                                 header: "Total Pigs",
                                 align: "center",
                                 render: (s) => (
-                                    <span className="font-black text-green-700 bg-green-50/50 px-2 py-0.5 border border-green-200">
+                                    <span className="font-black text-green-700 bg-green-50/50 px-2 py-0.5 rounded-md border border-green-200">
                                         {s.total_pigs}
                                     </span>
                                 ),
@@ -245,28 +267,28 @@ const BarangayDashboard = () => {
                 </div>
 
                 {/* Quick Management Tasks */}
-                <div className="bg-white border border-stone-200 p-6 space-y-4 h-fit">
-                    <h2 className="text-[10px] font-black text-stone-800 uppercase tracking-widest border-b border-stone-100 pb-2">Quick Tasks</h2>
+                <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 space-y-4 h-fit">
+                    <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight border-b border-stone-100 pb-2">Quick Tasks</h2>
                     <div className="grid grid-cols-1 gap-2">
                         <Link 
                             to="/barangay/hog-surveys/" 
-                            className="flex items-center justify-between p-3 border border-stone-200 hover:bg-stone-50 transition-colors font-bold text-xs uppercase text-stone-700"
+                            className="flex items-center justify-between p-3 border border-stone-200 rounded-lg hover:bg-stone-50 transition-colors font-bold text-xs uppercase text-stone-700"
                         >
                             <span className="flex items-center gap-2"><UploadCloud size={16} className="text-green-700" /> Collect / Add Survey</span>
                             <ArrowRight size={14} />
                         </Link>
                         <Link 
                             to="/barangay/audit-logs/" 
-                            className="flex items-center justify-between p-3 border border-stone-200 hover:bg-stone-50 transition-colors font-bold text-xs uppercase text-stone-700"
+                            className="flex items-center justify-between p-3 border border-stone-200 rounded-lg hover:bg-stone-50 transition-colors font-bold text-xs uppercase text-stone-700"
                         >
                             <span className="flex items-center gap-2"><History size={16} className="text-amber-600" /> View Submission Logs</span>
                             <ArrowRight size={14} />
                         </Link>
                         <Link 
                             to="/barangay/cis-generator/" 
-                            className="flex items-center justify-between p-3 border border-stone-200 hover:bg-stone-50 transition-colors font-bold text-xs uppercase text-stone-700"
+                            className="flex items-center justify-between p-3 border border-stone-200 rounded-lg hover:bg-stone-50 transition-colors font-bold text-xs uppercase text-stone-700"
                         >
-                            <span className="flex items-center gap-2"><FileText size={16} className="text-blue-600" /> Generate CIS Form</span>
+                            <span className="flex items-center gap-2"><FileText size={16} className="text-sky-600" /> Generate CIS Form</span>
                             <ArrowRight size={14} />
                         </Link>
                     </div>

@@ -39,12 +39,26 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [draftData, setDraftData] = useState(null);
+  const [initialSnapshot, setInitialSnapshot] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const isDirty = Boolean(draftData && initialSnapshot && JSON.stringify(draftData) !== initialSnapshot);
+
+  const requestClose = () => {
+    if (generating) return;
+    if (isDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  };
 
   const fetchDraft = useCallback(async () => {
     if (!report) return;
     setLoading(true);
     setConfirmReset(false);
+    setConfirmDiscard(false);
     try {
       const { data } = await api.get("/report/draft/", {
         params: {
@@ -54,7 +68,10 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
         },
       });
       setDraftData(data);
+      setInitialSnapshot(JSON.stringify(data));
     } catch (err) {
+      setDraftData(null);
+      setInitialSnapshot(null);
       toast.error("Failed to load report draft", {
         description: err.response?.data?.error || "Please try again later.",
       });
@@ -109,7 +126,7 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
       ...prev,
       operational_observations: [
         ...prev.operational_observations,
-        "Field inspection observation or biosecurity monitoring note.",
+        "",
       ],
     }));
   };
@@ -134,7 +151,7 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
       ...prev,
       recommendations: [
         ...prev.recommendations,
-        "Policy recommendation or corrective checkpoint action.",
+        "",
       ],
     }));
   };
@@ -156,18 +173,30 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
 
   const handleExportFormalPdf = async () => {
     if (!draftData) return;
+    if (!draftData.transmittal?.memo_for?.trim() || !draftData.transmittal?.subject?.trim()) {
+      toast.error("Missing Header Fields", {
+        description: "Please fill in the Recipient (FOR) and Subject fields before exporting.",
+      });
+      setActiveTab("transmittal");
+      return;
+    }
     setGenerating(true);
     try {
-      const response = await api.post("/report/export-formal-pdf/", draftData, {
+      const cleanedPayload = {
+        ...draftData,
+        operational_observations: (draftData.operational_observations || []).filter((o) => o && o.trim()),
+        recommendations: (draftData.recommendations || []).filter((r) => r && r.trim()),
+      };
+      const response = await api.post("/report/export-formal-pdf/", cleanedPayload, {
         responseType: "blob",
       });
 
       const filename = `LGU_MEMORANDUM_${report.reportType.toUpperCase()}_${startDate}_to_${endDate}.pdf`;
       downloadBlob(response.data, filename);
+      setInitialSnapshot(JSON.stringify(draftData));
       toast.success("Official PDF Generated", {
-        description: filename,
+        description: `${filename} — modal remains open if you need to make further edits.`,
       });
-      onClose();
     } catch {
       toast.error("Generation Failed", {
         description: "Failed to compile the government PDF document.",
@@ -191,13 +220,13 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
       aria-busy={generating}
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-stone-900/50 backdrop-blur-xs transition-opacity"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !generating) onClose();
+        if (e.target === e.currentTarget && !generating) requestClose();
       }}
     >
-      <div className="bg-white border border-stone-200 rounded-xl w-full max-w-7xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-white border border-stone-200 rounded-xl w-full max-w-7xl max-h-[94vh] flex flex-col shadow-xl overflow-hidden">
         {/* Studio Header */}
-        <div className="bg-stone-50 border-b border-stone-200 px-4 sm:px-6 py-3.5 flex items-center justify-between">
-          <div className="space-y-0.5">
+        <div className="bg-stone-50 border-b border-stone-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-green-700 uppercase tracking-wider">
                 <Building2 size={13} /> Municipality of Sariaya
@@ -249,12 +278,12 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={generating}
               aria-label="Close drafter studio"
-              className="btn-tactile p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors disabled:opacity-50"
+              className="btn-tactile min-h-10 min-w-10 flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition-colors disabled:opacity-50"
             >
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -268,14 +297,38 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
             }`}
           >
             {/* Step Navigation Bar */}
-            <div className="flex border-b border-stone-200 bg-stone-100/60 px-4 text-xs font-semibold overflow-x-auto shrink-0">
+            <div
+              role="tablist"
+              aria-label="Memorandum sections"
+              className="flex border-b border-stone-200 bg-stone-100/60 px-4 text-xs font-semibold overflow-x-auto shrink-0"
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight") {
+                  e.preventDefault();
+                  setActiveTab(tabs[(activeTabIndex + 1) % tabs.length].id);
+                } else if (e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  setActiveTab(tabs[(activeTabIndex - 1 + tabs.length) % tabs.length].id);
+                } else if (e.key === "Home") {
+                  e.preventDefault();
+                  setActiveTab(tabs[0].id);
+                } else if (e.key === "End") {
+                  e.preventDefault();
+                  setActiveTab(tabs[tabs.length - 1].id);
+                }
+              }}
+            >
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
+                    id={`memo-tab-${tab.id}`}
+                    role="tab"
                     type="button"
+                    aria-selected={isActive}
+                    aria-controls={`memo-panel-${tab.id}`}
+                    tabIndex={isActive ? 0 : -1}
                     onClick={() => setActiveTab(tab.id)}
                     className={`py-3 px-3.5 border-b-2 font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap btn-tactile ${
                       isActive
@@ -283,7 +336,7 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
                         : "border-transparent text-stone-600 hover:text-stone-900 hover:bg-stone-50"
                     }`}
                   >
-                    <Icon size={13} className={isActive ? "text-green-700" : "text-stone-400"} />
+                    <Icon size={13} aria-hidden="true" className={isActive ? "text-green-700" : "text-stone-500"} />
                     {tab.label}
                   </button>
                 );
@@ -291,7 +344,12 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
             </div>
 
             {/* Scrollable Form Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-6">
+            <div
+              role="tabpanel"
+              id={`memo-panel-${activeTab}`}
+              aria-labelledby={`memo-tab-${activeTab}`}
+              className="flex-1 overflow-y-auto p-5 space-y-6"
+            >
               {loading ? (
                 <div role="status" aria-label="Loading report draft..." className="space-y-6">
                   <div className="bg-stone-50 border border-stone-200 rounded-lg p-3.5"><Skeleton count={2} /></div>
@@ -299,8 +357,17 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
                   {[0, 1, 2, 3, 4].map(i => <div key={i} aria-hidden="true" className="space-y-1.5"><Skeleton width="35%" height={12} /><Skeleton height={40} /></div>)}
                 </div>
               ) : !draftData ? (
-                <div className="py-16 text-center text-stone-500 text-sm">
-                  Failed to load memorandum draft data. Please try again.
+                <div role="alert" className="py-12 px-4 text-center space-y-3 bg-red-50 border border-red-200 rounded-xl">
+                  <p className="text-red-700 text-sm font-semibold">
+                    Failed to load memorandum draft data.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={fetchDraft}
+                    className="btn-tactile px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
+                  >
+                    Try Again
+                  </button>
                 </div>
               ) : (
                 <>
@@ -433,7 +500,25 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
 
         {/* Studio Action Footer */}
         <div className="bg-stone-50 border-t border-stone-200 px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          {confirmReset ? (
+          {confirmDiscard ? (
+            <div role="alert" className="flex items-center gap-2 text-xs">
+              <span className="text-red-700 font-semibold">You have unsaved memo edits. Close without exporting?</span>
+              <button
+                type="button"
+                onClick={() => { setConfirmDiscard(false); onClose(); }}
+                className="btn-tactile px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-md transition-colors"
+              >
+                Discard &amp; Close
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="btn-tactile px-2.5 py-1 bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 font-medium rounded-md transition-colors"
+              >
+                Keep Editing
+              </button>
+            </div>
+          ) : confirmReset ? (
             <div className="flex items-center gap-2 text-xs">
               <span className="text-stone-600 font-medium">Discard edits and reset?</span>
               <button
@@ -457,21 +542,21 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              disabled={loading || generating}
+              disabled={loading || generating || !draftData}
               className="btn-tactile text-xs font-semibold text-stone-600 hover:text-stone-900 flex items-center gap-1.5 transition-colors disabled:opacity-50"
             >
-              <RotateCcw size={13} /> Reset to System Defaults
+              <RotateCcw size={13} aria-hidden="true" /> Reset to System Defaults
             </button>
           )}
 
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={generating}
               className="btn-tactile flex-1 sm:flex-initial px-4 py-2 border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 text-xs font-medium rounded-lg shadow-2xs transition-colors"
             >
-              Cancel
+              {isDirty ? "Close" : "Cancel"}
             </button>
             <button
               type="button"

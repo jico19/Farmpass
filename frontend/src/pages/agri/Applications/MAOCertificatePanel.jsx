@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ConfirmationModal from '../../../components/ui/ConfirmationModal';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -61,9 +62,18 @@ export default function MAOCertificatePanel({
     onIssuePermit,
     isIssuingPermit,
 }) {
+    const [prevAppId, setPrevAppId] = useState(application?.id);
     const [confirmedInput, setConfirmedInput] = useState(false);
     const [reference, setReference] = useState('');
+    const [showConfirmModal, setShowConfirmModal] = useState(false);
     const query = useQueryClient();
+
+    if (application?.id !== prevAppId) {
+        setPrevAppId(application?.id);
+        setConfirmedInput(false);
+        setReference('');
+        setShowConfirmModal(false);
+    }
 
     const generate = useMutation({
         mutationFn: async () => {
@@ -74,10 +84,14 @@ export default function MAOCertificatePanel({
             return res.data;
         },
         onSuccess: (data) => {
+            setShowConfirmModal(false);
             query.setQueryData(['application', String(application.id)], data);
             query.invalidateQueries({ queryKey: ['application'] });
             query.invalidateQueries({ queryKey: ['agri_metrics'] });
             toast.success('MAO Certificate confirmed. Generating PDF…');
+        },
+        onError: () => {
+            setShowConfirmModal(false);
         },
     });
 
@@ -196,7 +210,7 @@ export default function MAOCertificatePanel({
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 if (confirmedInput && reference.trim() && !generate.isPending) {
-                                    generate.mutate();
+                                    setShowConfirmModal(true);
                                 }
                             }}
                         >
@@ -260,6 +274,18 @@ export default function MAOCertificatePanel({
                         </form>
                     )}
                 </div>
+
+                <ConfirmationModal
+                    isOpen={showConfirmModal}
+                    onClose={() => !generate.isPending && setShowConfirmModal(false)}
+                    onYes={() => generate.mutate()}
+                    title="Authorize MAO Certificate?"
+                    message="This permanently records your official review note and generates the numbered MAO Health & ASF-Free Certificate. Continue?"
+                    yesText="Yes, Confirm & Generate"
+                    yesVariant="success"
+                    type="success"
+                    isSubmitting={generate.isPending}
+                />
 
                 {/* Step 2: Review Fees & Issue Permit */}
                 <div className={`p-6 space-y-5 ${!confirmed && !isPermitIssued ? 'bg-stone-50/40' : ''}`}>

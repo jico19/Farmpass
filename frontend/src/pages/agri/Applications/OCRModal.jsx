@@ -1,6 +1,6 @@
 import Skeleton from 'react-loading-skeleton';
 import { withAnimatedDialog } from '../../../lib/withAnimatedDialog';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, AlertCircle, ExternalLink, ZoomIn, ZoomOut, RotateCw, FileText } from 'lucide-react';
 import { useDocument } from '../../../hooks/useApplications';
 import { useForm } from 'react-hook-form';
@@ -15,9 +15,19 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
 
     const { data: documentData, isLoading, isError } = useDocument(doc_id);
     const doc = documentData || {};
-    const { register, handleSubmit, formState: { errors, isDirty } } = useForm();
+    const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm();
     const [zoom, setZoom] = useState(1);
     const [rotation, setRotation] = useState(0);
+
+    useEffect(() => {
+        if (documentData?.ocr?.extracted_field) {
+            const initial = {};
+            Object.entries(documentData.ocr.extracted_field).forEach(([k, v]) => {
+                initial[k] = v ?? "";
+            });
+            reset(initial);
+        }
+    }, [documentData, doc_id, reset]);
 
     const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.25, 3));
     const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.25, 0.5));
@@ -172,14 +182,20 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
                             <p className="text-sm text-stone-600 font-medium">Correct any mistakes found in the digital copy below.</p>
                         </div>
 
-                        <form id="ocr-form" className="space-y-6">
+                        <form id="ocr-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
                             {isLoading && <div aria-hidden="true" className="space-y-6">{[0, 1, 2, 3].map(i => <div key={i}><Skeleton width="40%" height={12} /><Skeleton height={40} /></div>)}</div>}
+                            {!isLoading && Object.keys(extracted).length === 0 && (
+                                <p className="text-xs font-medium text-stone-500 bg-stone-50 border border-stone-200 rounded-lg p-4">
+                                    No extracted fields were found for this document.
+                                </p>
+                            )}
                             {Object.keys(extracted).map((key) => {
                                 const hasError = remarks[key] || extracted[key] === null;
+                                const inputId = `ocr-field-${key}`;
                                 return (
                                     <div key={key} className="space-y-2">
                                         <div className="flex justify-between items-center">
-                                            <label className="text-[10px] font-black text-stone-800 uppercase tracking-widest">
+                                            <label htmlFor={inputId} className="text-[10px] font-black text-stone-800 uppercase tracking-widest">
                                                 {key.replace(/_/g, ' ')}
                                             </label>
                                             {remarks[key] && (
@@ -190,8 +206,9 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
                                         </div>
                                         
                                         <input
+                                            id={inputId}
                                             type="text"
-                                            defaultValue={extracted[key] || ""}
+                                            aria-invalid={Boolean(errors[key]) || undefined}
                                             {...register(key, { required: "This info is required" })}
                                             className={`w-full h-10 px-4 bg-white border rounded-lg focus:outline-none focus:ring-1 transition-all text-sm font-medium ${
                                                 hasError ? 'border-red-600 text-red-900 focus:border-red-600 focus:ring-red-600/20' : 'border-stone-200 text-stone-800 focus:border-green-700 focus:ring-green-700/20'
@@ -202,7 +219,7 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
                                             <p className="text-[10px] text-stone-500 font-bold uppercase tracking-wide">Help: "{remarks[key]}"</p>
                                         )}
                                         {errors[key] && (
-                                            <p className="text-red-600 text-[10px] font-black uppercase tracking-widest">{errors[key].message}</p>
+                                            <p role="alert" className="text-red-600 text-[10px] font-black uppercase tracking-widest">{errors[key].message}</p>
                                         )}
                                     </div>
                                 );
@@ -214,13 +231,15 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
                 {/* Footer */}
                 <div className="p-6 border-t border-stone-200 bg-stone-50/50 flex flex-col sm:flex-row justify-end gap-3">
                     <button 
+                        type="button"
                         onClick={onClose} 
-                        className="w-full sm:w-auto px-6 py-2.5 border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg shadow-2xs transition-colors"
+                        disabled={isSubmitting}
+                        className="w-full sm:w-auto px-6 py-2.5 border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg shadow-2xs transition-colors disabled:opacity-50"
                     >
                         {isDirty ? "Discard Changes" : "Close"}
                     </button>
                     <button 
-                        onClick={handleSubmit(onSubmit)}
+                        type="submit"
                         form="ocr-form"
                         disabled={isLoading || isSubmitting || !isDirty}
                         className="w-full sm:w-auto bg-green-700 hover:bg-green-600 disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed text-white px-8 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 active:scale-[0.98]"

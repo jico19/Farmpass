@@ -9,9 +9,9 @@ const TONE_STYLES = {
         subtitle: 'text-stone-600',
     },
     success: {
-        icon: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
-        activeCard: 'border-emerald-600 ring-1 ring-emerald-500/30 bg-emerald-50/15',
-        subtitle: 'text-emerald-700',
+        icon: 'bg-green-50 text-green-700 border-green-200/70',
+        activeCard: 'border-green-700 ring-1 ring-green-600/30 bg-green-50/20',
+        subtitle: 'text-green-700',
     },
     warning: {
         icon: 'bg-amber-50 text-amber-700 border-amber-200/70',
@@ -24,9 +24,9 @@ const TONE_STYLES = {
         subtitle: 'text-red-700',
     },
     info: {
-        icon: 'bg-blue-50 text-blue-700 border-blue-200/70',
-        activeCard: 'border-blue-600 ring-1 ring-blue-500/30 bg-blue-50/15',
-        subtitle: 'text-blue-700',
+        icon: 'bg-sky-50 text-sky-700 border-sky-200/70',
+        activeCard: 'border-sky-600 ring-1 ring-sky-500/30 bg-sky-50/15',
+        subtitle: 'text-sky-700',
     },
 };
 
@@ -108,12 +108,13 @@ export const KPICard = ({
         >
             {/* Header: Label & Icon */}
             <div className="flex items-start justify-between gap-3">
-                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest leading-snug pt-0.5">
+                <p className="text-[10px] font-bold text-stone-600 uppercase tracking-widest leading-snug pt-0.5">
                     {title}
                 </p>
 
                 {Icon && (
                     <div
+                        aria-hidden="true"
                         className={`ui-card-icon p-2 sm:p-2.5 rounded-lg border flex items-center justify-center shrink-0 ${iconClasses}`}
                     >
                         <Icon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={2.25} />
@@ -124,7 +125,7 @@ export const KPICard = ({
             {/* Metric Value & Optional Footer */}
             <div className="mt-2.5 sm:mt-3 space-y-1.5 min-w-0">
                 <div className="flex items-baseline gap-1.5 min-w-0">
-                    <h3
+                    <p
                         title={typeof value === 'string' ? value : undefined}
                         className={`${valueSizeClass} text-stone-900 tracking-tight leading-none truncate`}
                     >
@@ -136,9 +137,9 @@ export const KPICard = ({
                                 {value}
                             </>
                         )}
-                    </h3>
+                    </p>
                     {!isLoading && resolvedSuffix && (
-                        <span className="text-xs sm:text-sm font-semibold text-stone-400 shrink-0">
+                        <span className="text-xs sm:text-sm font-semibold text-stone-500 shrink-0">
                             {resolvedSuffix}
                         </span>
                     )}

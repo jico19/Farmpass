@@ -229,7 +229,26 @@ const FarmerInfo = ({
     const selectedMuniKey = watch('destination_municipality');
     const selectedBarangay = watch('destination_barangay');
     const destinationStreet = watch('destination_street');
+    const currentPurpose = watch('purpose');
     const availableBarangays = useMemo(() => getBarangays(selectedMuniKey), [selectedMuniKey]);
+
+    const nonSlaughterableCount = origins.reduce((sum, o) =>
+        sum + parseInt(watch(`starter_${o.id}`) || 0, 10)
+            + parseInt(watch(`grower_${o.id}`) || 0, 10)
+            + parseInt(watch(`bulaw_${o.id}`) || 0, 10), 0
+    );
+    const slaughterableCount = origins.reduce((sum, o) =>
+        sum + parseInt(watch(`fattener_${o.id}`) || 0, 10)
+            + parseInt(watch(`inahin_${o.id}`) || 0, 10)
+            + parseInt(watch(`barako_${o.id}`) || 0, 10), 0
+    );
+    const isSlaughterAllowed = slaughterableCount > 0 || (nonSlaughterableCount === 0 && slaughterableCount === 0);
+
+    useEffect(() => {
+        if (!isSlaughterAllowed && currentPurpose === 'Slaughter') {
+            setValue('purpose', '', { shouldValidate: true });
+        }
+    }, [isSlaughterAllowed, currentPurpose, setValue]);
 
     const prevMuniKey = useRef(selectedMuniKey);
     useEffect(() => {
@@ -240,6 +259,9 @@ const FarmerInfo = ({
     }, [selectedMuniKey, setValue]);
 
     useEffect(() => {
+        if (!selectedMuniKey && !selectedBarangay && !destinationStreet) {
+            return;
+        }
         const formatted = buildDestinationString({
             street: destinationStreet,
             barangay: selectedBarangay,
@@ -276,7 +298,7 @@ const FarmerInfo = ({
     return (
         <div className="space-y-6 sm:space-y-8 pb-24 sm:pb-0">
             <div className="border-b border-stone-200 pb-3 sm:pb-4">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Step 1</p>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">Step 1</p>
                 <h2 className="text-base sm:text-lg font-black text-stone-800 uppercase tracking-tight">Travel & Animal Details</h2>
             </div>
 
@@ -307,7 +329,7 @@ const FarmerInfo = ({
                                 >
                                     <div className="flex flex-col min-w-0">
                                         <div className="flex items-center flex-wrap gap-2">
-                                            <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">
+                                            <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">
                                                 Starting Location #{index + 1}
                                             </span>
                                             {!isActive && originHasError && (
@@ -321,7 +343,7 @@ const FarmerInfo = ({
                                             <span className="truncate">
                                                 {barangayName ? `Barangay ${barangayName}` : 'Select Barangay'}
                                             </span>
-                                            <span className={`font-semibold text-xs ${originTotal > 0 ? "text-green-700" : "text-stone-400"}`}>
+                                            <span className={`font-semibold text-xs ${originTotal > 0 ? "text-green-700" : "text-stone-500"}`}>
                                                 ({originTotal} {originTotal === 1 ? 'pig' : 'pigs'})
                                             </span>
                                         </span>
@@ -347,11 +369,12 @@ const FarmerInfo = ({
                             {/* Accordion Body (kept mounted with hidden class so collapsed origins still validate) */}
                             <div className={isActive ? "p-4 sm:p-5 border-t border-stone-200 bg-stone-50/30 space-y-5" : "hidden"}>
                                 <div className="space-y-1.5">
-                                    <label className="text-[10px] font-black text-stone-600 uppercase tracking-widest block">
+                                    <label htmlFor={`barangay_${origin.id}`} className="text-[10px] font-black text-stone-600 uppercase tracking-widest block">
                                         Barangay where the pigs are now <span className="text-red-500">*</span>
                                     </label>
                                     <LoadingField loading={isLoading}>
                                         <select
+                                            id={`barangay_${origin.id}`}
                                             {...register(`barangay_${origin.id}`, { required: true })}
                                             className={selectClass(errors[`barangay_${origin.id}`])}
                                         >
@@ -422,13 +445,14 @@ const FarmerInfo = ({
                                     })()}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                         <div className="space-y-1.5">
-                                            <label className="text-[10px] font-black text-stone-600 uppercase tracking-wider block">
+                                            <label htmlFor={`source_farmer_name_${origin.id}`} className="text-[10px] font-black text-stone-600 uppercase tracking-wider block">
                                                 Farmer / Farm Owner Name <span className="text-red-500">*</span>
                                             </label>
                                             <div className="relative">
                                                 <User size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
                                                 <LoadingField loading={isLoading}>
                                                     <input
+                                                        id={`source_farmer_name_${origin.id}`}
                                                         type="text"
                                                         {...register(`source_farmer_name_${origin.id}`, { required: "Source farm / pig owner name is required." })}
                                                         placeholder="Full name of pig owner"
@@ -444,13 +468,14 @@ const FarmerInfo = ({
                                         </div>
 
                                         <div className="space-y-1.5">
-                                            <label className="text-[10px] font-black text-stone-600 uppercase tracking-wider block">
+                                            <label htmlFor={`source_phone_no_${origin.id}`} className="text-[10px] font-black text-stone-600 uppercase tracking-wider block">
                                                 Farmer Mobile Number (SMS Alerts) <span className="text-red-500">*</span>
                                             </label>
                                             <div className="relative">
                                                 <Phone size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
                                                 <LoadingField loading={isLoading}>
                                                     <input
+                                                        id={`source_phone_no_${origin.id}`}
                                                         type="tel"
                                                         inputMode="tel"
                                                         {...register(`source_phone_no_${origin.id}`, {
@@ -511,7 +536,7 @@ const FarmerInfo = ({
                                                             }`}>
                                                                 {item.label}
                                                             </span>
-                                                            <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                                                            <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
                                                                 {item.category}
                                                             </span>
                                                         </div>
@@ -571,11 +596,12 @@ const FarmerInfo = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {/* Municipality Dropdown */}
                         <div className="space-y-1.5">
-                            <label className="text-[10px] font-black text-stone-500 uppercase tracking-widest block">
+                            <label htmlFor="destination_municipality" className="text-[10px] font-black text-stone-600 uppercase tracking-widest block">
                                 Destination City / Municipality <span className="text-red-500">*</span>
                             </label>
                             <LoadingField loading={isLoading}>
                                 <select
+                                    id="destination_municipality"
                                     className={selectClass(errors.destination_municipality)}
                                     {...register('destination_municipality', { required: 'Please select a municipality or city.' })}
                                 >
@@ -600,13 +626,14 @@ const FarmerInfo = ({
 
                         {/* Barangay Dropdown */}
                         <div className="space-y-1.5">
-                            <label className="text-[10px] font-black text-stone-500 uppercase tracking-widest block">
+                            <label htmlFor="destination_barangay" className="text-[10px] font-black text-stone-600 uppercase tracking-widest block">
                                 Destination Barangay <span className="text-red-500">*</span>
                             </label>
                             <LoadingField loading={isLoading}>
                                 <select
+                                    id="destination_barangay"
                                     disabled={!selectedMuniKey}
-                                    className={`${selectClass(errors.destination_barangay)} disabled:bg-stone-100 disabled:text-stone-400 disabled:cursor-not-allowed`}
+                                    className={`${selectClass(errors.destination_barangay)} disabled:bg-stone-100 disabled:text-stone-500 disabled:cursor-not-allowed`}
                                     {...register('destination_barangay', { required: 'Please select a destination barangay.' })}
                                 >
                                     <option value="">
@@ -629,13 +656,14 @@ const FarmerInfo = ({
 
                     {/* Specific Street Address / Landmark (Optional) */}
                     <div className="space-y-1.5">
-                        <label className="text-[10px] font-black text-stone-500 uppercase tracking-widest block">
-                            Specific Farm, Facility, or Street Address <span className="text-stone-400 font-semibold normal-case">(Optional)</span>
+                        <label htmlFor="destination_street" className="text-[10px] font-black text-stone-600 uppercase tracking-widest block">
+                            Specific Farm, Facility, or Street Address <span className="text-stone-500 font-semibold normal-case">(Optional)</span>
                         </label>
                         <div className="relative">
                             <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                             <LoadingField loading={isLoading}>
                                 <input
+                                    id="destination_street"
                                     type="text"
                                     placeholder="Purok, street, farm name, or slaughterhouse"
                                     className={inputClass(false)}
@@ -673,7 +701,7 @@ const FarmerInfo = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-5 border-t border-stone-100">
                     <div className="space-y-2">
                         <div>
-                            <label className="text-[10px] font-black text-stone-600 uppercase tracking-widest block mb-1">
+                            <label htmlFor="transport_date" className="text-[10px] font-black text-stone-600 uppercase tracking-widest block mb-1">
                                 When will you transport the pigs? <span className="text-red-500">*</span>
                             </label>
                             <p className="text-xs text-stone-500 font-medium">Select your planned travel date.</p>
@@ -682,6 +710,7 @@ const FarmerInfo = ({
                             <Calendar className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                             <LoadingField loading={isLoading}>
                                 <input
+                                    id="transport_date"
                                     type="date"
                                     min={minDate}
                                     className={inputClass(errors.transport_date)}
@@ -696,73 +725,55 @@ const FarmerInfo = ({
 
                     <div className="space-y-2">
                         <div>
-                            <label className="text-[10px] font-black text-stone-600 uppercase tracking-widest block mb-1">
+                            <label htmlFor="transport_purpose" className="text-[10px] font-black text-stone-600 uppercase tracking-widest block mb-1">
                                 Why are the pigs being transported? <span className="text-red-500">*</span>
                             </label>
                             <p className="text-xs text-stone-500 font-medium">Select the main reason for moving the animals.</p>
                         </div>
-                        {(() => {
-                            const nonSlaughterableCount = origins.reduce((sum, o) =>
-                                sum + parseInt(watch(`starter_${o.id}`) || 0, 10)
-                                    + parseInt(watch(`grower_${o.id}`) || 0, 10)
-                                    + parseInt(watch(`bulaw_${o.id}`) || 0, 10), 0
-                            );
-                            const slaughterableCount = origins.reduce((sum, o) =>
-                                sum + parseInt(watch(`fattener_${o.id}`) || 0, 10)
-                                    + parseInt(watch(`inahin_${o.id}`) || 0, 10)
-                                    + parseInt(watch(`barako_${o.id}`) || 0, 10), 0
-                            );
-
-                            const isSlaughterAllowed = slaughterableCount > 0 || (nonSlaughterableCount === 0 && slaughterableCount === 0);
-                            const currentPurpose = watch('purpose');
-
-                            return (
-                                <>
-                                    <LoadingField loading={isLoading}>
-                                        <select
-                                            className={selectClass(errors.purpose)}
-                                            {...register('purpose', { required: true })}
-                                        >
-                                            <option value="">-- Select Purpose --</option>
-                                            {isSlaughterAllowed && <option value="Slaughter">Slaughter / Katayan (For Meat)</option>}
-                                            <option value="Breeding">Breeding / Pampalahi</option>
-                                            <option value="Fattening">Fattening / Pagpapataba</option>
-                                            <option value="Sale / Commercial">Sale to Buyer / Pagbebenta</option>
-                                            <option value="Transfer / Relocation">Transfer to another Farm / Paglipat ng Bukid</option>
-                                            <option value="Other">Other / Iba pa</option>
-                                        </select>
-                                    </LoadingField>
-                                    {!isSlaughterAllowed && (
-                                        <p className="text-xs font-medium text-amber-900 bg-amber-50 p-3 border border-amber-200 rounded-lg mt-1.5 leading-relaxed">
-                                            Note: &ldquo;Slaughter&rdquo; is unavailable because your shipment contains only young or growing pigs (Starter, Grower, Bulaw), which are intended for raising or breeding.
-                                        </p>
-                                    )}
-                                    {currentPurpose === 'Other' && (
-                                        <div className="mt-2.5 space-y-1.5">
-                                            <label className="text-[10px] font-black text-stone-600 uppercase tracking-widest block">
-                                                Please Specify Purpose <span className="text-red-500">*</span>
-                                            </label>
-                                            <LoadingField loading={isLoading}>
-                                                <input
-                                                    type="text"
-                                                    placeholder="Enter specific transport reason..."
-                                                    className={selectClass(errors.other_purpose)}
-                                                    {...register('other_purpose', {
-                                                        validate: (val) =>
-                                                            watch('purpose') !== 'Other' || Boolean(val && val.trim()) || 'Please specify the purpose.'
-                                                    })}
-                                                />
-                                            </LoadingField>
-                                            {errors.other_purpose && (
-                                                <p className="text-[11px] font-bold text-red-600 mt-1">
-                                                    {errors.other_purpose.message || 'Please specify the purpose.'}
-                                                </p>
-                                            )}
-                                        </div>
-                                    )}
-                                </>
-                            );
-                        })()}
+                        <LoadingField loading={isLoading}>
+                            <select
+                                id="transport_purpose"
+                                className={selectClass(errors.purpose)}
+                                {...register('purpose', { required: true })}
+                            >
+                                <option value="">-- Select Purpose --</option>
+                                {isSlaughterAllowed && <option value="Slaughter">Slaughter / Katayan (For Meat)</option>}
+                                <option value="Breeding">Breeding / Pampalahi</option>
+                                <option value="Fattening">Fattening / Pagpapataba</option>
+                                <option value="Sale / Commercial">Sale to Buyer / Pagbebenta</option>
+                                <option value="Transfer / Relocation">Transfer to another Farm / Paglipat ng Bukid</option>
+                                <option value="Other">Other / Iba pa</option>
+                            </select>
+                        </LoadingField>
+                        {!isSlaughterAllowed && (
+                            <p className="text-xs font-medium text-amber-900 bg-amber-50 p-3 border border-amber-200 rounded-lg mt-1.5 leading-relaxed">
+                                Note: &ldquo;Slaughter&rdquo; is unavailable because your shipment contains only young or growing pigs (Starter, Grower, Bulaw), which are intended for raising or breeding.
+                            </p>
+                        )}
+                        {currentPurpose === 'Other' && (
+                            <div className="mt-2.5 space-y-1.5">
+                                <label htmlFor="other_purpose" className="text-[10px] font-black text-stone-600 uppercase tracking-widest block">
+                                    Please Specify Purpose <span className="text-red-500">*</span>
+                                </label>
+                                <LoadingField loading={isLoading}>
+                                    <input
+                                        id="other_purpose"
+                                        type="text"
+                                        placeholder="Enter specific transport reason..."
+                                        className={selectClass(errors.other_purpose)}
+                                        {...register('other_purpose', {
+                                            validate: (val) =>
+                                                watch('purpose') !== 'Other' || Boolean(val && val.trim()) || 'Please specify the purpose.'
+                                        })}
+                                    />
+                                </LoadingField>
+                                {errors.other_purpose && (
+                                    <p className="text-[11px] font-bold text-red-600 mt-1">
+                                        {errors.other_purpose.message || 'Please specify the purpose.'}
+                                    </p>
+                                )}
+                            </div>
+                        )}
                         {errors.purpose && (
                             <p className="text-[11px] font-bold text-red-600 mt-1">Purpose is required.</p>
                         )}
@@ -788,10 +799,10 @@ const FarmerInfo = ({
                 </button>
             </div>
 
-            {/* Sticky Mobile Footer (Step 1 only) */}
-            <div className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-stone-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between z-40 shadow-lg">
+            {/* Sticky Mobile Footer (Step 1 only) — sits above MobileNavbar (h-16) */}
+            <div className="sm:hidden fixed bottom-16 left-0 right-0 bg-white border-t border-stone-200 px-4 py-3 flex items-center justify-between z-40 shadow-sm">
                 <div className="flex flex-col">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-stone-400 leading-none mb-1">Total Pigs</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none mb-1">Total Pigs</span>
                     <span className="text-base font-black text-stone-800 leading-none">
                         {globalTotal} {globalTotal === 1 ? 'pig' : 'pigs'}
                     </span>

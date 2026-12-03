@@ -48,6 +48,7 @@ const ObservationsTab = ({
                 <input
                   type="text"
                   value={obs}
+                  aria-label={`Observation ${idx + 1}`}
                   onChange={(e) => onChangeObservation(idx, e.target.value)}
                   className="flex-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 shadow-2xs"
                   placeholder="Enter observation or note..."
@@ -55,11 +56,11 @@ const ObservationsTab = ({
                 <button
                   type="button"
                   onClick={() => onDeleteObservation(idx)}
-                  title="Remove observation"
-                  aria-label="Remove observation"
-                  className="btn-tactile text-stone-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg border border-transparent hover:border-red-100 transition-colors"
+                  title={`Remove observation ${idx + 1}`}
+                  aria-label={`Remove observation ${idx + 1}`}
+                  className="btn-tactile min-h-10 min-w-10 flex items-center justify-center text-stone-500 hover:text-red-600 hover:bg-red-50 rounded-lg border border-transparent hover:border-red-100 transition-colors"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={14} aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -99,6 +100,7 @@ const ObservationsTab = ({
                 <input
                   type="text"
                   value={rec}
+                  aria-label={`Recommendation ${idx + 1}`}
                   onChange={(e) => onChangeRecommendation(idx, e.target.value)}
                   className="flex-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 shadow-2xs"
                   placeholder="Enter policy recommendation..."
@@ -106,11 +108,11 @@ const ObservationsTab = ({
                 <button
                   type="button"
                   onClick={() => onDeleteRecommendation(idx)}
-                  title="Remove recommendation"
-                  aria-label="Remove recommendation"
-                  className="btn-tactile text-stone-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg border border-transparent hover:border-red-100 transition-colors"
+                  title={`Remove recommendation ${idx + 1}`}
+                  aria-label={`Remove recommendation ${idx + 1}`}
+                  className="btn-tactile min-h-10 min-w-10 flex items-center justify-center text-stone-500 hover:text-red-600 hover:bg-red-50 rounded-lg border border-transparent hover:border-red-100 transition-colors"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={14} aria-hidden="true" />
                 </button>
               </div>
             ))}

@@ -1,11 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Clock, AlertTriangle } from 'lucide-react';
 
 export const PaymentCountdownTimer = ({ deadline, onExpire, compact = false }) => {
     const [timeLeft, setTimeLeft] = useState({ hours: 0, minutes: 0, seconds: 0, isExpired: false, formatted: '' });
+    const hasExpiredRef = useRef(false);
+    const onExpireRef = useRef(onExpire);
+
+    useEffect(() => {
+        onExpireRef.current = onExpire;
+    }, [onExpire]);
 
     useEffect(() => {
         if (!deadline) return;
+        hasExpiredRef.current = false;
+        let interval = null;
 
         const calculateTimeLeft = () => {
             const now = new Date().getTime();
@@ -14,8 +22,15 @@ export const PaymentCountdownTimer = ({ deadline, onExpire, compact = false }) =
 
             if (difference <= 0) {
                 setTimeLeft({ hours: 0, minutes: 0, seconds: 0, isExpired: true, formatted: 'EXPIRED' });
-                if (onExpire) onExpire();
-                return;
+                if (interval) {
+                    clearInterval(interval);
+                    interval = null;
+                }
+                if (!hasExpiredRef.current) {
+                    hasExpiredRef.current = true;
+                    onExpireRef.current?.();
+                }
+                return true;
             }
 
             const hours = Math.floor(difference / (1000 * 60 * 60));
@@ -25,13 +40,18 @@ export const PaymentCountdownTimer = ({ deadline, onExpire, compact = false }) =
             const formatted = `${hours}h ${minutes.toString().padStart(2, '0')}m ${seconds.toString().padStart(2, '0')}s`;
 
             setTimeLeft({ hours, minutes, seconds, isExpired: false, formatted });
+            return false;
         };
 
-        calculateTimeLeft();
-        const interval = setInterval(calculateTimeLeft, 1000);
+        const alreadyExpired = calculateTimeLeft();
+        if (!alreadyExpired) {
+            interval = setInterval(calculateTimeLeft, 1000);
+        }
 
-        return () => clearInterval(interval);
-    }, [deadline, onExpire]);
+        return () => {
+            if (interval) clearInterval(interval);
+        };
+    }, [deadline]);
 
     if (!deadline) return null;
 

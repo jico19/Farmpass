@@ -17,13 +17,22 @@ import ChartTakeaway from '../../../components/ui/ChartTakeaway';
  * Merges workload monitoring, biosecurity compliance, and tactical livestock movement analytics.
  */
 const OpvDashboard = () => {
-    const { data: metrics, isLoading, isError } = useGetOPVDashboard();
+    const { data: metrics, isLoading, isError, refetch } = useGetOPVDashboard();
     const { data: insightData, isLoading: isInsightLoading } = useGetDashboardInsights('OPV');
 
     if (isError || (!isLoading && !metrics)) {
         return (
-            <div className="p-10 text-center text-red-700 bg-red-50 border border-red-200 rounded-none font-black uppercase tracking-widest text-xs max-w-3xl mx-auto mt-10">
-                Critical Error: Failed to fetch dashboard intelligence.
+            <div className="p-4 md:p-8 max-w-3xl mx-auto mt-10">
+                <div role="alert" className="p-8 text-center text-red-700 bg-red-50 border border-red-200 rounded-xl shadow-xs space-y-3">
+                    <p className="font-black uppercase tracking-widest text-xs">Could not load OPV dashboard metrics.</p>
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
+                    >
+                        Try Again
+                    </button>
+                </div>
             </div>
         );
     }
@@ -32,18 +41,17 @@ const OpvDashboard = () => {
 
     return (
         <LoadingLayout loading={isLoading}>
-        <div className="mx-auto p-4 md:p-8 space-y-12 bg-white min-h-screen font-sans rounded-none">
-            {/* Flat Header Section */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6 border-b border-stone-100 pb-10">
+        <div className="mx-auto p-4 md:p-8 space-y-10 bg-white min-h-screen font-sans">
+            {/* Header Section */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6 border-b border-stone-200 pb-8">
                 <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400 leading-none text-green-700">Operational Intelligence</p>
-                    <h1 className="text-3xl font-black text-stone-800 uppercase tracking-tighter leading-none italic">OPV Dashboard</h1>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-700 leading-none">Provincial Veterinary Office</p>
+                    <h1 className="text-2xl md:text-3xl font-black text-stone-800 uppercase tracking-tight leading-none">OPV Dashboard</h1>
                 </div>
-
             </div>
 
             {/* KPI Cards: Primary Operational Metrics */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
                 <KPICard
                     title="For Review"
                     value={kpis.waiting_for_opv}
@@ -70,7 +78,7 @@ const OpvDashboard = () => {
                     value={kpis.pass_rate}
                     subtitle="Validation success rate"
                     icon={Percent}
-                    colorClass="bg-blue-50 text-blue-700"
+                    colorClass="bg-sky-50 text-sky-700"
                     isPercent={true}
                 />
             </div>
@@ -78,12 +86,12 @@ const OpvDashboard = () => {
             {/* Main Content Area: Workload & Movement */}
             <div className="space-y-8">
                 {/* Daily Throughput Chart */}
-                <div className="bg-stone-50 border border-stone-200 p-8 md:p-12 rounded-none">
+                <div className="bg-stone-50 border border-stone-200 p-8 md:p-12 rounded-xl shadow-xs">
                     <div className="mb-10 border-l-4 border-green-700 pl-6 space-y-1">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-400 leading-none">Workflow Statistics</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Workflow Statistics</p>
                         <h2 className="text-2xl font-black text-stone-800 uppercase tracking-tighter leading-tight">Daily Throughput</h2>
                     </div>
-                    <div className="bg-white p-6 border border-stone-100">
+                    <div className="bg-white p-6 border border-stone-100 rounded-lg">
                         <BarChartComponent
                             data={charts.validation_history}
                             xKey="date"
@@ -101,12 +109,12 @@ const OpvDashboard = () => {
                 {/* Failure Analysis and Geographic Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                     {/* Rejection Reasons Bar Chart */}
-                    <div className="bg-stone-50 border border-stone-200 p-8 rounded-none">
+                    <div className="bg-stone-50 border border-stone-200 p-8 rounded-xl shadow-xs">
                         <div className="mb-8 border-l-4 border-red-700 pl-4 space-y-1">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-400 leading-none">Failure Analysis</p>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Failure Analysis</p>
                             <h3 className="text-xl font-black uppercase tracking-tighter text-stone-800">Rejection Reasons</h3>
                         </div>
-                        <div className="bg-white p-6 border border-stone-100">
+                        <div className="bg-white p-6 border border-stone-100 rounded-lg">
                             <BarChartComponent
                                 data={charts.rejection_reasons}
                                 xKey="reason"
@@ -119,16 +127,16 @@ const OpvDashboard = () => {
                                 isLoading={isInsightLoading}
                             />
                         </div>
-                        <p className="mt-4 text-[10px] font-medium text-stone-500 uppercase tracking-wide">Primary causes for permit application refusal (30d).</p>
+                        <p className="mt-4 text-[10px] font-medium text-stone-600 uppercase tracking-wide">Primary causes for permit application refusal (30d).</p>
                     </div>
 
                     {/* Origins Bar Chart */}
-                    <div className="bg-stone-50 border border-stone-200 p-8 rounded-none">
+                    <div className="bg-stone-50 border border-stone-200 p-8 rounded-xl shadow-xs">
                         <div className="mb-8 border-l-4 border-green-700 pl-4 space-y-1">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-400 leading-none">Geographic Source</p>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Geographic Source</p>
                             <h3 className="text-xl font-black uppercase tracking-tighter text-stone-800">Top Barangay Areas (Swine Count)</h3>
                         </div>
-                        <div className="bg-white p-6 border border-stone-100">
+                        <div className="bg-white p-6 border border-stone-100 rounded-lg">
                             <BarChartComponent
                                 data={charts.top_barangays}
                                 xKey="name"
@@ -141,29 +149,29 @@ const OpvDashboard = () => {
                                 isLoading={isInsightLoading}
                             />
                         </div>
-                        <p className="mt-4 text-[10px] font-medium text-stone-500 uppercase tracking-wide">Swine volume distribution by top 5 origin barangays.</p>
+                        <p className="mt-4 text-[10px] font-medium text-stone-600 uppercase tracking-wide">Swine volume distribution by top 5 origin barangays.</p>
                     </div>
 
                     {/* Destinations Bar Chart - Spans Full Width on lg */}
-                    <div className="bg-stone-50 border border-stone-200 p-8 rounded-none lg:col-span-2">
-                        <div className="mb-8 border-l-4 border-blue-700 pl-4 space-y-1">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-400 leading-none">Traffic Hotspots</p>
+                    <div className="bg-stone-50 border border-stone-200 p-8 rounded-xl shadow-xs lg:col-span-2">
+                        <div className="mb-8 border-l-4 border-sky-600 pl-4 space-y-1">
+                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Traffic Hotspots</p>
                             <h3 className="text-xl font-black uppercase tracking-tighter text-stone-800">Destination Trends (Swine Count)</h3>
                         </div>
-                        <div className="bg-white p-6 border border-stone-100">
+                        <div className="bg-white p-6 border border-stone-100 rounded-lg">
                             <BarChartComponent
                                 data={charts.top_destinations}
                                 xKey="name"
                                 yKey="count"
                                 height={250}
-                                barColor="#1d4ed8"
+                                barColor="#0284c7"
                             />
                             <ChartTakeaway
                                 takeaway={insightData?.chart_insights?.top_destinations}
                                 isLoading={isInsightLoading}
                             />
                         </div>
-                        <p className="mt-4 text-[10px] font-medium text-stone-500 uppercase tracking-wide">Most frequent shipment endpoints by livestock headcount.</p>
+                        <p className="mt-4 text-[10px] font-medium text-stone-600 uppercase tracking-wide">Most frequent shipment endpoints by livestock headcount.</p>
                     </div>
                 </div>
             </div>

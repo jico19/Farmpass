@@ -74,3 +74,41 @@ export function buildDestinationString({ street, barangay, municipalityKey }) {
 
     return parts.join(', ');
 }
+
+/**
+ * Parses a previously formatted destination string back into municipalityKey, barangay, and optional street.
+ * Matches strings produced by buildDestinationString (e.g. "[Street, ]Barangay X, Municipality, Province").
+ * @param {string} destination
+ * @returns {{ municipalityKey: string, barangay: string, street: string }}
+ */
+export function parseDestinationString(destination) {
+    if (!destination || typeof destination !== 'string') {
+        return { municipalityKey: '', barangay: '', street: '' };
+    }
+    const parts = destination.split(',').map((p) => p.trim()).filter(Boolean);
+    if (parts.length < 3) {
+        return { municipalityKey: '', barangay: '', street: '' };
+    }
+    const provincePart = parts[parts.length - 1];
+    const muniPart = parts[parts.length - 2];
+    const brgyPart = parts[parts.length - 3].replace(/^Barangay\s+/i, '').trim();
+    const streetPart = parts.slice(0, -3).join(', ');
+
+    const matchedMuni = MUNICIPALITIES.find(
+        (m) =>
+            m.municipality.toLowerCase() === muniPart.toLowerCase() &&
+            m.province.toLowerCase() === provincePart.toLowerCase()
+    );
+    if (!matchedMuni) {
+        return { municipalityKey: '', barangay: '', street: '' };
+    }
+
+    const brgys = BARANGAY_MAP.get(matchedMuni.key) || [];
+    const matchedBrgy = brgys.find((b) => b.toLowerCase() === brgyPart.toLowerCase()) || '';
+
+    return {
+        municipalityKey: matchedMuni.key,
+        barangay: matchedBrgy,
+        street: streetPart,
+    };
+}

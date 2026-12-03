@@ -1,8 +1,9 @@
-import { forwardRef, useEffect, useMemo } from 'react';
+import { forwardRef, useEffect, useMemo, useState } from 'react';
 import { Map, MapControls, useMap } from '../../../../components/ui/map';
 import MapDataHandler from './MapDataHandler';
 import { getMunicipalBounds } from './mapBounds';
-import { RotateCcw } from 'lucide-react';
+import { LAYER_LABELS, LAYER_TIERS } from './mapTiers';
+import { RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 import { mapMotionOptions } from '../../../../lib/mapMotion';
 
 const CENTER = [121.5239, 13.9630];
@@ -27,6 +28,9 @@ const MainMap = forwardRef(function MainMap({
     ...props
 }, ref) {
     const municipalBounds = useMemo(() => getMunicipalBounds(mapData || []), [mapData]);
+    const [legendOpen, setLegendOpen] = useState(true);
+    const activeTiers = LAYER_TIERS[activeMapLayer] || LAYER_TIERS.density;
+    const activeLayerLabel = LAYER_LABELS[activeMapLayer] || 'Legend';
 
     const handleResetBounds = () => {
         if (municipalBounds && ref.current?.fitBounds) {
@@ -68,6 +72,41 @@ const MainMap = forwardRef(function MainMap({
                     <RotateCcw size={14} aria-hidden="true" />
                     <span className="sr-only sm:not-sr-only">Reset Bounds</span>
                 </button>
+
+                {/* Always-visible collapsible Choropleth Legend dock */}
+                <section
+                    aria-label={`${activeLayerLabel} legend`}
+                    className="absolute bottom-9 right-3 z-10 max-w-[220px] rounded-xl border border-stone-200 bg-white shadow-sm overflow-hidden"
+                >
+                    <button
+                        type="button"
+                        onClick={() => setLegendOpen((open) => !open)}
+                        aria-expanded={legendOpen}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[10px] font-black uppercase tracking-widest text-stone-700 hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-green-700"
+                    >
+                        <span className="truncate">{activeLayerLabel} Legend</span>
+                        {legendOpen ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronUp size={13} aria-hidden="true" />}
+                    </button>
+                    {legendOpen && (
+                        <ul className="border-t border-stone-100 px-3 py-2 space-y-1.5">
+                            {activeTiers.map((tier) => (
+                                <li key={tier.key} className="flex items-center justify-between gap-2 text-[11px]">
+                                    <span className="flex items-center gap-1.5 min-w-0 font-semibold text-stone-700">
+                                        <span
+                                            aria-hidden="true"
+                                            className="size-2.5 shrink-0 rounded-sm border border-stone-300"
+                                            style={{ backgroundColor: tier.color }}
+                                        />
+                                        <span className="truncate">{tier.label}</span>
+                                    </span>
+                                    <span className="shrink-0 font-mono text-[10px] text-stone-500">
+                                        {tier.range}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
             </div>
         </div>
     );

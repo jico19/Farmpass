@@ -28,7 +28,7 @@ const FarmersTable = ({
     onEdit,
     onDelete,
     onToggleStatus,
-    isDeleting,
+    deletingId = null,
 }) => {
     const columns = [
         {
@@ -67,18 +67,18 @@ const FarmersTable = ({
             header: 'Location',
             render: (farmer) => (
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-700">
-                    <MapPin size={14} className="text-emerald-600 shrink-0" />
+                    <MapPin size={14} className="text-green-700 shrink-0" />
                     <span>{farmer.barangay_name || 'None'}</span>
                 </div>
             ),
         },
         {
-            header: 'KYC Status',
+            header: 'Verification',
             align: 'center',
             render: (farmer) => (
                 <>
                     {farmer.verification_status === 'VERIFIED' && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-green-50 text-green-700 border border-green-200/80">
                             <CheckCircle2 size={12} /> Verified
                         </span>
                     )}
@@ -88,7 +88,7 @@ const FarmersTable = ({
                         </span>
                     )}
                     {farmer.verification_status === 'REJECTED' && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-rose-50 text-rose-700 border border-rose-200/80">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-red-50 text-red-700 border border-red-200/80">
                             <AlertCircle size={12} /> Rejected
                         </span>
                     )}
@@ -105,11 +105,13 @@ const FarmersTable = ({
             align: 'center',
             render: (farmer) => (
                 <button
+                    type="button"
                     onClick={() => onToggleStatus(farmer)}
-                    className={`btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
+                    aria-label={`${farmer.is_active ? 'Deactivate' : 'Activate'} ${farmer.first_name} ${farmer.last_name}`}
+                    className={`btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
                         farmer.is_active 
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' 
-                            : 'bg-rose-50 text-rose-700 border-rose-200/80 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200'
+                            ? 'bg-green-50 text-green-700 border-green-200/80 hover:bg-red-50 hover:text-red-700 hover:border-red-200' 
+                            : 'bg-red-50 text-red-700 border-red-200/80 hover:bg-green-50 hover:text-green-700 hover:border-green-200'
                     }`}
                 >
                     {farmer.is_active ? (
@@ -132,8 +134,9 @@ const FarmersTable = ({
             render: (farmer) => (
                 <div className="flex items-center gap-2 justify-end">
                     <button
+                        type="button"
                         onClick={() => onReview(farmer)}
-                        className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border shadow-2xs ${
+                        className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border shadow-2xs cursor-pointer ${
                             farmer.verification_status === 'PENDING_REVIEW'
                                 ? 'bg-amber-600 hover:bg-amber-500 text-white border-amber-600'
                                 : 'bg-white hover:bg-stone-50 text-stone-700 border-stone-200'
@@ -142,17 +145,19 @@ const FarmersTable = ({
                         <ShieldCheck size={13} /> Review Docs
                     </button>
                     <button
+                        type="button"
                         onClick={() => onEdit(farmer)}
-                        className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 shadow-2xs transition-colors"
+                        className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 shadow-2xs transition-colors cursor-pointer"
                     >
                         <Edit size={12} /> Edit Details
                     </button>
                     <button
+                        type="button"
                         onClick={() => onDelete(farmer)}
-                        disabled={isDeleting}
-                        className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 shadow-2xs transition-colors disabled:opacity-50"
+                        disabled={deletingId === farmer.id}
+                        className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
                     >
-                        {isDeleting ? (
+                        {deletingId === farmer.id ? (
                             <span className="loading loading-spinner loading-xs"></span>
                         ) : (
                             <Trash2 size={12} />

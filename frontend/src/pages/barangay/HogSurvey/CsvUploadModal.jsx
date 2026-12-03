@@ -6,13 +6,24 @@ import { withAnimatedDialog } from '../../../lib/withAnimatedDialog';
  */
 const CsvUploadModal = ({ file, onFileChange, errors, onClose, isPending, onSubmit, onDownloadTemplate, barangayName }) => {
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-xs">
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-xs"
+            onClick={(e) => {
+                if (e.target === e.currentTarget && !isPending) onClose();
+            }}
+        >
             <div className="bg-white w-full max-w-lg border border-stone-200 shadow-xl rounded-xl overflow-hidden max-h-[90vh] flex flex-col">
                 <div className="flex justify-between items-center px-6 py-4 border-b border-stone-100 bg-stone-50">
                     <h3 className="text-xs font-black text-stone-800 uppercase tracking-widest">
                         Upload Survey Records
                     </h3>
-                    <button onClick={onClose} className="text-stone-400 hover:text-stone-600 p-1 rounded-lg transition-colors">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={isPending}
+                        aria-label="Close upload modal"
+                        className="text-stone-500 hover:text-stone-800 p-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                    >
                         <X size={20} />
                     </button>
                 </div>
@@ -37,11 +48,14 @@ const CsvUploadModal = ({ file, onFileChange, errors, onClose, isPending, onSubm
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-stone-500">Select CSV File</label>
+                        <label htmlFor="barangay-csv-file" className="text-[10px] font-black uppercase tracking-widest text-stone-600">Select Survey File (.csv)</label>
                         <input
+                            id="barangay-csv-file"
                             type="file"
                             accept=".csv"
-                            onChange={(e) => onFileChange(e.target.files[0])}
+                            disabled={isPending}
+                            onClick={(e) => { e.target.value = ''; }}
+                            onChange={(e) => onFileChange(e.target.files?.[0] || null)}
                             className="w-full text-xs font-semibold border border-stone-200 rounded-lg p-3 shadow-2xs"
                         />
                     </div>
@@ -67,7 +81,7 @@ const CsvUploadModal = ({ file, onFileChange, errors, onClose, isPending, onSubm
                         <button
                             type="submit"
                             disabled={isPending || !file}
-                            className="h-11 px-8 bg-green-700 hover:bg-green-600 disabled:bg-stone-200 disabled:text-stone-400 text-white text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 order-1 sm:order-2 disabled:cursor-not-allowed"
+                            className="h-11 px-8 bg-green-700 hover:bg-green-600 text-white text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 order-1 sm:order-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
                             {isPending ? (
                                 <>

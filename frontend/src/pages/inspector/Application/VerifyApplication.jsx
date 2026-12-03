@@ -80,20 +80,19 @@ const VerifyApplication = () => {
     }, [token]);
 
     const onSubmit = async (data) => {
+        if (createLog.isPending) return;
         const formData = new FormData();
         formData.append('application', application.id);
         formData.append('notes', data.notes || "");
         formData.append('lat', location.lat);
         formData.append('longi', location.lng);
 
-        createLog.mutate(formData, {
-            onSuccess: () => {
-                toast.success("Checkpoint Inspection Logged", {
-                    description: `Permit #${application.application_id} verified successfully.`
-                });
-                navigate('/inspector/');
-            }
-        });
+        try {
+            await createLog.mutateAsync(formData);
+            navigate('/inspector/');
+        } catch {
+            // Error toast is handled by useInspectorLogs
+        }
     };
 
     if (isLoading) {
@@ -367,7 +366,7 @@ const VerifyApplication = () => {
                             Official Documents
                         </h2>
                     </div>
-                    <span className="text-[10px] text-stone-400 font-mono font-bold">
+                    <span className="text-[10px] text-stone-500 font-mono font-bold">
                         {(application.all_documents?.length || 0) + (issuedPermit?.permit_pdf ? 1 : 0) + (opv?.veterinary_health_certificate ? 1 : 0) + (issuedPermit?.mao_certificate_pdf || application?.mao_certificate_pdf ? 1 : 0)} files
                     </span>
                 </div>
@@ -377,7 +376,7 @@ const VerifyApplication = () => {
                     {issuedPermit?.permit_pdf && (
                         <div className="p-3 bg-green-50/60 border border-green-200 rounded-lg flex items-center justify-between gap-3">
                             <div className="space-y-0.5 min-w-0">
-                                <span className="text-[9px] font-black uppercase tracking-wider text-green-800 bg-green-200/80 px-1.5 py-0.2 rounded">
+                                <span className="text-[9px] font-black uppercase tracking-wider text-green-800 bg-green-200/80 px-1.5 py-0.5 rounded-md">
                                     Official Pass
                                 </span>
                                 <p className="text-xs font-bold text-stone-900 truncate">Official Livestock Permit</p>
@@ -390,7 +389,7 @@ const VerifyApplication = () => {
                                     title: `Official Transport Permit - ${issuedPermit.permit_number}`,
                                     subtitle: `Issued to ${application.farmer_name}`
                                 })}
-                                className="h-11 w-11 bg-green-700 hover:bg-green-600 text-white rounded-lg flex items-center justify-center shrink-0 shadow-2xs active:scale-95 transition-all"
+                                className="h-11 w-11 bg-green-700 hover:bg-green-600 text-white rounded-lg flex items-center justify-center shrink-0 shadow-2xs active:scale-95 transition-all cursor-pointer"
                                 aria-label="View Official Permit PDF"
                             >
                                 <Eye size={18} />
@@ -400,9 +399,9 @@ const VerifyApplication = () => {
 
                     {/* MAO Health & ASF-Free Certificate */}
                     {(issuedPermit?.mao_certificate_pdf || application?.mao_certificate_pdf) && (
-                        <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-lg flex items-center justify-between gap-3">
+                        <div className="p-3 bg-green-50/60 border border-green-200 rounded-lg flex items-center justify-between gap-3">
                             <div className="space-y-0.5 min-w-0">
-                                <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-200/80 px-1.5 py-0.2 rounded">
+                                <span className="text-[9px] font-black uppercase tracking-wider text-green-800 bg-green-200/80 px-1.5 py-0.5 rounded-md">
                                     MAO Clearance
                                 </span>
                                 <p className="text-xs font-bold text-stone-900 truncate">MAO ASF-Free Certification</p>
@@ -417,7 +416,7 @@ const VerifyApplication = () => {
                                     title: `MAO ASF-Free Health Certification`,
                                     subtitle: `Origin: Brgy. ${application.origins?.[0]?.barangay_name || 'Sariaya'}`
                                 })}
-                                className="h-11 w-11 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg flex items-center justify-center shrink-0 shadow-2xs active:scale-95 transition-all"
+                                className="h-11 w-11 bg-green-700 hover:bg-green-600 text-white rounded-lg flex items-center justify-center shrink-0 shadow-2xs active:scale-95 transition-all cursor-pointer"
                                 aria-label="View MAO ASF Certificate PDF"
                             >
                                 <Eye size={18} />
@@ -429,7 +428,7 @@ const VerifyApplication = () => {
                     {opv?.veterinary_health_certificate && (
                         <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg flex items-center justify-between gap-3">
                             <div className="space-y-0.5 min-w-0">
-                                <span className="text-[9px] font-black uppercase tracking-wider text-stone-600 bg-stone-200 px-1.5 py-0.2 rounded">
+                                <span className="text-[9px] font-black uppercase tracking-wider text-stone-700 bg-stone-200 px-1.5 py-0.5 rounded-md">
                                     Health Cert
                                 </span>
                                 <p className="text-xs font-bold text-stone-900 truncate">Veterinary Clearance</p>
@@ -505,12 +504,13 @@ const VerifyApplication = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                    <label className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
+                    <label htmlFor="inspector-notes" className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
                         Inspector Notes / Plate No. / Remarks
                     </label>
                     <textarea
+                        id="inspector-notes"
                         {...register('notes')}
-                        disabled={isSubmitting || !isValid || isAlreadyChecked}
+                        disabled={isSubmitting || createLog.isPending || !isValid || isAlreadyChecked}
                         placeholder="Vehicle plate number, driver details, visual animal condition notes..."
                         className="w-full p-3 bg-white border border-stone-300 rounded-lg focus:border-green-700 focus:ring-1 focus:ring-green-700/20 outline-none text-sm text-stone-800 resize-none h-24 placeholder:text-stone-400 transition-all disabled:bg-stone-100 disabled:cursor-not-allowed"
                     />
@@ -518,10 +518,10 @@ const VerifyApplication = () => {
 
                 <button
                     type="submit"
-                    disabled={isSubmitting || !isValid || isAlreadyChecked}
-                    className="w-full h-13 bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white font-black uppercase tracking-widest text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed cursor-pointer"
+                    disabled={isSubmitting || createLog.isPending || !isValid || isAlreadyChecked}
+                    className="w-full h-13 bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white font-black uppercase tracking-widest text-xs rounded-lg shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed cursor-pointer"
                 >
-                    {isSubmitting ? (
+                    {isSubmitting || createLog.isPending ? (
                         <span className="loading loading-spinner loading-sm"></span>
                     ) : isAlreadyChecked ? (
                         <>

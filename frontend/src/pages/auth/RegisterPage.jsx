@@ -115,12 +115,21 @@ const RegisterPage = () => {
         if (otpError) setOtpError(null);
     };
 
+    const normalizePhPhone = (raw) => {
+        const cleaned = String(raw || "").replace(/[\s-]/g, "");
+        if (/^9\d{9}$/.test(cleaned)) return `0${cleaned}`;
+        if (/^\+639\d{9}$/.test(cleaned)) return `0${cleaned.slice(3)}`;
+        if (/^639\d{9}$/.test(cleaned)) return `0${cleaned.slice(2)}`;
+        return cleaned;
+    };
+
     // Step 1 -> Step 2: Request SMS OTP
     const handleRequestOTP = async () => {
         setGlobalError(null);
         setOtpError(null);
 
-        const phone = getValues("phone");
+        const rawPhone = getValues("phone");
+        const phone = normalizePhPhone(rawPhone);
         if (!phone) {
             setError("phone", { type: "manual", message: "Mobile number is required" });
             return;
@@ -131,6 +140,7 @@ const RegisterPage = () => {
             await api.post("/user/send_otp/", {
                 phone_no: phone,
             });
+            setOtpDigits(["", "", "", "", "", ""]);
             toast.info("Verification Code Sent", {
                 description: `A 6-digit code was sent to ${phone}.`,
             });
@@ -167,7 +177,7 @@ const RegisterPage = () => {
 
     // Step 2 OTP Digits Handlers
     const handleOtpChange = (val, idx) => {
-        if (isNaN(val)) return;
+        if (val && !/^\d$/.test(val)) return;
         setOtpError(null);
 
         const updated = [...otpDigits];
@@ -210,13 +220,14 @@ const RegisterPage = () => {
 
     // Step 2 -> Step 3: Verify SMS OTP
     const submitVerifyOTP = async (codeOverride) => {
+        if (isVerifyingOTP) return;
         const fullCode = codeOverride || otpDigits.join("");
         if (fullCode.length !== 6) {
             setOtpError("Please enter all 6 digits of the code.");
             return;
         }
 
-        const phone = getValues("phone");
+        const phone = normalizePhPhone(getValues("phone"));
         setIsVerifyingOTP(true);
         setOtpError(null);
 
@@ -227,7 +238,7 @@ const RegisterPage = () => {
             });
             setIsOTPVerified(true);
             toast.success("Phone Verified", {
-                description: "Your mobile number has been authenticated.",
+                description: "Your mobile number has been verified.",
             });
             setCurrentStep(3);
         } catch (error) {
@@ -248,11 +259,12 @@ const RegisterPage = () => {
             return;
         }
         try {
+            const normalizedPhone = normalizePhPhone(data.phone);
             await api.post("/user/", {
                 username: data.username,
                 email: data.email,
                 password: data.password,
-                phone_no: data.phone,
+                phone_no: normalizedPhone,
                 first_name: data.first_name,
                 last_name: data.last_name,
             });
@@ -263,16 +275,28 @@ const RegisterPage = () => {
         } catch (error) {
             console.error(error.response);
             const serverError = error.response?.data?.error || error.response?.data?.message || "";
+            const lower = serverError.toLowerCase();
+            const isUsernameError = lower.includes("username");
+            const isEmailError = lower.includes("email");
             const isDuplicatePhone =
-                serverError.toLowerCase().includes("phone") ||
-                serverError.toLowerCase().includes("already registered") ||
-                serverError.toLowerCase().includes("already exists");
+                !isUsernameError &&
+                !isEmailError &&
+                (lower.includes("phone") || lower.includes("already registered"));
 
-            const displayError = isDuplicatePhone
-                ? serverError || "This mobile number is already registered to another account."
-                : serverError || "Could not complete registration. Please review your entries.";
+            const displayError =
+                serverError ||
+                (isDuplicatePhone
+                    ? "This mobile number is already registered to another account."
+                    : "Could not complete registration. Please review your entries.");
 
-            if (isDuplicatePhone) {
+            if (isUsernameError) {
+                setIsCustomizingUsername(true);
+                setError("username", { type: "manual", message: displayError });
+                setCurrentStep(1);
+            } else if (isEmailError) {
+                setError("email", { type: "manual", message: displayError });
+                setCurrentStep(1);
+            } else if (isDuplicatePhone) {
                 setError("phone", { type: "manual", message: displayError });
                 setCurrentStep(1);
             }
@@ -329,7 +353,7 @@ const RegisterPage = () => {
                 </div>
 
                 {/* Right Side: Success Confirmation Card */}
-                <div className="flex-1 flex items-center justify-center p-6 md:p-12">
+                <main className="flex-1 flex items-center justify-center p-6 md:p-12">
                     <AnimatedEntrance key="registration-success" className="auth-form-card w-full max-w-md bg-white border border-stone-200 rounded-xl shadow-xs p-8 text-center space-y-6">
                         <div className="mx-auto w-14 h-14 bg-green-50 border border-green-600 rounded-xl flex items-center justify-center text-green-700">
                             <CheckCircle2 size={32} />
@@ -381,7 +405,7 @@ const RegisterPage = () => {
                             Sign In Now
                         </Link>
                     </AnimatedEntrance>
-                </div>
+                </main>
             </div>
         );
     }
@@ -451,7 +475,7 @@ const RegisterPage = () => {
             </div>
 
             {/* Right Side: Interactive Registration Card */}
-            <div className="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 md:p-12 overflow-y-auto">
+            <main className="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 md:p-12 overflow-y-auto">
                 <AnimatedEntrance key="registration-form" className="auth-form-card w-full max-w-lg bg-white border border-stone-200 rounded-xl shadow-xs p-6 sm:p-8 md:p-10 space-y-6 my-6">
 
                     {/* Mobile Header Branding (Shown on mobile screens only) */}
@@ -489,14 +513,14 @@ const RegisterPage = () => {
                                                     ? "bg-green-700 text-white"
                                                     : isCurrent
                                                     ? "bg-stone-800 text-white"
-                                                    : "bg-stone-100 text-stone-400 border border-stone-200"
+                                                    : "bg-stone-100 text-stone-500 border border-stone-200"
                                             }`}
                                         >
                                             {isPassed ? <Check size={12} strokeWidth={3} /> : s.step}
                                         </div>
                                         <span
                                             className={`text-[10px] font-black uppercase tracking-widest ${
-                                                isCurrent ? "text-stone-800 font-black" : isPassed ? "text-green-700" : "text-stone-400"
+                                                isCurrent ? "text-stone-800 font-black" : isPassed ? "text-green-700" : "text-stone-500"
                                             }`}
                                         >
                                             {s.label}
@@ -533,7 +557,7 @@ const RegisterPage = () => {
 
                     {/* Global Error Banner */}
                     {globalError && (
-                        <div className="bg-red-50 border-l-4 border-red-600 border border-stone-200 rounded-lg p-3.5 flex items-start gap-3">
+                        <div role="alert" className="bg-red-50 border-l-4 border-red-600 border border-stone-200 rounded-lg p-3.5 flex items-start gap-3">
                             <AlertCircle className="text-red-600 mt-0.5 flex-shrink-0" size={16} />
                             <div className="flex-1 text-xs">
                                 <p className="font-bold text-red-700 uppercase tracking-wide text-[11px] mb-0.5">Please check your information</p>
@@ -542,7 +566,8 @@ const RegisterPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setGlobalError(null)}
-                                className="text-stone-400 hover:text-stone-800 p-0.5 cursor-pointer"
+                                aria-label="Dismiss error"
+                                className="text-stone-500 hover:text-stone-800 p-0.5 cursor-pointer"
                             >
                                 <X size={15} />
                             </button>
@@ -560,12 +585,13 @@ const RegisterPage = () => {
                             {/* First & Last Name */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div className="space-y-1">
-                                    <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
+                                    <label htmlFor="reg-first-name" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
                                         First Name
                                     </label>
                                     <div className="relative">
                                         <User className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                                         <input
+                                            id="reg-first-name"
                                             type="text"
                                             {...register("first_name", {
                                                 required: "Please enter your first name",
@@ -585,12 +611,13 @@ const RegisterPage = () => {
                                 </div>
 
                                 <div className="space-y-1">
-                                    <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
+                                    <label htmlFor="reg-last-name" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
                                         Last Name
                                     </label>
                                     <div className="relative">
                                         <User className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                                         <input
+                                            id="reg-last-name"
                                             type="text"
                                             {...register("last_name", {
                                                 required: "Please enter your last name",
@@ -611,10 +638,11 @@ const RegisterPage = () => {
                             </div>
 
                             <div className="space-y-1">
-                                <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">Email Address</label>
+                                <label htmlFor="reg-email" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">Email Address</label>
                                 <div className="relative">
                                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                                     <input
+                                        id="reg-email"
                                         type="email"
                                         {...register("email", {
                                             required: "Email address is required",
@@ -630,7 +658,7 @@ const RegisterPage = () => {
 
                             {/* Mobile Number Field */}
                             <div className="space-y-1">
-                                <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
+                                <label htmlFor="reg-phone" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
                                     Mobile Number
                                 </label>
                                 <div className="relative flex items-center">
@@ -639,13 +667,14 @@ const RegisterPage = () => {
                                         <span className="text-xs font-bold text-stone-600 border-r border-stone-200 pr-2">+63</span>
                                     </div>
                                     <input
+                                        id="reg-phone"
                                         type="tel"
                                         inputMode="numeric"
                                         {...register("phone", {
                                             required: "Mobile number is required",
                                             pattern: {
-                                                value: /^(?:\+639|639|09)\d{9}$/,
-                                                message: "Please enter a valid 11-digit mobile number",
+                                                value: /^(?:(?:\+63|63|0)?9)\d{9}$/,
+                                                message: "Please enter a valid Philippine mobile number (e.g. 9171234567)",
                                             },
                                             onChange: clearFormErrors,
                                         })}
@@ -663,8 +692,9 @@ const RegisterPage = () => {
                                                 setValue("phone", "");
                                                 clearErrors("phone");
                                             }}
-                                            className="absolute right-2.5 text-stone-400 hover:text-stone-800 p-0.5 cursor-pointer"
+                                            className="absolute right-2.5 text-stone-500 hover:text-stone-800 p-0.5 cursor-pointer"
                                             title="Clear phone number"
+                                            aria-label="Clear phone number"
                                         >
                                             <X size={14} />
                                         </button>
@@ -673,7 +703,7 @@ const RegisterPage = () => {
                                 {errors.phone ? (
                                     <p className="text-[10px] font-bold text-red-600 uppercase tracking-wide mt-1">{errors.phone.message}</p>
                                 ) : (
-                                    <p className="text-xs text-stone-400 mt-0.5">
+                                    <p className="text-xs text-stone-500 mt-0.5">
                                         A 6-digit confirmation code will be sent via SMS to this number.
                                     </p>
                                 )}
@@ -704,6 +734,8 @@ const RegisterPage = () => {
                                 {isCustomizingUsername && (
                                     <div className="pt-2 border-t border-stone-200 space-y-1">
                                         <input
+                                            id="reg-username"
+                                            aria-label="Custom username"
                                             type="text"
                                             {...register("username", {
                                                 required: "Username is required",
@@ -769,7 +801,7 @@ const RegisterPage = () => {
 
                             {/* 6 Digit Input Boxes */}
                             <div className="space-y-2">
-                                <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600 text-center">
+                                <label htmlFor="reg-otp-0" className="block text-[10px] font-black uppercase tracking-widest text-stone-600 text-center">
                                     Enter 6-Digit PIN
                                 </label>
                                 <div
@@ -779,15 +811,19 @@ const RegisterPage = () => {
                                     {otpDigits.map((digit, idx) => (
                                         <input
                                             key={idx}
+                                            id={idx === 0 ? "reg-otp-0" : undefined}
                                             type="text"
                                             inputMode="numeric"
                                             pattern="[0-9]*"
                                             maxLength="1"
+                                            autoComplete={idx === 0 ? "one-time-code" : "off"}
+                                            aria-label={`Verification code digit ${idx + 1} of 6`}
+                                            disabled={isVerifyingOTP}
                                             ref={(el) => (otpInputRefs.current[idx] = el)}
                                             value={digit}
                                             onChange={(e) => handleOtpChange(e.target.value, idx)}
                                             onKeyDown={(e) => handleOtpKeyDown(e, idx)}
-                                            className={`w-10 h-12 text-center font-mono font-bold text-xl border outline-none bg-white text-stone-800 rounded-lg shadow-2xs ${
+                                            className={`w-10 h-12 text-center font-mono font-bold text-xl border outline-none bg-white text-stone-800 rounded-lg shadow-2xs disabled:opacity-50 ${
                                                 otpError
                                                     ? "border-red-600 bg-red-50 text-red-900"
                                                     : digit
@@ -871,12 +907,13 @@ const RegisterPage = () => {
 
                             {/* Password Field */}
                             <div className="space-y-1">
-                                <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
+                                <label htmlFor="reg-password" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
                                     Create Password
                                 </label>
                                 <div className="relative">
                                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                                     <input
+                                        id="reg-password"
                                         type={showPassword ? "text" : "password"}
                                         {...register("password", {
                                             required: "Please create a password",
@@ -896,8 +933,9 @@ const RegisterPage = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-800 p-0.5 cursor-pointer"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-800 p-0.5 cursor-pointer"
                                         title={showPassword ? "Hide password" : "Show password"}
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
                                     >
                                         {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                                     </button>
@@ -909,12 +947,13 @@ const RegisterPage = () => {
 
                             {/* Confirm Password Field */}
                             <div className="space-y-1">
-                                <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
+                                <label htmlFor="reg-confirm-password" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
                                     Confirm Password
                                 </label>
                                 <div className="relative">
                                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                                     <input
+                                        id="reg-confirm-password"
                                         type={showConfirmPassword ? "text" : "password"}
                                         {...register("confirm_password", {
                                             required: "Please confirm your password",
@@ -931,8 +970,9 @@ const RegisterPage = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-800 p-0.5 cursor-pointer"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-800 p-0.5 cursor-pointer"
                                         title={showConfirmPassword ? "Hide password" : "Show password"}
+                                        aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
                                     >
                                         {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                                     </button>
@@ -1066,7 +1106,7 @@ const RegisterPage = () => {
                     </div>
 
                 </AnimatedEntrance>
-            </div>
+            </main>
 
             {/* Terms and Privacy Modal */}
             <TermsPrivacyModal

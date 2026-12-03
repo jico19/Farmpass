@@ -40,6 +40,7 @@ export const useProfile = (userId) => {
         profile: profileQuery.data,
         isLoading: profileQuery.isLoading,
         isError: profileQuery.isError,
+        refetch: profileQuery.refetch,
         updateProfile: updateProfileMutation.mutate,
         isUpdating: updateProfileMutation.isPending,
     };

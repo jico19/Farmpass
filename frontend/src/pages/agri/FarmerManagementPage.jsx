@@ -31,6 +31,7 @@ const FarmerManagementPage = () => {
     const [confirmDeleteUser, setConfirmDeleteUser] = useState(null);
     const [confirmToggleStatusUser, setConfirmToggleStatusUser] = useState(null);
     const [reviewingFarmer, setReviewingFarmer] = useState(null);
+    const [deletingId, setDeletingId] = useState(null);
 
     // Debounce search query
     useEffect(() => {
@@ -42,7 +43,7 @@ const FarmerManagementPage = () => {
     }, [searchInput]);
 
     // Query for farmers (users with role='Farmer')
-    const { data, isLoading, isError, isFetching } = useQuery({
+    const { data, isLoading, isError, isFetching, refetch } = useQuery({
         queryKey: ['farmers', limit, offset, searchQuery, statusFilter],
         queryFn: async () => {
             const params = { limit, offset, search: searchQuery, role: 'Farmer' };
@@ -143,11 +144,14 @@ const FarmerManagementPage = () => {
 
     const executeDelete = async () => {
         if (!confirmDeleteUser) return;
+        setDeletingId(confirmDeleteUser.id);
         try {
             await deleteMutation.mutateAsync(confirmDeleteUser.id);
             setConfirmDeleteUser(null);
         } catch {
             // Handled in mutation
+        } finally {
+            setDeletingId(null);
         }
     };
 
@@ -170,9 +174,16 @@ const FarmerManagementPage = () => {
 
     if (isError) {
         return (
-            <div className="p-4 md:p-8">
-                <div className="bg-red-50 text-red-600 border border-red-100 p-8 text-center font-black uppercase tracking-widest text-xs">
-                    Failed to load farmer registry. Please refresh the page.
+            <div className="p-4 md:p-8 max-w-7xl mx-auto">
+                <div role="alert" className="bg-red-50 text-red-700 border border-red-200 rounded-xl shadow-xs p-8 text-center font-bold text-xs space-y-3">
+                    <p className="uppercase tracking-widest font-black">Could not load farmer directory. Please try again.</p>
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        className="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                    >
+                        Try Again
+                    </button>
                 </div>
             </div>
         );
@@ -192,8 +203,9 @@ const FarmerManagementPage = () => {
                     <p className="text-sm text-stone-500 font-normal">Manage and audit swine owners in Sariaya</p>
                 </div>
                 <button
+                    type="button"
                     onClick={() => setIsCreateOpen(true)}
-                    className="btn-tactile inline-flex items-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2.5 text-xs font-semibold shadow-xs transition-colors shrink-0"
+                    className="btn-tactile inline-flex items-center gap-2 rounded-lg bg-green-700 hover:bg-green-600 text-white px-4 py-2.5 text-xs font-semibold shadow-xs transition-colors shrink-0 cursor-pointer"
                 >
                     <UserPlus size={16} /> Register New Farmer
                 </button>
@@ -206,24 +218,26 @@ const FarmerManagementPage = () => {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                         <input
                             type="text"
+                            aria-label="Search farmers"
                             placeholder="Search name, phone, address..."
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
-                            className="h-10 w-full pl-10 pr-10 rounded-lg border border-stone-200 bg-stone-50/50 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                            className="h-10 w-full pl-10 pr-10 rounded-lg border border-stone-200 bg-stone-50/50 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
                         />
                         {isFetching && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-400"></span>
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-500"></span>
                         )}
                     </div>
                     <select
+                        aria-label="Filter by verification status"
                         value={statusFilter}
                         onChange={(e) => {
                             setStatusFilter(e.target.value);
                             setOffset(0);
                         }}
-                        className="h-10 rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-semibold text-stone-700 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                        className="h-10 rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-semibold text-stone-700 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors cursor-pointer"
                     >
-                        <option value="">All KYC Statuses</option>
+                        <option value="">All Verification Statuses</option>
                         <option value="PENDING_REVIEW">Pending Review</option>
                         <option value="VERIFIED">Verified</option>
                         <option value="UNVERIFIED">Unverified</option>
@@ -247,7 +261,7 @@ const FarmerManagementPage = () => {
                     onEdit={setEditUser}
                     onDelete={handleDeleteFarmer}
                     onToggleStatus={toggleActiveStatus}
-                    isDeleting={deleteMutation.isPending}
+                    deletingId={deletingId}
                 />
             </div>
 

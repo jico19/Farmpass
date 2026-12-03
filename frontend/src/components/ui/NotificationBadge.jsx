@@ -12,7 +12,7 @@ function NotificationBadge({ count = 0, dotOnly = false, className = "" }) {
     }
 
     return (
-        <div className={`absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-none min-w-4 h-4 px-0.5 flex items-center justify-center text-[8px] font-black z-10 border border-white ${className}`}>
+        <div className={`absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-md min-w-4 h-4 px-0.5 flex items-center justify-center text-[8px] font-black z-10 border border-white ${className}`}>
             {count > 99 ? '99+' : count}
         </div>
     );

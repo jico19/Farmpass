@@ -52,8 +52,9 @@ export const useOCRUpdate = () => {
             const res = await api.patch(`/ocr-validation/${id}/`, data)
             return res.data
         }, onSuccess: () => {
-            toast.success('Successfully Updated.')
+            toast.success('Details updated successfully.')
             query.invalidateQueries({ queryKey: ['application'] })
+            query.invalidateQueries({ queryKey: ['doc'] })
         }, onError: (error) => {
             toast.error(getErrorMessage(error, "Could not complete this action."))
         }

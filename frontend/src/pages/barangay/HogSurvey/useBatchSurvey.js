@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 
-export const PIG_CATEGORIES = ['inahin', 'barako', 'fattener', 'grower', 'bulaw', 'starter'];
+export const PIG_CATEGORIES = ['inahin', 'barako', 'starter', 'grower', 'fattener', 'bulaw'];
 
 export const SURVEY_QUERY_KEYS = [
     'barangay-hog-surveys',
@@ -24,9 +24,9 @@ const createEmptyRow = (id) => ({
     contact_number: '',
     inahin: '',
     barako: '',
-    fattener: '',
-    grower: '',
     starter: '',
+    grower: '',
+    fattener: '',
     bulaw: '',
 });
 

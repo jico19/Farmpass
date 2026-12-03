@@ -37,7 +37,7 @@ const OpvApplicationDashboard = () => {
     
     // We fetch only applications relevant to OPV. 
     // The backend ViewSet handles the role-based filtering.
-    const { data: application, isLoading, isError, isFetching } = useApplication(limit, offset, undefined, searchQuery, {
+    const { data: application, isLoading, isError, isFetching, refetch } = useApplication(limit, offset, undefined, searchQuery, {
         refetchInterval: 15000 // Automatically sync validation queue every 15 seconds
     });
     const navigate = useNavigate();
@@ -45,10 +45,16 @@ const OpvApplicationDashboard = () => {
     if (isError) {
         return (
             <div className="max-w-5xl mx-auto p-12 bg-white">
-                <div className="bg-red-50 border border-red-100 p-10 flex flex-col items-center text-center space-y-4">
-                    <h2 className="text-xl font-black text-red-700 uppercase tracking-tighter">Sync Failure</h2>
-                    <p className="text-xs font-bold text-stone-500 uppercase tracking-widest leading-relaxed">Could not retrieve the applications registry.</p>
-                    <button onClick={() => window.location.reload()} className="bg-stone-800 text-white px-10 py-3 text-[10px] font-black uppercase tracking-widest">Retry Connection</button>
+                <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-10 flex flex-col items-center text-center space-y-4 shadow-xs">
+                    <h2 className="text-xl font-black text-red-700 uppercase tracking-tighter">Could Not Load Data</h2>
+                    <p className="text-xs font-bold text-stone-600 uppercase tracking-widest leading-relaxed">Could not load the permit applications list. Please check your connection and try again.</p>
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        className="bg-stone-800 hover:bg-stone-700 text-white px-8 py-3 rounded-lg text-[10px] font-black uppercase tracking-widest cursor-pointer"
+                    >
+                        Try Again
+                    </button>
                 </div>
             </div>
         );
@@ -61,7 +67,7 @@ const OpvApplicationDashboard = () => {
         {
             header: "Permit ID",
             render: (app) => (
-                <span className="text-[11px] font-black text-stone-900 font-mono tracking-tight bg-stone-100 px-2 py-1 border border-stone-200">
+                <span className="text-[11px] font-black text-stone-900 font-mono tracking-tight bg-stone-100 px-2 py-1 rounded-md border border-stone-200">
                     #{app.application_id}
                 </span>
             ),
@@ -71,7 +77,7 @@ const OpvApplicationDashboard = () => {
             render: (app) => (
                 <div>
                     <p className="text-sm font-black text-stone-800 uppercase tracking-tight">{app.farmer_name}</p>
-                    <p className="text-[9px] font-bold text-stone-400 uppercase tracking-widest mt-0.5">Verified Livestock Owner</p>
+                    <p className="text-[9px] font-bold text-stone-500 uppercase tracking-widest mt-0.5">Verified Livestock Owner</p>
                 </div>
             ),
         },
@@ -96,8 +102,9 @@ const OpvApplicationDashboard = () => {
             className: "pr-8",
             render: (app) => (
                 <button 
+                    type="button"
                     onClick={() => navigate(`/opv/application/detail/${app.id}`)}
-                    className="bg-white border border-stone-200 hover:bg-stone-100 text-stone-600 px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-2 ml-auto"
+                    className="bg-white border border-stone-200 hover:bg-stone-100 text-stone-700 px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-2 ml-auto cursor-pointer"
                 >
                     <Eye size={14} /> Review
                 </button>
@@ -111,7 +118,7 @@ const OpvApplicationDashboard = () => {
             {/* Minimalist Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-stone-100 pb-8">
                 <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Veterinary Office</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">Veterinary Office</p>
                     <h1 className="text-3xl font-black text-stone-800 uppercase tracking-tighter leading-none">Permit Applications</h1>
                 </div>                    
             </div>
@@ -122,13 +129,14 @@ const OpvApplicationDashboard = () => {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                     <input
                         type="text"
+                        aria-label="Search OPV permit applications"
                         placeholder="Search ID, Farmer name..."
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
-                        className="w-full pl-10 pr-10 py-2 border border-stone-200 text-xs font-semibold bg-white focus:outline-none focus:border-stone-500 rounded-none placeholder:text-stone-300 transition-colors"
+                        className="w-full pl-10 pr-10 py-2 border border-stone-200 text-xs font-semibold bg-white focus:outline-none focus:border-green-700 rounded-lg shadow-2xs placeholder:text-stone-400 transition-colors"
                     />
                     {isFetching && (
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-400"></span>
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-500"></span>
                     )}
                 </div>
             </div>
@@ -154,8 +162,9 @@ const OpvApplicationDashboard = () => {
             {/* Quick Navigation Footer */}
             <div className="pt-8 border-t border-stone-100">
                 <button 
+                    type="button"
                     onClick={() => navigate('/opv/')}
-                    className="flex items-center gap-2 text-stone-400 text-[10px] font-black uppercase tracking-widest hover:text-green-700 transition-colors"
+                    className="flex items-center gap-2 text-stone-600 text-[10px] font-black uppercase tracking-widest hover:text-green-700 transition-colors cursor-pointer"
                 >
                     <LayoutDashboard size={14} /> Back to Overview
                 </button>

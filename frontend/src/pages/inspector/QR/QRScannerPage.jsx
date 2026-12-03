@@ -21,11 +21,13 @@ const QRScannerPage = () => {
     const scannerRef = useRef(null);
     const startingPromiseRef = useRef(null);
     const isMountedRef = useRef(true);
+    const camerasRef = useRef([]);
 
     const getCameras = async () => {
         try {
             const devices = await Html5Qrcode.getCameras();
             if (devices && devices.length > 0 && isMountedRef.current) {
+                camerasRef.current = devices;
                 setCameras(devices);
                 setHasMultipleCameras(devices.length > 1);
             }
@@ -95,8 +97,9 @@ const QRScannerPage = () => {
                 aspectRatio: 1.0
             };
 
-            const cameraIdOrConfig = (cameras.length > 0 && cameras[cameraIdx])
-                ? cameras[cameraIdx].id
+            const activeCameras = camerasRef.current.length > 0 ? camerasRef.current : cameras;
+            const cameraIdOrConfig = (activeCameras.length > 0 && activeCameras[cameraIdx])
+                ? activeCameras[cameraIdx].id
                 : { facingMode: 'environment' };
 
             const startPromise = qr.start(
@@ -149,8 +152,9 @@ const QRScannerPage = () => {
     };
 
     const switchCamera = () => {
-        if (!hasMultipleCameras) return;
-        const nextIdx = (currentCameraIndex + 1) % cameras.length;
+        const activeCameras = camerasRef.current.length > 0 ? camerasRef.current : cameras;
+        if (activeCameras.length < 2) return;
+        const nextIdx = (currentCameraIndex + 1) % activeCameras.length;
         startCamera(nextIdx);
     };
 
@@ -195,18 +199,22 @@ const QRScannerPage = () => {
 
     const handleOpenLink = () => {
         if (!scannedResult) return;
-        let token = scannedResult;
-        if (/^https?:\/\//i.test(scannedResult)) {
+        let token = String(scannedResult).trim();
+        if (/^https?:\/\//i.test(token)) {
             try {
-                const url = new URL(scannedResult);
+                const url = new URL(token);
                 const pathParts = url.pathname.split('/').filter(p => p !== '');
-                token = pathParts[pathParts.length - 1];
+                token = pathParts[pathParts.length - 1] || '';
             } catch {
-                const parts = scannedResult.split('/').filter(p => p !== '');
-                token = parts[parts.length - 1];
+                const parts = token.split('/').filter(p => p !== '');
+                token = parts[parts.length - 1] || '';
             }
         }
-        navigate(`/inspector/verify/${token}/`);
+        if (!token) {
+            toast.error('Unrecognized QR code format. Please scan a valid FarmPass permit QR.');
+            return;
+        }
+        navigate(`/inspector/verify/${encodeURIComponent(token)}/`);
     };
 
     const handleScanAnother = () => {
@@ -275,7 +283,7 @@ const QRScannerPage = () => {
                         <h1 className="text-lg sm:text-xl font-black uppercase tracking-tight text-stone-900 leading-none">
                             QR Permit Scanner
                         </h1>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">
                             Checkpoint Verification
                         </span>
                     </div>
@@ -283,8 +291,10 @@ const QRScannerPage = () => {
 
                 {hasMultipleCameras && activeTab === 'camera' && isScanning && (
                     <button
+                        type="button"
                         onClick={switchCamera}
-                        className="h-11 px-3 flex items-center gap-1.5 text-xs font-bold text-stone-700 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition-colors border border-stone-200"
+                        aria-label="Switch Camera"
+                        className="h-11 px-3 flex items-center gap-1.5 text-xs font-bold text-stone-700 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition-colors border border-stone-200 cursor-pointer"
                         title="Switch Camera"
                     >
                         <RefreshCw size={15} />
@@ -296,10 +306,13 @@ const QRScannerPage = () => {
             {/* Main Area: Centered, fluid width */}
             <main className="flex-1 w-full max-w-md mx-auto px-4 py-4 sm:py-6 flex flex-col items-center gap-4">
                 {/* Mode Selector Tabs (min 44px touch targets) */}
-                <div className="w-full grid grid-cols-2 p-1 bg-stone-200/80 rounded-xl gap-1">
+                <div role="tablist" aria-label="Scanner input mode" className="w-full grid grid-cols-2 p-1 bg-stone-200/80 rounded-xl gap-1">
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'camera'}
                         onClick={() => switchTab('camera')}
-                        className={`h-11 flex items-center justify-center gap-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
+                        className={`h-11 flex items-center justify-center gap-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                             activeTab === 'camera'
                                 ? 'bg-white text-stone-900 shadow-xs'
                                 : 'text-stone-600 hover:text-stone-900'
@@ -309,8 +322,11 @@ const QRScannerPage = () => {
                         Live Camera
                     </button>
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'upload'}
                         onClick={() => switchTab('upload')}
-                        className={`h-11 flex items-center justify-center gap-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
+                        className={`h-11 flex items-center justify-center gap-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                             activeTab === 'upload'
                                 ? 'bg-white text-stone-900 shadow-xs'
                                 : 'text-stone-600 hover:text-stone-900'
@@ -383,11 +399,12 @@ const QRScannerPage = () => {
                                 </p>
                             </div>
                             <button
+                                type="button"
                                 onClick={() => {
                                     setScanError(null);
                                     if (activeTab === 'camera') startCamera(currentCameraIndex);
                                 }}
-                                className="h-11 px-5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-black uppercase tracking-widest rounded-lg transition-colors mt-2"
+                                className="h-11 px-5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-black uppercase tracking-widest rounded-lg transition-colors mt-2 cursor-pointer"
                             >
                                 Try Again
                             </button>
@@ -416,9 +433,10 @@ const QRScannerPage = () => {
                                 onChange={handleFileUpload}
                             />
                             <button
+                                type="button"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={isUploading}
-                                className="w-full h-13 bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white font-black text-xs uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50"
+                                className="w-full h-13 bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white font-black text-xs uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50 cursor-pointer"
                             >
                                 {isUploading ? (
                                     <>
@@ -450,7 +468,7 @@ const QRScannerPage = () => {
                             </div>
 
                             <div className="bg-stone-50 p-3 rounded-lg border border-stone-200/80">
-                                <span className="text-[9px] font-black uppercase tracking-wider text-stone-400 block mb-0.5">
+                                <span className="text-[9px] font-black uppercase tracking-wider text-stone-500 block mb-0.5">
                                     Payload / Token
                                 </span>
                                 <p className="text-xs font-mono font-bold text-stone-800 break-all leading-relaxed">
@@ -460,14 +478,16 @@ const QRScannerPage = () => {
 
                             <div className="flex flex-col sm:flex-row gap-2.5">
                                 <button
+                                    type="button"
                                     onClick={handleOpenLink}
-                                    className="flex-1 h-12 bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white font-black text-xs uppercase tracking-widest rounded-lg flex items-center justify-center gap-2 shadow-xs transition-all"
+                                    className="flex-1 h-12 bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white font-black text-xs uppercase tracking-widest rounded-lg flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
                                 >
                                     Verify Permit <ExternalLink size={15} />
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={handleScanAnother}
-                                    className="h-12 px-5 border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 font-bold text-xs uppercase tracking-wider rounded-lg transition-colors"
+                                    className="h-12 px-5 border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 font-bold text-xs uppercase tracking-wider rounded-lg transition-colors cursor-pointer"
                                 >
                                     Scan Another
                                 </button>
