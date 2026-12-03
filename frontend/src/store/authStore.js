@@ -72,6 +72,7 @@ const useAuthStore = create(
                                 verified_at: res.data.verified_at,
                                 first_name: res.data.first_name,
                                 last_name: res.data.last_name,
+                                phone_no: res.data.phone_no,
                             }
                         }));
                         return res.data;

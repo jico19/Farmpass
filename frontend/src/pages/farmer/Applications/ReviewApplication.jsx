@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CheckCircle, Eye } from "lucide-react";
+import { useState, useEffect } from "react";
+import { CheckCircle, Eye, Pencil, ArrowLeft, Check } from "lucide-react";
 import { useGetMaps } from '../../../hooks/useMaps';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
@@ -9,18 +9,32 @@ import FileViewerModal from '../../../components/ui/FileViewerModal';
 const DetailRow = ({ label, value }) => (
     <div className="flex flex-col sm:flex-row justify-between py-3 border-b border-stone-200 last:border-0 gap-1 sm:gap-4">
         <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">{label}</span>
-        <span className="text-sm font-bold text-stone-800 sm:text-right">{value || "—"}</span>
+        <span className="text-sm font-bold text-stone-800 sm:text-right break-words">{value || "—"}</span>
     </div>
+);
+
+const SectionEditButton = ({ onClick, disabled, label }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 hover:border-green-700/40 text-green-800 text-[11px] font-bold transition-colors disabled:opacity-50 btn-tactile"
+    >
+        <Pencil size={12} />
+        Edit
+    </button>
 );
 
 const DocRow = ({ label, field, watch, docData, user, setViewerDoc, optional = false }) => {
     const fileVal = watch(field);
-    
-    const isExisting = fileVal && fileVal.isExisting;
-    const isNewUpload = fileVal && (
+
+    const isExisting = Boolean(fileVal && fileVal.isExisting);
+    const isNewUpload = Boolean(fileVal && (
         (typeof FileList !== "undefined" && fileVal instanceof FileList && fileVal.length > 0) ||
         (Array.isArray(fileVal) && fileVal.length > 0)
-    );
+    ));
+    const uploadedFile = isNewUpload ? fileVal[0] : null;
 
     const isStandingDoc = ['handlers_license', 'transport_carrier_reg'].includes(field);
     const onFileDoc = docData?.documents?.find((d) => d.document_type === field);
@@ -28,24 +42,43 @@ const DocRow = ({ label, field, watch, docData, user, setViewerDoc, optional = f
         user?.verification_status === 'VERIFIED' || !!onFileDoc?.file
     );
 
+    const [blobEntry, setBlobEntry] = useState(null);
+
+    useEffect(() => {
+        if (!uploadedFile) return;
+        let url = null;
+        try {
+            url = URL.createObjectURL(uploadedFile);
+        } catch {
+            return;
+        }
+        const timer = setTimeout(() => {
+            setBlobEntry({ file: uploadedFile, url });
+        }, 0);
+        return () => {
+            clearTimeout(timer);
+            URL.revokeObjectURL(url);
+        };
+    }, [uploadedFile]);
+
+    const previewUrl = uploadedFile
+        ? (blobEntry?.file === uploadedFile ? blobEntry.url : null)
+        : isExisting
+            ? (fileVal?.url || null)
+            : isAutoAttached
+                ? (onFileDoc?.file || null)
+                : null;
+
     let fileName = "MISSING";
     let isMissing = false;
-    let previewUrl = null;
 
     if (isNewUpload) {
-        fileName = fileVal[0].name;
-        try {
-            previewUrl = URL.createObjectURL(fileVal[0]);
-        } catch {
-            // ignore preview URL creation error
-        }
+        fileName = uploadedFile.name;
     } else if (isExisting) {
         fileName = fileVal.name;
-        previewUrl = fileVal.url || null;
     } else if (isAutoAttached) {
         const rawFile = onFileDoc?.file ? onFileDoc.file.split('/').pop() : null;
         fileName = rawFile ? `Auto-Attached (${rawFile})` : "Auto-Attached (On File)";
-        previewUrl = onFileDoc?.file || null;
     } else if (optional) {
         fileName = "Not Required (Within Sariaya)";
         isMissing = false;
@@ -55,54 +88,74 @@ const DocRow = ({ label, field, watch, docData, user, setViewerDoc, optional = f
     }
 
     return (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between py-3 border-b border-stone-200 last:border-0 gap-2">
-            <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">{label}</span>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between py-3.5 border-b border-stone-200 last:border-0 gap-2.5">
+            <div className="flex items-center flex-wrap gap-2">
+                <span className="text-[11px] font-black uppercase tracking-wider text-stone-600">{label}</span>
                 {isAutoAttached && (
-                    <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-green-100 text-green-800 border border-green-200 tracking-wider">
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-green-50 text-green-800 border border-green-600/30 rounded-md tracking-wider">
                         Auto-Attached
                     </span>
                 )}
                 {isNewUpload && isStandingDoc && (
-                    <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-blue-100 text-blue-800 border border-blue-200 tracking-wider">
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-sky-50 text-sky-800 border border-sky-600/30 rounded-md tracking-wider">
                         Replaced
                     </span>
                 )}
                 {optional && !isNewUpload && !isExisting && (
-                    <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-stone-100 text-stone-600 border border-stone-200 tracking-wider">
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-stone-100 text-stone-600 border border-stone-200 rounded-md tracking-wider">
                         Optional
                     </span>
                 )}
             </div>
-            <div className="flex items-center gap-2 max-w-full">
-                <span className={`text-[10px] font-bold uppercase tracking-wider truncate max-w-[180px] sm:max-w-[280px] ${
-                    isMissing ? 'text-red-500 font-black' : (optional && !isNewUpload && !isExisting) ? 'text-stone-400 font-medium' : isAutoAttached ? 'text-green-800' : 'text-stone-800'
-                }`}>
+            <div className="flex items-center flex-wrap gap-2 max-w-full">
+                <span
+                    className={`text-xs font-semibold truncate max-w-[190px] sm:max-w-[240px] ${
+                        isMissing
+                            ? 'text-red-600 font-black uppercase'
+                            : (optional && !isNewUpload && !isExisting)
+                                ? 'text-stone-400 font-medium'
+                                : isAutoAttached
+                                    ? 'text-green-800'
+                                    : 'text-stone-800'
+                    }`}
+                    title={fileName}
+                >
                     {fileName}
                 </span>
                 {previewUrl && (
                     <button
                         type="button"
                         onClick={() => setViewerDoc({ url: previewUrl, title: label, subtitle: fileName })}
-                        className="text-stone-400 hover:text-stone-800 p-1 transition-colors"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-[11px] font-bold shadow-2xs transition-colors"
                         title={`Preview ${label}`}
                     >
-                        <Eye size={14} />
+                        <Eye size={13} />
+                        Preview
                     </button>
                 )}
-                <CheckCircle size={14} className={!isMissing ? (optional && !isNewUpload && !isExisting ? "text-stone-300" : "text-green-700") : "text-stone-200"} strokeWidth={2.5} />
+                <CheckCircle
+                    size={16}
+                    className={!isMissing ? (optional && !isNewUpload && !isExisting ? "text-stone-300" : "text-green-700") : "text-stone-200"}
+                    strokeWidth={2.5}
+                />
             </div>
         </div>
     );
 };
 
-const ReviewApplication = ({ watch, prevStep, isSubmitting, origins, isEndorsementRequired = true }) => {
+const ReviewApplication = ({
+    watch,
+    prevStep,
+    onEditStep,
+    isSubmitting,
+    origins,
+    isEndorsementRequired = true
+}) => {
     const { data: map } = useGetMaps();
     const { user } = useAuthStore();
     const formData = watch();
     const [viewerDoc, setViewerDoc] = useState(null);
 
-    // Fetch user standing documents to get file URLs and filenames if auto-attached
     const { data: docData } = useQuery({
         queryKey: ['farmer-documents'],
         queryFn: async () => {
@@ -112,64 +165,104 @@ const ReviewApplication = ({ watch, prevStep, isSubmitting, origins, isEndorseme
         enabled: !!user,
     });
 
+    const displayPurpose = formData.purpose === 'Other' && formData.other_purpose?.trim()
+        ? `Other — ${formData.other_purpose.trim()}`
+        : formData.purpose;
+
+    const grandTotal = origins.reduce((acc, o) => {
+        const count =
+            parseInt(formData[`inahin_${o.id}`] || 0, 10) +
+            parseInt(formData[`barako_${o.id}`] || 0, 10) +
+            parseInt(formData[`fattener_${o.id}`] || 0, 10) +
+            parseInt(formData[`grower_${o.id}`] || 0, 10) +
+            parseInt(formData[`bulaw_${o.id}`] || 0, 10) +
+            parseInt(formData[`starter_${o.id}`] || 0, 10);
+        return acc + (isNaN(count) ? 0 : count);
+    }, 0);
+
     return (
-        <div className="space-y-8">
+        <div className="space-y-6 sm:space-y-8 pb-24 sm:pb-0">
             <div className="border-b border-stone-200 pb-4">
                 <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Step 3</p>
-                <h2 className="text-lg font-bold text-stone-800 uppercase tracking-tight">Review & Send Request</h2>
-                <p className="text-xs text-stone-500 mt-1">Please check your details below. Make sure all your answers are correct before sending.</p>
+                <h2 className="text-base sm:text-lg font-black text-stone-800 uppercase tracking-tight">Review &amp; Send Request</h2>
+                <p className="text-xs text-stone-500 mt-1">Please check your details below. Make sure all your answers and photos are correct before sending.</p>
             </div>
 
             {/* Transport Details Card */}
-            <div className="bg-white p-3.5 sm:p-5 border border-stone-200 rounded-md space-y-3 sm:space-y-4">
-                <h3 className="text-xs font-black tracking-[0.2em] text-stone-800 uppercase border-b border-stone-200 pb-2">Transport Information</h3>
-                
+            <div className="bg-white p-4 sm:p-5 border border-stone-200 rounded-xl shadow-xs space-y-2">
+                <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">
+                    <h3 className="text-xs font-black tracking-[0.18em] text-stone-800 uppercase">Transport Information</h3>
+                    {onEditStep && (
+                        <SectionEditButton
+                            onClick={() => onEditStep(1)}
+                            disabled={isSubmitting}
+                            label="Edit transport information"
+                        />
+                    )}
+                </div>
+
                 <DetailRow label="Where are the pigs going? (Destination)" value={formData.destination} />
                 <DetailRow label="When will you travel? (Date)" value={formData.transport_date} />
-                <DetailRow label="Why are you transporting? (Purpose)" value={formData.purpose} />
+                <DetailRow label="Why are you transporting? (Purpose)" value={displayPurpose} />
             </div>
 
             {/* Swine Details Card */}
-            <div className="bg-white p-3.5 sm:p-5 border border-stone-200 rounded-md space-y-3 sm:space-y-4">
-                <h3 className="text-xs font-black tracking-[0.2em] text-stone-800 uppercase border-b border-stone-200 pb-2">Swine Quantities & Locations</h3>
-                
+            <div className="bg-white p-4 sm:p-5 border border-stone-200 rounded-xl shadow-xs space-y-4">
+                <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">
+                    <div className="flex items-center flex-wrap gap-2">
+                        <h3 className="text-xs font-black tracking-[0.18em] text-stone-800 uppercase">Swine Quantities &amp; Locations</h3>
+                        <span className="text-[10px] font-black uppercase tracking-wider bg-green-50 text-green-800 border border-green-600/30 px-2 py-0.5 rounded-md">
+                            {grandTotal} {grandTotal === 1 ? 'Pig' : 'Pigs'} Total
+                        </span>
+                    </div>
+                    {onEditStep && (
+                        <SectionEditButton
+                            onClick={() => onEditStep(1)}
+                            disabled={isSubmitting}
+                            label="Edit swine quantities and locations"
+                        />
+                    )}
+                </div>
+
                 {origins.map((o, index) => {
                     const barangayName = map?.find(m => String(m.id) === String(formData[`barangay_${o.id}`]))?.name || formData[`barangay_${o.id}`];
-                    const inahin = parseInt(formData[`inahin_${o.id}`] || 0);
-                    const barako = parseInt(formData[`barako_${o.id}`] || 0);
-                    const fattener = parseInt(formData[`fattener_${o.id}`] || 0);
-                    const grower = parseInt(formData[`grower_${o.id}`] || 0);
-                    const bulaw = parseInt(formData[`bulaw_${o.id}`] || 0);
-                    const starter = parseInt(formData[`starter_${o.id}`] || 0);
+                    const inahin = parseInt(formData[`inahin_${o.id}`] || 0, 10);
+                    const barako = parseInt(formData[`barako_${o.id}`] || 0, 10);
+                    const fattener = parseInt(formData[`fattener_${o.id}`] || 0, 10);
+                    const grower = parseInt(formData[`grower_${o.id}`] || 0, 10);
+                    const bulaw = parseInt(formData[`bulaw_${o.id}`] || 0, 10);
+                    const starter = parseInt(formData[`starter_${o.id}`] || 0, 10);
                     const total = inahin + barako + fattener + grower + bulaw + starter;
 
                     const sourceFarmer = formData[`source_farmer_name_${o.id}`];
                     const sourcePhone = formData[`source_phone_no_${o.id}`];
 
                     return (
-                        <div key={o.id} className="pb-3 border-b border-stone-200 last:border-0 last:pb-0 space-y-2">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-green-700">Origin #{index + 1}: Barangay {barangayName}</p>
-                            
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs py-2 px-3 bg-stone-50 border border-stone-100 rounded">
+                        <div key={o.id} className="pb-4 border-b border-stone-200 last:border-0 last:pb-0 space-y-2.5">
+                            <p className="text-xs font-black uppercase tracking-wider text-green-700">
+                                Origin #{index + 1}: Barangay {barangayName}
+                            </p>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs py-2.5 px-3.5 bg-stone-50 border border-stone-200/80 rounded-lg">
                                 <div>
-                                    <span className="text-[9px] font-black uppercase text-stone-400 tracking-wider block">Source Farmer / Farm</span>
+                                    <span className="text-[10px] font-black uppercase text-stone-400 tracking-wider block">Source Farmer / Farm</span>
                                     <span className="font-bold text-stone-800">{sourceFarmer || "—"}</span>
                                 </div>
                                 <div>
-                                    <span className="text-[9px] font-black uppercase text-stone-400 tracking-wider block">Farmer Mobile (SMS Alerts)</span>
+                                    <span className="text-[10px] font-black uppercase text-stone-400 tracking-wider block">Farmer Mobile (SMS Alerts)</span>
                                     <span className="font-bold text-stone-800">{sourcePhone || "—"}</span>
                                 </div>
                             </div>
 
-                            <DetailRow label="Total Swine" value={`${total} Pigs`} />
+                            <DetailRow label="Total Swine" value={`${total} ${total === 1 ? 'Pig' : 'Pigs'}`} />
                             {total > 0 && (
-                                <div className="pl-3 py-1.5 border-l-2 border-green-700 text-[10px] font-bold text-stone-500 uppercase tracking-widest space-y-1 bg-stone-50 p-2.5 rounded-r">
-                                    {inahin > 0 && <div>• Sow (Inahin): {inahin}</div>}
-                                    {barako > 0 && <div>• Boar (Barako): {barako}</div>}
-                                    {fattener > 0 && <div>• Fattener (Pampataba): {fattener}</div>}
-                                    {grower > 0 && <div>• Grower (Lumalaki): {grower}</div>}
-                                    {bulaw > 0 && <div>• Bulaw (Dumalaga): {bulaw}</div>}
-                                    {starter > 0 && <div>• Starter (Biik): {starter}</div>}
+                                <div className="pl-3.5 py-2 border-l-2 border-green-700 text-xs font-semibold text-stone-600 space-y-1 bg-stone-50 p-3 rounded-r-lg">
+                                    {inahin > 0 && <div>• Sow (Inahin): <span className="font-bold text-stone-800">{inahin}</span></div>}
+                                    {barako > 0 && <div>• Boar (Barako): <span className="font-bold text-stone-800">{barako}</span></div>}
+                                    {fattener > 0 && <div>• Fattener (Pampataba): <span className="font-bold text-stone-800">{fattener}</span></div>}
+                                    {grower > 0 && <div>• Grower (Lumalaki): <span className="font-bold text-stone-800">{grower}</span></div>}
+                                    {bulaw > 0 && <div>• Bulaw (Dumalaga): <span className="font-bold text-stone-800">{bulaw}</span></div>}
+                                    {starter > 0 && <div>• Starter (Biik): <span className="font-bold text-stone-800">{starter}</span></div>}
                                 </div>
                             )}
                         </div>
@@ -178,55 +271,94 @@ const ReviewApplication = ({ watch, prevStep, isSubmitting, origins, isEndorseme
             </div>
 
             {/* Attached Photos Card */}
-            <div className="bg-white p-3.5 sm:p-5 border border-stone-200 rounded-md space-y-3 sm:space-y-4">
-                <h3 className="text-xs font-black tracking-[0.2em] text-stone-800 uppercase border-b border-stone-200 pb-2">Attached Documents (Photos)</h3>
+            <div className="bg-white p-4 sm:p-5 border border-stone-200 rounded-xl shadow-xs space-y-2">
+                <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">
+                    <h3 className="text-xs font-black tracking-[0.18em] text-stone-800 uppercase">Attached Documents (Photos)</h3>
+                    {onEditStep && (
+                        <SectionEditButton
+                            onClick={() => onEditStep(2)}
+                            disabled={isSubmitting}
+                            label="Edit attached documents"
+                        />
+                    )}
+                </div>
+
                 <DocRow label="Handler's License" field="handlers_license" watch={watch} docData={docData} user={user} setViewerDoc={setViewerDoc} />
                 <DocRow label="Carrier Registration" field="transport_carrier_reg" watch={watch} docData={docData} user={user} setViewerDoc={setViewerDoc} />
-                {origins.map((o, index) => (
-                    <div key={o.id} className="space-y-1">
-                        <DocRow label={`CIS (Location #${index + 1})`} field={`origin_${o.id}_cis`} watch={watch} docData={docData} user={user} setViewerDoc={setViewerDoc} />
-                        <DocRow label={`Endorsement (Location #${index + 1})`} field={`origin_${o.id}_endorsement_cert`} watch={watch} docData={docData} user={user} setViewerDoc={setViewerDoc} optional={!isEndorsementRequired} />
-                    </div>
-                ))}
+                {origins.map((o, index) => {
+                    const barangayName = map?.find(m => String(m.id) === String(formData[`barangay_${o.id}`]))?.name;
+                    const locationLabel = barangayName ? `Brgy. ${barangayName}` : `Location #${index + 1}`;
+                    return (
+                        <div key={o.id}>
+                            <DocRow
+                                label={`CIS (${locationLabel})`}
+                                field={`origin_${o.id}_cis`}
+                                watch={watch}
+                                docData={docData}
+                                user={user}
+                                setViewerDoc={setViewerDoc}
+                            />
+                            <DocRow
+                                label={`Endorsement (${locationLabel})`}
+                                field={`origin_${o.id}_endorsement_cert`}
+                                watch={watch}
+                                docData={docData}
+                                user={user}
+                                setViewerDoc={setViewerDoc}
+                                optional={!isEndorsementRequired}
+                            />
+                        </div>
+                    );
+                })}
             </div>
 
             {/* Desktop Navigation Buttons */}
             <div className="hidden sm:flex justify-between pt-6 border-t border-stone-200 gap-4 mt-8">
-                <button 
-                    type="button" 
-                    className="border border-stone-200 bg-white hover:bg-stone-50 text-stone-600 px-6 sm:px-8 py-3 sm:py-3.5 text-xs font-black uppercase tracking-widest rounded-md transition-colors duration-100 ease-out" 
+                <button
+                    type="button"
+                    className="border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 px-6 py-3 text-xs font-bold uppercase tracking-wider rounded-lg shadow-2xs inline-flex items-center gap-2 transition-colors disabled:opacity-50 btn-tactile"
                     onClick={prevStep}
                     disabled={isSubmitting}
                 >
+                    <ArrowLeft size={15} />
                     Back
                 </button>
                 <button
                     type="submit"
-                    className="bg-green-700 hover:bg-green-600 text-white px-6 sm:px-8 py-3 sm:py-3.5 text-xs font-black uppercase tracking-widest rounded-md transition-colors duration-100 ease-out disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="bg-green-700 hover:bg-green-600 text-white px-7 py-3 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 btn-tactile"
                     disabled={isSubmitting}
                 >
-                    {isSubmitting && <span className="w-3 h-3 border-2 border-t-transparent border-white rounded-full animate-spin"></span>}
+                    {isSubmitting ? (
+                        <span className="w-3.5 h-3.5 border-2 border-t-transparent border-white rounded-full animate-spin" />
+                    ) : (
+                        <Check size={15} strokeWidth={3} />
+                    )}
                     {isSubmitting ? "SENDING..." : "SEND PERMIT REQUEST"}
                 </button>
             </div>
 
             {/* Sticky Mobile Navigation Bar */}
-            <div className="sm:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-stone-200 px-4 py-2.5 flex items-center justify-between z-40 shadow-lg">
+            <div className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-stone-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 z-40 shadow-lg">
                 <button
                     type="button"
                     onClick={prevStep}
                     disabled={isSubmitting}
-                    className="border border-stone-200 bg-white active:bg-stone-100 text-stone-700 text-xs font-bold uppercase tracking-wider px-4 py-2.5 rounded-md"
+                    className="border border-stone-200 bg-white active:bg-stone-100 text-stone-700 text-xs font-bold uppercase tracking-wider px-4 min-h-[44px] rounded-lg inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
+                    <ArrowLeft size={14} />
                     Back
                 </button>
                 <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="bg-green-700 active:bg-green-800 hover:bg-green-600 text-white font-bold uppercase tracking-wider text-xs px-5 py-2.5 rounded-md transition-colors flex items-center gap-2 shadow-sm"
+                    className="bg-green-700 active:bg-green-800 hover:bg-green-600 text-white font-black uppercase tracking-widest text-xs px-5 min-h-[44px] rounded-lg transition-colors inline-flex items-center gap-2 shadow-xs disabled:opacity-50 btn-tactile"
                 >
-                    {isSubmitting && <span className="w-3 h-3 border-2 border-t-transparent border-white rounded-full animate-spin"></span>}
-                    {isSubmitting ? "Sending..." : "Send Request ✓"}
+                    {isSubmitting ? (
+                        <span className="w-3.5 h-3.5 border-2 border-t-transparent border-white rounded-full animate-spin" />
+                    ) : (
+                        <Check size={14} strokeWidth={3} />
+                    )}
+                    {isSubmitting ? "Sending..." : "Send Request"}
                 </button>
             </div>
 
