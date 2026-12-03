@@ -107,17 +107,19 @@ const ConfirmationModal = ({
                         <h3 className="text-xs font-black text-stone-800 uppercase tracking-widest leading-none">{title}</h3>
                     </div>
                     <button 
+                        type="button"
                         onClick={onClose} 
                         disabled={activeIsSubmitting}
-                        className="ui-ghost text-stone-400 hover-only:hover:text-stone-600 transition-[color,opacity] disabled:opacity-50 p-1 rounded-md"
+                        aria-label="Close dialog"
+                        className="ui-ghost text-stone-500 hover-only:hover:text-stone-800 transition-[color,opacity] disabled:opacity-50 p-1 rounded-md"
                     >
-                        <X size={20} />
+                        <X size={20} aria-hidden="true" />
                     </button>
                 </div>
 
                 {/* Body */}
                 <div className="p-6 space-y-6">
-                    <div className="text-sm font-medium text-stone-600 leading-relaxed uppercase tracking-wider text-xs">
+                    <div className="text-sm font-medium text-stone-700 leading-relaxed">
                         {typeof message === 'string' ? (
                             <p>{message}</p>
                         ) : (

@@ -173,7 +173,7 @@ const DataTable = ({
                                 return (
                                     <div key={getColKey(col, colIndex)} className="pt-1">
                                         {label && (
-                                            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">
+                                            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-600 mb-1">
                                                 {label}
                                             </p>
                                         )}
@@ -187,7 +187,7 @@ const DataTable = ({
                                     key={getColKey(col, colIndex)}
                                     className="flex items-start justify-between gap-3 text-xs"
                                 >
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 shrink-0 pt-0.5">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600 shrink-0 pt-0.5">
                                         {label}
                                     </span>
                                     <div className="text-right text-stone-800 min-w-0">

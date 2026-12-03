@@ -50,12 +50,10 @@ const HogSurveyUploadModal = ({ isOpen, onClose }) => {
         });
     };
 
-    const handleFileChange = (event) => {
-        const selectedFile = event.target.files?.[0];
+    const processSelectedFile = (selectedFile) => {
         if (!selectedFile) return;
         if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
             toast.error('Please select a valid CSV file.');
-            event.target.value = '';
             return;
         }
         setFile(selectedFile);
@@ -63,11 +61,26 @@ const HogSurveyUploadModal = ({ isOpen, onClose }) => {
         runPreview(selectedFile);
     };
 
+    const handleFileChange = (event) => {
+        const selectedFile = event.target.files?.[0];
+        // Always reset input value so re-selecting a fixed CSV with the same filename triggers onChange
+        event.target.value = '';
+        processSelectedFile(selectedFile);
+    };
+
+    const handleDrop = (event) => {
+        event.preventDefault();
+        if (isPending) return;
+        const droppedFile = event.dataTransfer?.files?.[0];
+        processSelectedFile(droppedFile);
+    };
+
     const handleUpload = () => {
         if (file && preview?.valid) upload(file);
     };
 
     const handleClose = () => {
+        if (isPending) return;
         requestRef.current += 1;
         setFile(null);
         setPreview(null);
@@ -92,7 +105,11 @@ const HogSurveyUploadModal = ({ isOpen, onClose }) => {
     const canUpload = Boolean(file && preview?.valid && !isChecking && !isPending);
 
     return (
-        <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-stone-900/50 p-3 sm:p-4">
+        <div
+            aria-busy={isPending}
+            onClick={(e) => { if (e.target === e.currentTarget && !isPending) handleClose(); }}
+            className="fixed inset-0 z-[2000] flex items-center justify-center bg-stone-900/50 backdrop-blur-xs p-3 sm:p-4"
+        >
             <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl">
                 <div className="flex shrink-0 items-center justify-between border-b border-stone-200 bg-stone-50/50 px-4 py-4 sm:px-6">
                     <div className="flex items-center gap-3">
@@ -104,8 +121,9 @@ const HogSurveyUploadModal = ({ isOpen, onClose }) => {
                     <button
                         type="button"
                         onClick={handleClose}
+                        disabled={isPending}
                         aria-label="Close upload dialog"
-                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-green-700"
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-green-700 disabled:opacity-40"
                     >
                         <X size={20} aria-hidden="true" />
                     </button>
@@ -140,6 +158,8 @@ const HogSurveyUploadModal = ({ isOpen, onClose }) => {
                                 />
                                 <label
                                     htmlFor="csv-upload"
+                                    onDragOver={(e) => e.preventDefault()}
+                                    onDrop={handleDrop}
                                     className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-green-700 sm:p-8 ${
                                         file ? 'border-green-500 bg-green-50' : 'border-stone-200 bg-stone-50 hover:border-stone-300'
                                     } ${isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -300,7 +320,7 @@ const HogSurveyUploadModal = ({ isOpen, onClose }) => {
                             </button>
                         </>
                     ) : (
-                        <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
+                        <div role="status" className="flex flex-col items-center justify-center py-8 text-center space-y-4">
                             <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-green-100 bg-green-50">
                                 <CheckCircle2 size={32} className="text-green-600" aria-hidden="true" />
                             </div>
@@ -325,6 +345,7 @@ const HogSurveyUploadModal = ({ isOpen, onClose }) => {
                             )}
 
                             <button
+                                type="button"
                                 onClick={handleClose}
                                 className="mt-6 min-h-11 w-full rounded-lg border border-stone-200 bg-white py-3 text-[10px] font-black uppercase tracking-widest text-stone-600 shadow-2xs hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-green-700"
                             >

@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -179,17 +178,12 @@
   --ease-in-quart: cubic-bezier(0.895, 0.03, 0.685, 0.22);
 }
 @custom-variant hover-only (@media (hover: hover));
-/* FarmPass defaults to full motion independently of OS settings.
-   Reduced-motion fallbacks apply when the app's full-motion mode is absent. */
+/* Respect OS prefers-reduced-motion across both landing and portal surfaces (WCAG 2.3.3). */
 @custom-variant motion-safe {
   @media (prefers-reduced-motion: no-preference) { @slot; }
-  &:where(.landing-motion, .landing-motion *) { @slot; }
-  &:where(html[data-ui-motion="full"] *) { @slot; }
 }
 @custom-variant motion-reduce {
-  @media (prefers-reduced-motion: reduce) {
-    &:not(.landing-motion, .landing-motion *, html[data-ui-motion="full"] *) { @slot; }
-  }
+  @media (prefers-reduced-motion: reduce) { @slot; }
 }
 
 /* CSS owns lightweight hover/focus/press feedback only. */
@@ -504,34 +498,29 @@ html[data-ui-motion="full"] tbody tr:not(.landing-motion *) { transition: none; 
   transition: none !important;
 }
 
-/* Accessibility: Safe fallback when users prefer reduced motion */
+/* Accessibility: Respect OS prefers-reduced-motion universally (WCAG 2.3.3) */
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-ui-motion="full"]) *:not(.landing-motion, .landing-motion *),
-  html:not([data-ui-motion="full"]) *:not(.landing-motion, .landing-motion *)::before,
-  html:not([data-ui-motion="full"]) *:not(.landing-motion, .landing-motion *)::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  html:not([data-ui-motion="full"]) .btn-tactile:active:not(:disabled),
-  html:not([data-ui-motion="full"]) .card-interactive:hover,
-  html:not([data-ui-motion="full"]) .card-interactive:active {
+  .btn-tactile:active:not(:disabled),
+  .card-interactive:hover,
+  .card-interactive:active {
     transform: none !important;
     scale: 1 !important;
   }
+  .react-loading-skeleton::after {
+    animation: none !important;
+  }
 }
-
 
 /* Shared loading placeholders follow the FarmPass stone palette. */
 .react-loading-skeleton {
   --base-color: var(--color-stone-200);
   --highlight-color: var(--color-stone-100);
-}
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-ui-motion="full"]) .react-loading-skeleton::after { animation: none; }
-}
-/* Override the library's OS preference, preserving explicit per-skeleton opt-outs. */
-html[data-ui-motion="full"] .react-loading-skeleton {
-  --pseudo-element-display: block;
 }

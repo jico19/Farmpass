@@ -31,8 +31,9 @@ const AgriMapPage = () => {
     }, []);
 
     const { data: map, isError: mapError } = useGetMaps();
-    const { data: periodMetadata } = useGetHogSurveyPeriods();
+    const { data: periodMetadata, isPending: periodsLoading, isError: periodsError } = useGetHogSurveyPeriods();
     const filters = useMapFilters(periodMetadata);
+    const hasSurveyPeriods = Boolean(periodMetadata?.years?.length);
     const selectBarangay = (name) => {
         filters.setSelectedBarangay(name);
         if (name && !wideScreen) setDetailsOpen(true);
@@ -41,15 +42,16 @@ const AgriMapPage = () => {
 
     const {
         data: transportVolume = [],
-        isFetching: transportLoading,
+        isLoading: transportLoading,
+        isFetching: transportFetching,
         isError: transportError,
     } = useGetTransportVolume(filters.selectedYear, filters.selectedQuarter);
 
-    // Primary survey query (Target Year)
+    // Primary survey query (Target Year) — use isLoading (isPending && isFetching) so disabled queries never stick in loading
     const {
         data: survey,
         isFetching: surveyFetching,
-        isPending: surveyLoading,
+        isLoading: surveyLoading,
         isPlaceholderData: surveyPlaceholder,
         isError: surveyError,
     } = useGetHogSurvey(filters.selectedYear, filters.selectedQuarter);
@@ -58,7 +60,7 @@ const AgriMapPage = () => {
     const {
         data: compareSurvey,
         isFetching: compareSurveyFetching,
-        isPending: comparisonLoading,
+        isLoading: comparisonLoading,
         isPlaceholderData: comparisonPlaceholder,
         isError: comparisonError,
     } = useGetHogSurvey(filters.isCompareMode ? filters.baselineYear : null, filters.isCompareMode ? filters.selectedQuarter : null);
@@ -121,12 +123,15 @@ const AgriMapPage = () => {
     );
 
     const unavailableMessage = mapError ? 'Barangay boundaries could not be loaded. Refresh to try again.'
+        : periodsError ? 'Survey periods could not be loaded. Refresh to try again.'
+        : !periodsLoading && !hasSurveyPeriods ? 'No hog survey data uploaded yet. Use "Upload Survey" to add your first census.'
         : filters.activeMapLayer === 'transport'
-            ? transportLoading ? 'Updating permit outflows…' : transportError ? 'Permit outflows could not be loaded. Refresh to try again.' : !transportVolume.length ? 'No transport figures available for this period.' : null
+            ? transportError ? 'Permit outflows could not be loaded. Refresh to try again.' : (!transportLoading && !transportFetching && !transportVolume.length) ? 'No transport figures available for this period.' : null
             : surveyError ? 'Census could not be loaded. Refresh to try again.'
-                : isMapDataUpdating || surveyLoading || surveyPlaceholder ? 'Updating census…'
-                    : filters.activeMapLayer === 'growth' && (comparisonLoading || comparisonPlaceholder || comparisonError)
-                        ? comparisonError ? 'Comparison could not be loaded. Refresh to try again.' : 'Updating comparison…' : null;
+                : filters.activeMapLayer === 'growth' && comparisonError
+                    ? 'Comparison could not be loaded. Refresh to try again.' : null;
+
+    const showUpdatingPill = isMapDataUpdating || periodsLoading || surveyLoading || (filters.activeMapLayer === 'transport' && transportFetching) || (filters.activeMapLayer === 'growth' && comparisonLoading);
 
     return (
         <div className="flex-1 min-w-0 p-3 md:p-4 lg:p-5 space-y-3 bg-stone-100 min-h-full font-sans">
@@ -142,7 +147,7 @@ const AgriMapPage = () => {
             {/* Map-first workspace */}
             <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
                 <div className="flex min-w-0 flex-col bg-white rounded-xl border border-stone-200 relative h-[max(460px,68dvh)] xl:h-[max(540px,calc(100dvh-200px))] overflow-hidden shadow-xs">
-                    {(isMapDataUpdating || !wideScreen) && (
+                    {(showUpdatingPill || !wideScreen) && (
                         <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
                             {!wideScreen && (
                                 <button
@@ -153,7 +158,7 @@ const AgriMapPage = () => {
                                     <PanelRightOpen size={15} aria-hidden="true" /> View details
                                 </button>
                             )}
-                            {isMapDataUpdating && (
+                            {showUpdatingPill && !unavailableMessage && (
                                 <div role="status" className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-2 shadow-sm">
                                     <Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none text-green-700" />
                                     <span className="text-xs font-semibold text-stone-700">
@@ -214,7 +219,7 @@ const AgriMapPage = () => {
                 </div>
 
                 {wideScreen && (
-                    <aside aria-label="Census details" className="min-w-0 overflow-y-auto rounded-xl border border-stone-200 bg-white shadow-xs xl:h-[max(520px,calc(100dvh-210px))]">
+                    <aside aria-label="Census details" className="min-w-0 overflow-y-auto rounded-xl border border-stone-200 bg-white shadow-xs xl:h-[max(540px,calc(100dvh-200px))]">
                         {details}
                     </aside>
                 )}

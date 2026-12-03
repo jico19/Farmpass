@@ -191,8 +191,8 @@ const UploadDocument = ({
                 </button>
             </div>
 
-            {/* Sticky Mobile Navigation Bar */}
-            <div className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-stone-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 z-40 shadow-lg">
+            {/* Sticky Mobile Navigation Bar — sits above MobileNavbar (h-16) */}
+            <div className="sm:hidden fixed bottom-16 left-0 right-0 bg-white border-t border-stone-200 px-4 py-3 flex items-center justify-between gap-3 z-40 shadow-sm">
                 <button
                     type="button"
                     onClick={prevStep}
@@ -293,7 +293,7 @@ const FileUpload = ({ id, label, desc, register, errors, watch, setValue, isRequ
             <input
                 id={inputId}
                 type="file"
-                className="sr-only"
+                className="peer sr-only"
                 accept="image/jpeg,image/png,.jpg,.jpeg,.png"
                 {...register(id, {
                     validate: {
@@ -326,7 +326,7 @@ const FileUpload = ({ id, label, desc, register, errors, watch, setValue, isRequ
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`rounded-xl border-2 border-dashed transition-colors ${
+                className={`rounded-xl border-2 border-dashed transition-colors peer-focus-within:ring-2 peer-focus-visible:ring-2 peer-focus-visible:ring-green-700/40 peer-focus-visible:border-green-700 ${
                     isDragging
                         ? "border-green-700 bg-green-50"
                         : hasAnyFile

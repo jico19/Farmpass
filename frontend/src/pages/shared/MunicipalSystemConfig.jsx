@@ -11,12 +11,12 @@ import {
     CheckCircle2,
 } from 'lucide-react';
 
-const SettingField = ({ label, description, children }) => (
+const SettingField = ({ id, label, description, children }) => (
     <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 py-5 border-b border-stone-100 last:border-b-0">
         <div className="flex-1">
-            <p className="text-xs font-bold text-stone-800 tracking-wide">{label}</p>
+            <label htmlFor={id} className="block text-xs font-bold text-stone-800 tracking-wide">{label}</label>
             {description && (
-                <p className="text-xs text-stone-500 font-normal mt-1 leading-relaxed max-w-md">
+                <p className="text-xs text-stone-600 font-normal mt-1 leading-relaxed max-w-md">
                     {description}
                 </p>
             )}
@@ -46,6 +46,7 @@ const SectionCard = ({ icon: Icon, title, subtitle, children }) => (
  */
 const MunicipalSystemConfig = () => {
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [lastSaved, setLastSaved] = useState(null);
     const [config, setConfig] = useState({
@@ -61,28 +62,31 @@ const MunicipalSystemConfig = () => {
         parseFloat(config.local_transport_permit_fee || 0)
     );
 
-    useEffect(() => {
-        const fetchConfig = async () => {
-            setIsLoading(true);
-            try {
-                const res = await api.get('/municipal-config/');
-                if (res.data) {
-                    setConfig({
-                        vet_health_cert_fee: res.data.vet_health_cert_fee ?? 50.00,
-                        transport_pass_fee: res.data.transport_pass_fee ?? 50.00,
-                        local_transport_permit_fee: res.data.local_transport_permit_fee ?? 50.00,
-                        validity_days: res.data.validity_days ?? 3,
-                    });
-                    if (res.data.updated_at) {
-                        setLastSaved(new Date(res.data.updated_at));
-                    }
+    const fetchConfig = async () => {
+        setIsLoading(true);
+        setLoadError(false);
+        try {
+            const res = await api.get('/municipal-config/');
+            if (res.data) {
+                setConfig({
+                    vet_health_cert_fee: res.data.vet_health_cert_fee ?? 50.00,
+                    transport_pass_fee: res.data.transport_pass_fee ?? 50.00,
+                    local_transport_permit_fee: res.data.local_transport_permit_fee ?? 50.00,
+                    validity_days: res.data.validity_days ?? 3,
+                });
+                if (res.data.updated_at) {
+                    setLastSaved(new Date(res.data.updated_at));
                 }
-            } catch {
-                toast.error('Failed to load system settings.');
-            } finally {
-                setIsLoading(false);
             }
-        };
+        } catch {
+            setLoadError(true);
+            toast.error('Failed to load system settings.');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
         fetchConfig();
     }, []);
 
@@ -123,6 +127,18 @@ const MunicipalSystemConfig = () => {
     return (
         <form onSubmit={handleSave} className="space-y-6" aria-busy={isLoading}>
             {isLoading && <span role="status" className="sr-only">Loading municipal settings...</span>}
+            {loadError && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-xs text-red-800">
+                    <p className="font-semibold">Could not load live municipal settings. Saving is disabled until settings reload.</p>
+                    <button
+                        type="button"
+                        onClick={fetchConfig}
+                        className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider"
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
             {/* Status indicator if previously saved */}
             {lastSaved && (
                 <div className="flex items-center gap-1.5 text-xs text-stone-500">
@@ -138,52 +154,64 @@ const MunicipalSystemConfig = () => {
                 subtitle="Standard regulatory fees assessed during transport permit checkout"
             >
                 <SettingField
+                    id="vet-health-cert-fee"
                     label="Veterinary Health Certificate"
                     description="Standard fee for clinical inspection and issuance of official health certificate."
                 >
                     <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm font-bold select-none">₱</span>
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 text-sm font-bold select-none">₱</span>
                         <LoadingField loading={isLoading}><input
+                            id="vet-health-cert-fee"
                             type="number"
+                            required
                             min="0"
                             step="0.01"
+                            disabled={loadError}
                             value={config.vet_health_cert_fee}
                             onChange={(e) => handleChange('vet_health_cert_fee', e.target.value)}
-                            className="w-full h-10 pl-8 pr-3 bg-white border border-stone-200 text-sm font-semibold text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 rounded-lg shadow-2xs font-mono"
+                            className="w-full h-10 pl-8 pr-3 bg-white border border-stone-200 text-sm font-semibold text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 rounded-lg shadow-2xs font-mono disabled:bg-stone-50"
                         /></LoadingField>
                     </div>
                 </SettingField>
 
                 <SettingField
+                    id="transport-pass-fee"
                     label="Transport Pass"
                     description="Official municipality transport clearance fee per transit vehicle."
                 >
                     <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm font-bold select-none">₱</span>
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 text-sm font-bold select-none">₱</span>
                         <LoadingField loading={isLoading}><input
+                            id="transport-pass-fee"
                             type="number"
+                            required
                             min="0"
                             step="0.01"
+                            disabled={loadError}
                             value={config.transport_pass_fee}
                             onChange={(e) => handleChange('transport_pass_fee', e.target.value)}
-                            className="w-full h-10 pl-8 pr-3 bg-white border border-stone-200 text-sm font-semibold text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 rounded-lg shadow-2xs font-mono"
+                            className="w-full h-10 pl-8 pr-3 bg-white border border-stone-200 text-sm font-semibold text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 rounded-lg shadow-2xs font-mono disabled:bg-stone-50"
                         /></LoadingField>
                     </div>
                 </SettingField>
 
                 <SettingField
+                    id="local-transport-permit-fee"
                     label="Local Transport Permit"
                     description="Regulatory livestock transit fee under Sariaya Municipal Tax Ordinance."
                 >
                     <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm font-bold select-none">₱</span>
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 text-sm font-bold select-none">₱</span>
                         <LoadingField loading={isLoading}><input
+                            id="local-transport-permit-fee"
                             type="number"
+                            required
                             min="0"
                             step="0.01"
+                            disabled={loadError}
                             value={config.local_transport_permit_fee}
                             onChange={(e) => handleChange('local_transport_permit_fee', e.target.value)}
-                            className="w-full h-10 pl-8 pr-3 bg-white border border-stone-200 text-sm font-semibold text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 rounded-lg shadow-2xs font-mono"
+                            className="w-full h-10 pl-8 pr-3 bg-white border border-stone-200 text-sm font-semibold text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 rounded-lg shadow-2xs font-mono disabled:bg-stone-50"
                         /></LoadingField>
                     </div>
                 </SettingField>
@@ -207,19 +235,23 @@ const MunicipalSystemConfig = () => {
                 subtitle="Prescribed maximum lifespan of transport clearances before required re-inspection"
             >
                 <SettingField
+                    id="permit-validity-days"
                     label="Validity Duration"
                     description="Issued permits expire automatically after this number of days (minimum 1 day)."
                 >
                     <div className="flex items-center gap-2">
                         <LoadingField loading={isLoading}><input
+                            id="permit-validity-days"
                             type="number"
+                            required
                             min="1"
                             step="1"
+                            disabled={loadError}
                             value={config.validity_days}
                             onChange={(e) => handleChange('validity_days', e.target.value)}
-                            className="w-full h-10 px-3 bg-white border border-stone-200 text-sm font-semibold text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 rounded-lg shadow-2xs text-center font-mono"
+                            className="w-full h-10 px-3 bg-white border border-stone-200 text-sm font-semibold text-stone-900 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 rounded-lg shadow-2xs text-center font-mono disabled:bg-stone-50"
                         /></LoadingField>
-                        <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider shrink-0">days</span>
+                        <span className="text-xs font-semibold text-stone-600 uppercase tracking-wider shrink-0">days</span>
                     </div>
                 </SettingField>
             </SectionCard>
@@ -236,7 +268,7 @@ const MunicipalSystemConfig = () => {
             <div className="flex justify-end pb-8">
                 <button
                     type="submit"
-                    disabled={isLoading || isSaving}
+                    disabled={isLoading || isSaving || loadError}
                     className="btn-tactile bg-green-700 hover:bg-green-600 disabled:opacity-60 text-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-2 rounded-lg shadow-xs cursor-pointer"
                 >
                     {isSaving ? (

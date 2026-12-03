@@ -1,6 +1,6 @@
 import LoadingLayout from '../../../components/ui/LoadingLayout';
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Eye } from "lucide-react";
 import { useApplicationDetail, useOCRUpdate } from '../../../hooks/useApplications';
 import DocumentList from "../../../components/ui/DocumentList";
 import OCRModal from "./OCRModal";
@@ -24,15 +24,16 @@ const AgriPermitDetail = () => {
     const [ocrID, setOcrID] = useState(0)
     const [docID, setDocID] = useState(0)
     const [isIssuingPermit, setIsIssuingPermit] = useState(false)
+    const [isConfirming, setIsConfirming] = useState(false)
     const [confirmModal, setConfirmModal] = useState(null)
 
     const { id } = useParams();
     const navigate = useNavigate();
-    const { data: applicationData, isLoading, isError } = useApplicationDetail(id, {
+    const { data: applicationData, isLoading, isError, refetch } = useApplicationDetail(id, {
         refetchInterval: (query) => query.state.data?.mao_confirmed_at && !query.state.data?.mao_certificate_pdf ? 5000 : false,
     });
     const application = applicationData || {};
-    const { mutate: updateOCR } = useOCRUpdate();
+    const { mutateAsync: updateOCR, isPending: isUpdatingOCR } = useOCRUpdate();
     const query = useQueryClient()
     const reviewableDocs = (application?.all_documents || []).filter(d => d.file && !d.is_generated);
     const reviewedDocIds = reviewableDocs.filter(d => d.is_reviewed).map(d => d.id);
@@ -56,8 +57,24 @@ const AgriPermitDetail = () => {
 
     if (isError) return (
         <div className="max-w-4xl mx-auto p-8">
-            <div className="bg-red-50 border border-red-100 p-8 text-red-600 text-center font-black uppercase tracking-widest text-xs">
-                Could not load this permit. Please go back and try again.
+            <div role="alert" className="bg-red-50 border border-red-200 rounded-xl shadow-xs p-8 text-red-700 text-center space-y-3">
+                <p className="font-black uppercase tracking-widest text-xs">Could not load this permit. Please try again.</p>
+                <div className="flex items-center justify-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors cursor-pointer"
+                    >
+                        Try Again
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/agri/application/')}
+                        className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors cursor-pointer"
+                    >
+                        Back to List
+                    </button>
+                </div>
             </div>
         </div>
     );
@@ -99,16 +116,19 @@ const AgriPermitDetail = () => {
         setDocID(null)
     }
 
-    const handleUpdateOCR = (data) => {
-        updateOCR({ id: ocrID, data })
-        closeModal()
-        toast.success("Details updated successfully.")
+    const handleUpdateOCR = async (data) => {
+        try {
+            await updateOCR({ id: ocrID, data });
+            closeModal();
+        } catch {
+            // Error toast is handled by useOCRUpdate
+        }
     }
 
     const approveHandler = (data) => {
         if (unreviewedDocs.length > 0) {
             toast.error("Document Review Required", {
-                description: `Please review all ${reviewableDocs.length} attached documents before approving. (${unreviewedDocs.length} unreviewed document remaining)`
+                description: `Please review all ${reviewableDocs.length} attached documents before approving. (${unreviewedDocs.length} unreviewed ${unreviewedDocs.length === 1 ? 'document' : 'documents'} remaining)`
             });
             return Promise.reject(new Error("Unreviewed documents remaining"));
         }
@@ -129,6 +149,7 @@ const AgriPermitDetail = () => {
                 yesVariant: "success",
                 type: "success",
                 onYes: async () => {
+                    setIsConfirming(true);
                     try {
                         await api.post(`/application/${id}/approve/`, data);
                         query.invalidateQueries({ queryKey: ['application'] });
@@ -139,11 +160,13 @@ const AgriPermitDetail = () => {
                         });
                         resolve();
                     } catch (error) {
+                        const msg = error?.response?.data?.error || error?.response?.data?.detail || "Could not approve the request.";
                         toast.error("Action Failed", {
-                            description: "Could not approve the request."
+                            description: msg
                         });
                         reject(error);
                     } finally {
+                        setIsConfirming(false);
                         setConfirmModal(null);
                     }
                 },
@@ -164,6 +187,7 @@ const AgriPermitDetail = () => {
                 yesVariant: "danger",
                 type: "warning",
                 onYes: async () => {
+                    setIsConfirming(true);
                     try {
                         await api.post(`/application/${id}/reject/`, data);
                         query.invalidateQueries({ queryKey: ['application'] });
@@ -174,11 +198,13 @@ const AgriPermitDetail = () => {
                         });
                         resolve();
                     } catch (error) {
+                        const msg = error?.response?.data?.error || error?.response?.data?.detail || "Could not process the return.";
                         toast.error("Action Failed", {
-                            description: "Could not process the return."
+                            description: msg
                         });
                         reject(error);
                     } finally {
+                        setIsConfirming(false);
                         setConfirmModal(null);
                     }
                 },
@@ -239,6 +265,7 @@ const AgriPermitDetail = () => {
                     yesText={confirmModal?.yesText}
                     yesVariant={confirmModal?.yesVariant}
                     type={confirmModal?.type}
+                    isSubmitting={isConfirming || isIssuingPermit}
                 />
 
                 <OCRModal
@@ -246,6 +273,7 @@ const AgriPermitDetail = () => {
                     doc_id={docID}
                     onClose={closeModal}
                     onSubmit={handleUpdateOCR}
+                    isSubmitting={isUpdatingOCR}
                 />
 
                 <DocumentViewModal
@@ -258,8 +286,8 @@ const AgriPermitDetail = () => {
                 {/* Navigation */}
                 <button
                     type="button"
-                    onClick={() => navigate(-1)}
-                    className="inline-flex items-center gap-2 text-stone-500 text-xs font-semibold hover:text-emerald-700 transition-colors w-fit pb-1"
+                    onClick={() => navigate('/agri/application/')}
+                    className="inline-flex items-center gap-2 text-stone-600 text-xs font-semibold hover:text-green-700 transition-colors w-fit pb-1 cursor-pointer"
                 >
                     <ArrowLeft size={16} /> Return to Application List
                 </button>
@@ -272,7 +300,7 @@ const AgriPermitDetail = () => {
                     {application.origins && application.origins.length > 0 && (
                         <div className="border border-stone-200 bg-white p-6 space-y-4 rounded-xl shadow-xs">
                             <div className="space-y-1">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Origin Traceability</p>
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Origin Traceability</p>
                                 <h3 className="text-base font-bold text-stone-800 uppercase tracking-tight">
                                     Swine Source Farms & Locations
                                 </h3>
@@ -285,12 +313,12 @@ const AgriPermitDetail = () => {
                                                 Location #{idx + 1}: Barangay {orig.barangay_name}
                                             </span>
                                             {orig.source_farmer_name ? (
-                                                <p className="text-xs font-medium text-stone-500">
+                                                <p className="text-xs font-medium text-stone-600">
                                                     Source Farmer / Farm: <span className="font-semibold text-stone-800">{orig.source_farmer_name}</span>
                                                     {orig.source_phone_no ? ` • Contact: ${orig.source_phone_no}` : ''}
                                                 </p>
                                             ) : (
-                                                <p className="text-xs text-stone-400 italic">Source farmer not specified</p>
+                                                <p className="text-xs text-stone-500 italic">Source farmer not specified</p>
                                             )}
                                         </div>
                                         <span className="text-xs font-bold font-mono text-stone-800 bg-stone-50 px-3 py-1.5 border border-stone-200 rounded-md">
@@ -305,7 +333,7 @@ const AgriPermitDetail = () => {
                     <section className="space-y-6">
                         <div className="flex items-center gap-6">
                             <div className="space-y-1">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Step 1</p>
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Step 1</p>
                                 <h2 className="text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">Check Documents</h2>
                             </div>
                             <div className="h-[1px] flex-1 bg-stone-200"></div>
@@ -314,18 +342,20 @@ const AgriPermitDetail = () => {
                         {/* Document Verification Checklist Banner */}
                         <div className="bg-stone-50 border border-stone-200 p-4 sm:p-5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                             <div className="space-y-0.5">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">MAO Document Review Checklist</span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600 block">MAO Document Review Checklist</span>
                                 <span className="text-xs font-semibold text-stone-800">
                                     {reviewedDocIds.length} of {reviewableDocs.length} attached documents reviewed
                                 </span>
                             </div>
                             {reviewedDocIds.length === reviewableDocs.length && reviewableDocs.length > 0 ? (
-                                <span className="px-3 py-1 bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-semibold rounded-md w-fit">
-                                    ✓ All Documents Reviewed
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-green-50 border border-green-200/80 text-green-800 text-xs font-semibold rounded-md w-fit">
+                                    <CheckCircle2 size={14} aria-hidden="true" />
+                                    All Documents Reviewed
                                 </span>
                             ) : (
-                                <span className="px-3 py-1 bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-semibold rounded-md w-fit">
-                                    👁 Review All Attached Documents to Enable Approval Actions
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-semibold rounded-md w-fit">
+                                    <Eye size={14} aria-hidden="true" />
+                                    Review All Attached Documents to Enable Approval Actions
                                 </span>
                             )}
                         </div>

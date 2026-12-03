@@ -76,8 +76,8 @@ const AgriReportsPage = () => {
     };
 
     const downloadFile = async (url, filename, loadKey) => {
-        if (startDate > endDate) {
-            toast.error("Invalid Reporting Period", { description: "Start date cannot be after end date." });
+        if (!startDate || !endDate || startDate > endDate) {
+            toast.error("Invalid Reporting Period", { description: "Select a valid start and end date." });
             return;
         }
 
@@ -163,13 +163,14 @@ const AgriReportsPage = () => {
         },
     ], [dateTag]);
 
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
 
-    // Auto-open modal and sync dates when redirected from other modules (e.g. Payments page)
+    // Auto-open modal and sync dates once when redirected from other modules, then clear query params
     useEffect(() => {
         const targetReportId = searchParams.get('report');
         const paramStart = searchParams.get('startDate');
         const paramEnd = searchParams.get('endDate');
+        if (!targetReportId && !paramStart && !paramEnd) return;
 
         if (paramStart) setStartDate(paramStart);
         if (paramEnd) setEndDate(paramEnd);
@@ -182,7 +183,8 @@ const AgriReportsPage = () => {
                 setSelectedReportForDraft(matched);
             }
         }
-    }, [searchParams, reports]);
+        setSearchParams({}, { replace: true });
+    }, [searchParams, setSearchParams, reports]);
 
     return (
         <div className="p-4 md:p-8 space-y-8 bg-stone-50/40 min-h-full">
@@ -220,6 +222,7 @@ const AgriReportsPage = () => {
                                 <button
                                     key={preset.id}
                                     type="button"
+                                    aria-pressed={isActive}
                                     onClick={() => applyPreset(preset.id)}
                                     className={`btn-tactile px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
                                         isActive
@@ -271,10 +274,12 @@ const AgriReportsPage = () => {
                     </div>
                 </div>
 
-                {startDate > endDate && (
-                    <div className="flex items-center gap-2 text-red-600 text-xs font-medium pt-1">
-                        <AlertCircle size={15} />
-                        Start date cannot be after end date.
+                {(!startDate || !endDate || startDate > endDate) && (
+                    <div role="alert" className="flex items-center gap-2 text-red-600 text-xs font-medium pt-1">
+                        <AlertCircle size={15} aria-hidden="true" />
+                        {!startDate || !endDate
+                            ? 'Both start date and end date are required.'
+                            : 'Start date cannot be after end date.'}
                     </div>
                 )}
             </div>
@@ -284,7 +289,7 @@ const AgriReportsPage = () => {
                 {reports.map((report) => {
                     const isPdfLoading = loadingKey === `${report.id}-pdf`;
                     const isCsvLoading = loadingKey === `${report.id}-csv`;
-                    const isPeriodInvalid = startDate > endDate;
+                    const isPeriodInvalid = !startDate || !endDate || startDate > endDate;
 
                     return (
                         <div
@@ -327,20 +332,22 @@ const AgriReportsPage = () => {
                                 <div className={`grid ${report.hasCsv ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
                                     {report.hasCsv && (
                                         <button
+                                            type="button"
                                             id={`export-csv-${report.id}`}
                                             disabled={isCsvLoading || isPeriodInvalid}
                                             onClick={() => downloadFile(report.csvEndpoint, report.csvFilename, `${report.id}-csv`)}
                                             className="btn-tactile py-2 px-3 text-xs font-medium text-stone-700 bg-white hover:bg-stone-100 border border-stone-200 rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
                                         >
                                             {isCsvLoading ? (
-                                                <><Loader2 size={13} className="animate-spin text-stone-600" /> Exporting CSV...</>
+                                                <><Loader2 size={13} aria-hidden="true" className="animate-spin text-stone-600" /> Exporting CSV...</>
                                             ) : (
-                                                <><Download size={13} className="text-stone-500" /> Export CSV</>
+                                                <><Download size={13} aria-hidden="true" className="text-stone-500" /> Export CSV</>
                                             )}
                                         </button>
                                     )}
 
                                     <button
+                                        type="button"
                                         id={`export-pdf-${report.id}`}
                                         disabled={isPdfLoading || isPeriodInvalid}
                                         onClick={() => downloadFile(report.pdfEndpoint, report.pdfFilename, `${report.id}-pdf`)}

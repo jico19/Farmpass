@@ -3,6 +3,7 @@ import {
   X,
   CheckCircle2,
   Clock,
+  XCircle,
   Receipt,
   User,
   Phone,
@@ -28,20 +29,24 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
     transaction.raw_status === "CONFIRMED" ||
     transaction.payment_status?.toLowerCase() === "cleared" ||
     transaction.payment_status?.toLowerCase() === "success";
+  const isFailed =
+    transaction.raw_status === "FAILED" ||
+    transaction.payment_status?.toLowerCase() === "failed";
+  const remittedAmount = Number(transaction.amount || 0);
 
   const getMethodBadge = (method) => {
     const m = (method || "").toLowerCase();
     if (m === "online") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md">
-          <CreditCard size={13} className="text-emerald-700" /> Xendit Online
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-green-50 text-green-800 border border-green-200 rounded-md">
+          <CreditCard size={13} className="text-green-700" /> Xendit Online
         </span>
       );
     }
     if (m === "qrph") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md">
-          <QrCode size={13} className="text-emerald-700" /> QR Ph (Local Merchant)
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-green-50 text-green-800 border border-green-200 rounded-md">
+          <QrCode size={13} className="text-green-700" /> QR Ph (Local Merchant)
         </span>
       );
     }
@@ -52,10 +57,17 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
         </span>
       );
     }
+    if (m === "paymaya" || m === "maya") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-green-50 text-green-800 border border-green-200 rounded-md">
+          <CreditCard size={13} className="text-green-700" /> Maya E-Wallet
+        </span>
+      );
+    }
     if (m === "card") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-purple-50 text-purple-800 border border-purple-200 rounded-md">
-          <CreditCard size={13} className="text-purple-700" /> Debit / Credit Card
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-stone-100 text-stone-800 border border-stone-200 rounded-md">
+          <CreditCard size={13} className="text-stone-600" /> Debit / Credit Card
         </span>
       );
     }
@@ -127,10 +139,15 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
                   <CheckCircle2 size={15} className="text-green-700" />
                   Cleared & Remitted
                 </div>
+              ) : isFailed ? (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs font-bold uppercase tracking-wider">
+                  <XCircle size={15} className="text-red-600" />
+                  Payment Failed
+                </div>
               ) : (
                 <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold uppercase tracking-wider">
                   <Clock size={15} className="text-amber-700" />
-                  Payment Pending
+                  Waiting for Payment
                 </div>
               )}
             </div>
@@ -191,19 +208,17 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
             </div>
             <div className="divide-y divide-stone-100 p-3 text-xs">
               <div className="flex justify-between py-2 px-2">
-                <span className="text-stone-600">Livestock Transport Regulatory Fee (Base)</span>
-                <span className="font-mono font-semibold text-stone-900">₱100.00</span>
-              </div>
-              <div className="flex justify-between py-2 px-2">
-                <span className="text-stone-600">Biosecurity & Quarantine Inspection Surcharge</span>
+                <span className="text-stone-600">
+                  Livestock Transport Permit Fee (Sariaya Municipal Ordinance)
+                </span>
                 <span className="font-mono font-semibold text-stone-900">
-                  ₱{((transaction.amount || 150) - 100 > 0 ? transaction.amount - 100 : 50).toFixed(2)}
+                  ₱{remittedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
               <div className="flex justify-between py-3 px-2 bg-stone-50/70 border-t border-stone-200 rounded-b-lg font-bold">
                 <span className="text-xs font-bold text-stone-900">Total Remitted Amount</span>
                 <span className="text-base font-mono font-bold text-green-700">
-                  ₱{(transaction.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  ₱{remittedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>

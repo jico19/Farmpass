@@ -14,14 +14,17 @@ import {
     FilesIcon,
     FileText,
     Users,
+    FolderCheck,
+    Building2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import useAuthStore from "../../store/authStore";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import MobileNavbar from "./MobileNavbar";
-import { useGetSectionNotificationCounts, useMarkSectionRead } from "../../hooks/useNotifications";
+import { useGetSectionNotificationCounts, useGetUnreadNotificationCount, useMarkSectionRead } from "../../hooks/useNotifications";
 import NotificationBadge from "./NotificationBadge";
 import AnimatedSheet from '../motion/AnimatedSheet';
+import ConfirmationModal from './ConfirmationModal';
 
 // Standard navigation item for the sidebar.
 // Follows Design.MD: stone text, green active indicator on the right.
@@ -41,7 +44,7 @@ const SidebarItem = ({ icon: Icon, label, to, badgeCount = 0 }) => {
                     }`}
             >
                 <div className="relative">
-                    <Icon size={20} className={isActive ? "text-green-700" : "text-stone-400"} />
+                    <Icon size={20} aria-hidden="true" className={isActive ? "text-green-700" : "text-stone-500"} />
                     {badgeCount > 0 && <NotificationBadge count={badgeCount} dotOnly={true} />}
                 </div>
                 <span className={`text-sm tracking-tight ${isActive ? "font-bold" : "font-medium"}`}>{label}</span>
@@ -60,7 +63,7 @@ const SidebarItem = ({ icon: Icon, label, to, badgeCount = 0 }) => {
 const MenuSection = ({ title, children, isFirst = false }) => (
     <div className={isFirst ? "mt-1 mb-2" : "mt-6 mb-2"}>
         <div className="px-6 mb-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">
+            <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">
                 {title}
             </span>
         </div>
@@ -83,15 +86,15 @@ const NAVIGATION_CONFIG = {
             title: "Permit Services",
             items: [
                 { icon: FilePlus2, label: "Apply for Permit", to: "/farmer/application/create/" },
-                { icon: FilesIcon, label: "My Documents", to: "/farmer/documents/" },
+                { icon: FolderCheck, label: "My Documents", to: "/farmer/documents/" },
                 { icon: FilesIcon, label: "My Applications", to: "/farmer/application", badgeKey: "applications" },
             ],
         },
         {
             title: "Account",
             items: [
-                { icon: Bell, label: "Your Messages", to: "/farmer/notification/" },
-                { icon: Settings, label: "Your Settings", to: "/farmer/settings/", badgeKey: "farmers" },
+                { icon: Bell, label: "Notifications", to: "/farmer/notification/" },
+                { icon: Settings, label: "Settings", to: "/farmer/settings/", badgeKey: "farmers" },
             ],
         },
     ],
@@ -108,7 +111,7 @@ const NAVIGATION_CONFIG = {
             title: "Field & Registries",
             items: [
                 { icon: Users, label: "Farmers", to: "/agri/farmers/", badgeKey: "farmers" },
-                { icon: Users, label: "Barangay Officials", to: "/agri/barangay-officials/" },
+                { icon: Building2, label: "Barangay Officials", to: "/agri/barangay-officials/" },
                 { icon: Map, label: "Pig Density Map", to: "/agri/map/pig-density/" },
             ],
         },
@@ -138,7 +141,7 @@ const NAVIGATION_CONFIG = {
             title: "Field Operations",
             items: [
                 { icon: FileText, label: "Hog Surveys", to: "/barangay/hog-surveys/", badgeKey: "surveys" },
-                { icon: FileText, label: "CIS Generator", to: "/barangay/cis-generator/" },
+                { icon: FilePlus2, label: "CIS Generator", to: "/barangay/cis-generator/" },
             ],
         },
         {
@@ -200,7 +203,21 @@ const Sidebar = ({ children }) => {
     const navigate = useNavigate();
     const location = useLocation();
     const [drawerOpen, setDrawerOpen] = useState(false);
+    const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
     const triggerRef = useRef(null);
+
+    const handleConfirmLogout = async () => {
+        setIsLoggingOut(true);
+        try {
+            await logout();
+            setShowLogoutConfirm(false);
+            setDrawerOpen(false);
+            navigate('/');
+        } finally {
+            setIsLoggingOut(false);
+        }
+    };
 
     useEffect(() => {
         if (!drawerOpen) return;
@@ -216,6 +233,7 @@ const Sidebar = ({ children }) => {
 
     // Fetch unread notification counts per section for sidebar badges
     const { data: sectionCounts = {} } = useGetSectionNotificationCounts();
+    const { data: unreadTotal = 0 } = useGetUnreadNotificationCount();
     const { mutate: markSectionRead } = useMarkSectionRead();
 
     // Auto-clear unread notification indicator when visiting the respective section
@@ -272,22 +290,22 @@ const Sidebar = ({ children }) => {
     const navigationPanel = (
         <div className="flex h-full min-h-screen w-64 flex-col bg-white border-r border-stone-200">
             <div className="px-6 pt-8 pb-5 border-b border-stone-100">
-                <h1 className="text-xl font-black text-stone-900 flex items-center gap-1 leading-none tracking-tighter">
+                <p className="text-xl font-black text-stone-900 flex items-center gap-1 leading-none tracking-tighter">
                     Farm<span className="text-green-700">Pass</span>
-                </h1>
-                <p className="text-[11px] font-black text-stone-400 mt-1.5 tracking-widest uppercase">Municipal Service Portal</p>
+                </p>
+                <p className="text-[11px] font-black text-stone-500 mt-1.5 tracking-widest uppercase">Municipal Service Portal</p>
                 {user?.role && <div className="mt-3 flex items-center gap-2">
                     <span className="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-md bg-stone-100 text-stone-700 border border-stone-200">{user.role}</span>
-                    {user.barangay_name && <span className="text-[11px] text-stone-500 font-medium truncate" title={`Brgy. ${user.barangay_name}`}>Brgy. {user.barangay_name}</span>}
+                    {user.barangay_name && <span className="text-[11px] text-stone-600 font-medium truncate" title={`Brgy. ${user.barangay_name}`}>Brgy. {user.barangay_name}</span>}
                 </div>}
             </div>
-            <nav className="flex-1 overflow-y-auto py-2" onClick={event => {
+            <nav aria-label="Portal sections" className="flex-1 overflow-y-auto py-2" onClick={event => {
                 if (event.target.closest('a')) setDrawerOpen(false);
             }}>{renderNavigation()}</nav>
             <div className="p-4 border-t border-stone-100">
-                <button onClick={async () => { await logout(); navigate('/'); }}
-                    className="flex items-center w-full gap-3 px-4 py-3 text-xs font-black tracking-widest transition-colors rounded-lg text-stone-500 hover:bg-red-50 hover:text-red-600 uppercase">
-                    <LogOut size={16} /> Sign Out
+                <button type="button" onClick={() => setShowLogoutConfirm(true)}
+                    className="flex items-center w-full gap-3 px-4 py-3 text-xs font-black tracking-widest transition-colors rounded-lg text-stone-600 hover:bg-red-50 hover:text-red-600 uppercase">
+                    <LogOut size={16} aria-hidden="true" /> Log Out
                 </button>
             </div>
         </div>
@@ -301,8 +319,8 @@ const Sidebar = ({ children }) => {
                 {/* Mobile Header - Hidden for mobile-first roles */}
                 {!isMobileFirstRole && (
                     <header className="navbar lg:hidden bg-white border-b border-stone-100 px-4">
-                        <button type="button" ref={triggerRef} onClick={() => setDrawerOpen(true)} aria-label="Open navigation" aria-expanded={drawerOpen} aria-controls="portal-navigation" className="btn btn-ghost btn-square text-stone-900 rounded-none">
-                            <Menu size={24} />
+                        <button type="button" ref={triggerRef} onClick={() => setDrawerOpen(true)} aria-label="Open navigation" aria-expanded={drawerOpen} aria-controls="portal-navigation" className="btn btn-ghost btn-square text-stone-900 rounded-lg">
+                            <Menu size={24} aria-hidden="true" />
                         </button>
                         <div className="flex-1 ml-2 font-black text-green-700 tracking-tighter text-xl">
                             FarmPass
@@ -312,31 +330,33 @@ const Sidebar = ({ children }) => {
 
                 {/* Simplified Mobile Header for mobile-first roles (Branding + Notifications + Logout) */}
                 {isMobileFirstRole && (
-                    <header className="navbar lg:hidden bg-white border-b border-stone-100 px-6">
+                    <header className="navbar lg:hidden bg-white border-b border-stone-100 px-4 sm:px-6">
                         <div className="flex-1 font-black text-green-700 tracking-tighter text-xl">
                             FarmPass
                         </div>
 
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2">
                             {/* Notification Bell */}
                             <Link
                                 to={`/${user.role.toLowerCase()}/notification/`}
-                                className={`relative p-2 transition-colors ${location.pathname.includes('/notification/') ? 'text-green-700' : 'text-stone-400'
+                                aria-label={unreadTotal > 0 ? `Notifications (${unreadTotal} unread)` : 'Notifications'}
+                                className={`relative min-h-11 min-w-11 flex items-center justify-center rounded-lg transition-colors ${location.pathname.includes('/notification/') ? 'text-green-700 bg-green-50' : 'text-stone-600 hover:bg-stone-50'
                                     }`}
                             >
-                                <Bell size={20} />
+                                <span className="relative inline-flex">
+                                    <Bell size={20} aria-hidden="true" />
+                                    {unreadTotal > 0 && <NotificationBadge count={unreadTotal} dotOnly={true} />}
+                                </span>
                             </Link>
 
                             <button
-                                onClick={async () => {
-                                    await logout()
-                                    navigate('/')
-                                }}
-                                className="flex items-center gap-2 text-stone-400 hover:text-red-600 transition-colors"
+                                type="button"
+                                onClick={() => setShowLogoutConfirm(true)}
+                                className="min-h-11 px-2.5 rounded-lg flex items-center gap-1.5 text-stone-600 hover:text-red-600 hover:bg-red-50 transition-colors"
                                 title="Log Out"
                             >
                                 <span className="text-[10px] font-black uppercase tracking-widest">Log Out</span>
-                                <LogOut size={18} />
+                                <LogOut size={16} aria-hidden="true" />
                             </button>
                         </div>
                     </header>
@@ -359,6 +379,18 @@ const Sidebar = ({ children }) => {
                     {navigationPanel}
                 </div>
             </AnimatedSheet>
+
+            <ConfirmationModal
+                isOpen={showLogoutConfirm}
+                onClose={() => !isLoggingOut && setShowLogoutConfirm(false)}
+                onYes={handleConfirmLogout}
+                title="Log Out of FarmPass?"
+                message="Are you sure you want to end your current session?"
+                yesText="Log Out"
+                yesVariant="danger"
+                type="warning"
+                isSubmitting={isLoggingOut}
+            />
         </div>
     );
 };

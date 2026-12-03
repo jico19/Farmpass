@@ -43,7 +43,7 @@ const FarmerApplicationDashboard = () => {
     }, [searchInput]);
 
 
-    const { data, isLoading, isError, isFetching } = useApplication(limit, offset, statusFilter, searchQuery, {
+    const { data, isLoading, isError, isFetching, refetch } = useApplication(limit, offset, statusFilter, searchQuery, {
         refetchInterval: 15000 // Polling every 15s to update status smoothly
     });
     const { data: unfilteredData } = useApplication(1000, 0, undefined, undefined, {
@@ -59,23 +59,36 @@ const FarmerApplicationDashboard = () => {
         const allApps = unfilteredData?.results || [];
         return {
             total: unfilteredData?.count || 0,
-            active: allApps.filter(app => ['PAID', 'RELEASED'].includes(app.status) && !app.is_checked).length,
-            pending: allApps.filter(app => ['PAYMENT_PENDING', 'DRAFT'].includes(app.status)).length
+            active: allApps.filter(app => app.status === 'RELEASED' && !app.is_checked).length,
+            pending: allApps.filter(app => ['PAYMENT_PENDING', 'RESUBMISSION', 'OPV_REJECTED'].includes(app.status)).length
         };
     }, [unfilteredData]);
+
+    const handleStatusFilterChange = (nextStatus) => {
+        setStatusFilter(nextStatus);
+        setOffset(0);
+    };
 
     const clearFilters = () => {
         setSearchInput("");
         setStatusFilter("");
+        setOffset(0);
     };
 
     if (isError) {
         return (
-            <div className="p-8">
-                <div className="bg-red-50 border border-red-200 p-8 text-center rounded-none">
-                    <AlertCircle size={32} className="text-red-600 mx-auto mb-4" />
-                    <h3 className="text-sm font-black text-red-700 uppercase tracking-widest">We couldn't load your list</h3>
-                    <p className="text-xs font-medium text-red-600 mt-1">Please check your internet and refresh the page.</p>
+            <div className="p-4 md:p-8">
+                <div role="alert" className="bg-red-50 border border-red-200 p-8 text-center rounded-xl space-y-3 shadow-xs">
+                    <AlertCircle size={32} aria-hidden="true" className="text-red-600 mx-auto" />
+                    <h2 className="text-sm font-black text-red-700 uppercase tracking-widest">We couldn&apos;t load your list</h2>
+                    <p className="text-xs font-medium text-red-700">Please check your internet and try again.</p>
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors cursor-pointer"
+                    >
+                        Try Again
+                    </button>
                 </div>
             </div>
         );
@@ -85,12 +98,20 @@ const FarmerApplicationDashboard = () => {
         <div className="divide-y divide-stone-100">
             {items.map((app) => (
                 <div 
-                    key={app.id} 
-                    className="p-4 space-y-3 bg-white active:bg-stone-50 transition-colors cursor-pointer"
+                    key={app.id}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            navigate(`/farmer/application/detail/${app.id}`);
+                        }
+                    }}
+                    className="p-4 space-y-3 bg-white active:bg-stone-50 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-green-700"
                     onClick={() => navigate(`/farmer/application/detail/${app.id}`)}
                 >
                     <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono font-black text-stone-800 bg-stone-100 px-2 py-0.5 border border-stone-200">
+                        <span className="text-[10px] font-mono font-black text-stone-800 bg-stone-100 px-2 py-0.5 rounded-md border border-stone-200">
                             {app.application_id || `#${app.id}`}
                         </span>
                         <StatusBadge status={app.status} />
@@ -116,31 +137,35 @@ const FarmerApplicationDashboard = () => {
                     <div onClick={(e) => e.stopPropagation()} className="pt-1">
                         {app.status === 'PAYMENT_PENDING' ? (
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/payment/checkout/${app.id}`)}
-                                className="w-full py-2 bg-green-700 active:bg-green-800 text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 rounded-none"
+                                className="w-full py-2.5 bg-green-700 active:bg-green-800 text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 rounded-lg cursor-pointer"
                             >
                                 <HandCoins size={13} /> Pay Fee Now
                             </button>
                         ) : ['PAID', 'RELEASED'].includes(app.status) ? (
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/application/download/${app.id}`)}
-                                className="w-full py-2 bg-stone-800 active:bg-stone-900 text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 rounded-none"
+                                className="w-full py-2.5 bg-stone-800 active:bg-stone-900 text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 rounded-lg cursor-pointer"
                             >
                                 <Download size={13} /> Get Permit PDF
                             </button>
                         ) : ['RESUBMISSION', 'OPV_REJECTED'].includes(app.status) ? (
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/application/resubmit/${app.id}`)}
-                                className="w-full py-2 bg-amber-600 active:bg-amber-700 text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 rounded-none"
+                                className="w-full py-2.5 bg-amber-600 active:bg-amber-700 text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 rounded-lg cursor-pointer"
                             >
                                 Fix / Resubmit
                             </button>
                         ) : (
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/application/detail/${app.id}`)}
-                                className="w-full py-2 bg-stone-50 border border-stone-200 active:bg-stone-100 text-stone-700 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 rounded-none"
+                                className="w-full py-2.5 bg-stone-50 border border-stone-200 active:bg-stone-100 text-stone-700 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 rounded-lg cursor-pointer"
                             >
-                                <Eye size={13} /> View Details
+                                <Eye size={13} /> See Details
                             </button>
                         )}
                     </div>
@@ -154,7 +179,7 @@ const FarmerApplicationDashboard = () => {
             header: "Permit Info",
             render: (app) => (
                 <div className="flex flex-col gap-2">
-                    <span className="text-[10px] w-fit font-mono font-black text-stone-800 bg-stone-100 px-2 py-0.5 border border-stone-200">
+                    <span className="text-[10px] w-fit font-mono font-black text-stone-800 bg-stone-100 px-2 py-0.5 rounded-md border border-stone-200">
                         {app.application_id || `#${app.id}`}
                     </span>
                     <div className="flex items-center gap-2">
@@ -190,54 +215,61 @@ const FarmerApplicationDashboard = () => {
                     {app.status === 'PAYMENT_PENDING' ? (
                         <>
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/payment/checkout/${app.id}`)}
-                                className="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-[10px] font-black uppercase tracking-widest transition-colors rounded-none inline-flex items-center gap-1.5"
+                                className="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                             >
                                 <HandCoins size={12} /> Pay Fee
                             </button>
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/application/detail/${app.id}`)}
-                                className="px-3 py-1.5 border border-stone-200 hover:bg-stone-50 text-stone-700 text-[10px] font-black uppercase tracking-widest transition-colors rounded-none inline-flex items-center gap-1.5"
+                                className="px-3 py-1.5 border border-stone-200 hover:bg-stone-50 text-stone-700 text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                             >
-                                <Eye size={12} /> View
+                                <Eye size={12} /> See Details
                             </button>
                         </>
                     ) : ['PAID', 'RELEASED'].includes(app.status) ? (
                         <>
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/application/download/${app.id}`)}
-                                className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-white text-[10px] font-black uppercase tracking-widest transition-colors rounded-none inline-flex items-center gap-1.5"
+                                className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-white text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Download size={12} /> Get Permit
                             </button>
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/application/detail/${app.id}`)}
-                                className="px-3 py-1.5 border border-stone-200 hover:bg-stone-50 text-stone-700 text-[10px] font-black uppercase tracking-widest transition-colors rounded-none inline-flex items-center gap-1.5"
+                                className="px-3 py-1.5 border border-stone-200 hover:bg-stone-50 text-stone-700 text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                             >
-                                <Eye size={12} /> View
+                                <Eye size={12} /> See Details
                             </button>
                         </>
                     ) : ['RESUBMISSION', 'OPV_REJECTED'].includes(app.status) ? (
                         <>
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/application/resubmit/${app.id}`)}
-                                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black uppercase tracking-widest transition-colors rounded-none inline-flex items-center gap-1.5"
+                                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                             >
-                                Fix/Resubmit
+                                Fix / Resubmit
                             </button>
                             <button
+                                type="button"
                                 onClick={() => navigate(`/farmer/application/detail/${app.id}`)}
-                                className="px-3 py-1.5 border border-stone-200 hover:bg-stone-50 text-stone-700 text-[10px] font-black uppercase tracking-widest transition-colors rounded-none inline-flex items-center gap-1.5"
+                                className="px-3 py-1.5 border border-stone-200 hover:bg-stone-50 text-stone-700 text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                             >
-                                <Eye size={12} /> View
+                                <Eye size={12} /> See Details
                             </button>
                         </>
                     ) : (
                         <button
+                            type="button"
                             onClick={() => navigate(`/farmer/application/detail/${app.id}`)}
-                            className="px-3 py-1.5 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 text-[10px] font-black uppercase tracking-widest transition-colors rounded-none inline-flex items-center gap-1.5"
+                            className="px-3 py-1.5 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                            <Eye size={12} /> View Details
+                            <Eye size={12} /> See Details
                         </button>
                     )}
                 </div>
@@ -252,12 +284,12 @@ const FarmerApplicationDashboard = () => {
             {/* 1. Header Section with Quick Action */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 border-b border-stone-200 pb-4 sm:pb-6">
                 <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-stone-400 mb-0.5">Your Records</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 mb-0.5">Your Records</p>
                     <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-stone-800 uppercase tracking-tight">Your Permit Requests</h1>
                 </div>
                 <Link
                     to="/farmer/application/create"
-                    className="w-full sm:w-auto px-4 sm:px-5 py-2.5 sm:py-3 bg-green-700 hover:bg-green-600 active:bg-green-800 text-white text-[10px] font-black uppercase tracking-widest transition-colors rounded-md flex items-center justify-center gap-2"
+                    className="w-full sm:w-auto px-4 sm:px-5 py-2.5 sm:py-3 bg-green-700 hover:bg-green-600 active:bg-green-800 text-white text-[10px] font-black uppercase tracking-widest transition-colors rounded-lg shadow-xs flex items-center justify-center gap-2"
                 >
                     <Plus size={14} />
                     New Request
@@ -271,16 +303,18 @@ const FarmerApplicationDashboard = () => {
                     value={summary.total}
                     subtitle="Everything you've sent"
                     icon={FileText}
-                    colorClass={`bg-white text-stone-400 border-stone-200 ${statusFilter === '' ? 'ring-2 ring-stone-400' : ''}`}
-                    onClick={() => setStatusFilter('')}
+                    tone="neutral"
+                    active={statusFilter === ''}
+                    onClick={() => handleStatusFilterChange('')}
                 />
                 <KPICard
                     title="Ready Permits"
                     value={summary.active}
                     subtitle="Approved & active"
                     icon={CheckCircle}
-                    colorClass={`bg-green-50 text-green-700 border-green-200 ${statusFilter === 'RELEASED' ? 'ring-2 ring-green-600' : ''}`}
-                    onClick={() => setStatusFilter('RELEASED')}
+                    tone="success"
+                    active={statusFilter === 'RELEASED'}
+                    onClick={() => handleStatusFilterChange('RELEASED')}
                 />
                 <div className="col-span-2 md:col-span-1">
                     <KPICard
@@ -288,38 +322,41 @@ const FarmerApplicationDashboard = () => {
                         value={summary.pending}
                         subtitle="Needs action or pay"
                         icon={AlertCircle}
-                        colorClass={`bg-amber-50 text-amber-700 border-amber-200 ${statusFilter === 'PAYMENT_PENDING' ? 'ring-2 ring-amber-600' : ''}`}
-                        onClick={() => setStatusFilter('PAYMENT_PENDING')}
+                        tone="warning"
+                        active={statusFilter === 'PAYMENT_PENDING,RESUBMISSION,OPV_REJECTED'}
+                        onClick={() => handleStatusFilterChange('PAYMENT_PENDING,RESUBMISSION,OPV_REJECTED')}
                     />
                 </div>
             </div>
 
             {/* 3. Main Content Area */}
-            <div className="bg-white border border-stone-200 rounded-lg overflow-hidden">
+            <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xs">
 
                 {/* 3.1 Unified Toolbar */}
                 <div className="p-3 sm:p-4 bg-stone-50 border-b border-stone-200 flex flex-col sm:flex-row gap-3 justify-between items-center w-full">
                     <div className="relative w-full sm:w-80">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
+                        <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" size={16} />
                         <input
                             type="text"
+                            aria-label="Search permit requests"
                             placeholder="Search Permit ID..."
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
-                            className="w-full pl-10 pr-10 py-2 border border-stone-200 text-xs font-semibold bg-white focus:outline-none focus:border-stone-500 rounded-none placeholder:text-stone-300 transition-colors"
+                            className="w-full pl-10 pr-10 py-2 border border-stone-200 text-xs font-semibold bg-white focus:outline-none focus:border-green-700 rounded-lg placeholder:text-stone-400 transition-colors"
                         />
                         {isFetching && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-400"></span>
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-500"></span>
                         )}
                     </div>
 
                     <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                        <div className="flex items-center gap-2 px-3 py-2 bg-white border border-stone-200 flex-1 sm:flex-none">
-                            <Filter size={14} className="text-stone-400" />
+                        <div className="flex items-center gap-2 px-3 py-2 bg-white border border-stone-200 rounded-lg flex-1 sm:flex-none">
+                            <Filter size={14} aria-hidden="true" className="text-stone-500" />
                             <select
+                                aria-label="Filter by permit status"
                                 value={statusFilter}
-                                onChange={(e) => setStatusFilter(e.target.value)}
-                                className="text-xs font-black uppercase tracking-widest text-stone-600 bg-transparent focus:outline-none cursor-pointer w-full"
+                                onChange={(e) => handleStatusFilterChange(e.target.value)}
+                                className="text-xs font-black uppercase tracking-widest text-stone-700 bg-transparent focus:outline-none cursor-pointer w-full"
                             >
                                 <option value="">All Permits</option>
                                 <option value="DRAFT">Draft (Unsent)</option>
@@ -329,18 +366,20 @@ const FarmerApplicationDashboard = () => {
                                 <option value="MANUAL">Under Office Review</option>
                                 <option value="FORWARDED_TO_OPV">Under Vet Review</option>
                                 <option value="OPV_VALIDATED">Approved by Vet</option>
-                                <option value="OPV_REJECTED">Rejected by Vet</option>
+                                <option value="OPV_REJECTED">Not Approved by Vet</option>
                                 <option value="PAYMENT_PENDING">Awaiting Payment</option>
                                 <option value="RELEASED">Active / Released</option>
+                                <option value="CANCELLED">Cancelled Requests</option>
                             </select>
                         </div>
 
                         {(searchQuery || statusFilter !== "") && (
                             <button
+                                type="button"
                                 onClick={clearFilters}
-                                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-stone-400 hover:text-red-600 transition-colors"
+                                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-stone-600 hover:text-red-600 transition-colors"
                             >
-                                <X size={14} /> Clear
+                                <X size={14} aria-hidden="true" /> Clear
                             </button>
                         )}
                     </div>

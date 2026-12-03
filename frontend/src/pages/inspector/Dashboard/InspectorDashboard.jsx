@@ -19,18 +19,25 @@ import ChartTakeaway from '../../../components/ui/ChartTakeaway';
 import DataTable from '../../../components/ui/DataTable';
 
 const InspectorDashboard = () => {
-    const { data: metrics, isLoading, isError } = useGetInspectorDashboard();
+    const { data: metrics, isLoading, isError, refetch } = useGetInspectorDashboard();
     const { data: insightData, isLoading: isInsightLoading } = useGetDashboardInsights('Inspector');
 
     if (isError || (!isLoading && !metrics)) {
         return (
-            <div className="m-4 p-6 text-center bg-red-50 rounded-xl border border-red-200">
+            <div role="alert" className="m-4 p-6 text-center bg-red-50 rounded-xl border border-red-200 space-y-3">
                 <p className="text-xs font-black text-red-700 uppercase tracking-widest">
-                    Connection Error: Failed to sync Inspector logs.
+                    Could not load Inspector logs.
                 </p>
-                <p className="text-[11px] text-stone-500 font-medium mt-1">
-                    Please check your network connection and reload.
+                <p className="text-xs text-stone-600 font-medium">
+                    Please check your network connection and try again.
                 </p>
+                <button
+                    type="button"
+                    onClick={() => refetch()}
+                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
+                >
+                    Try Again
+                </button>
             </div>
         );
     }
@@ -56,7 +63,7 @@ const InspectorDashboard = () => {
                 </div>
                 <div className="flex items-center gap-2 self-stretch sm:self-auto">
                     <div className="bg-stone-50 border border-stone-200 px-3 py-2 rounded-lg text-left sm:text-right flex-1 sm:flex-initial">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-stone-400 block">Duty Date</span>
+                        <span className="text-[9px] font-black uppercase tracking-wider text-stone-500 block">Duty Date</span>
                         <span className="text-xs font-black text-stone-800 font-mono">
                             {new Date().toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </span>
@@ -86,8 +93,9 @@ const InspectorDashboard = () => {
                     </Link>
                     <Link
                         to="/inspector/history/"
-                        className="h-12 px-4 bg-green-800/80 hover:bg-green-850 text-white border border-green-600/40 font-bold text-xs uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 transition-colors"
+                        className="h-12 px-4 bg-green-800/80 hover:bg-green-900 text-white border border-green-600/40 font-bold text-xs uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 transition-colors"
                         title="View Scan Logs"
+                        aria-label="View Scan Logs"
                     >
                         <History size={16} />
                         <span className="hidden sm:inline">Logs</span>
@@ -124,7 +132,7 @@ const InspectorDashboard = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                 <div className="bg-white border border-stone-200 p-4 sm:p-6 rounded-xl shadow-xs">
                     <div className="mb-4 border-l-3 border-green-700 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-400 block">Activity Monitoring</span>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Activity Monitoring</span>
                         <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Recent Scan Trend</h2>
                     </div>
                     <div className="w-full overflow-hidden">
@@ -144,7 +152,7 @@ const InspectorDashboard = () => {
 
                 <div className="bg-white border border-stone-200 p-4 sm:p-6 rounded-xl shadow-xs">
                     <div className="mb-4 border-l-3 border-sky-600 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-400 block">Shift Optimization</span>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Shift Optimization</span>
                         <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Peak Checkpoint Hours</h2>
                     </div>
                     <div className="w-full overflow-hidden">
@@ -167,7 +175,7 @@ const InspectorDashboard = () => {
             <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-4 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                     <div className="border-l-3 border-green-700 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-400 block">Duty Ledger</span>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Duty Ledger</span>
                         <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Recent Cargo Inspections</h2>
                     </div>
                     <Link

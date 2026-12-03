@@ -22,11 +22,13 @@ const Pagination = ({ count, limit, offset, onPageChange }) => {
                 (i >= currentPage - delta && i <= currentPage + delta)
             ) {
                 pages.push(i);
-            } else if (i === currentPage - delta - 1 || i === currentPage + delta + 1) {
-                pages.push('...');
+            } else if (i === currentPage - delta - 1) {
+                pages.push('ellipsis-left');
+            } else if (i === currentPage + delta + 1) {
+                pages.push('ellipsis-right');
             }
         }
-        return [...new Set(pages)];
+        return pages;
     };
 
     return (
@@ -56,10 +58,10 @@ const Pagination = ({ count, limit, offset, onPageChange }) => {
                     <ChevronLeft size={16} />
                 </button>
 
-                {getPageNumbers().map((page, index) => (
-                    <React.Fragment key={index}>
-                        {page === '...' ? (
-                            <span className="h-8 px-2 flex items-center justify-center text-xs font-bold text-stone-400">
+                {getPageNumbers().map((page) => (
+                    <React.Fragment key={page}>
+                        {typeof page === 'string' ? (
+                            <span aria-hidden="true" className="h-8 px-2 flex items-center justify-center text-xs font-bold text-stone-500">
                                 <MoreHorizontal size={14} />
                             </span>
                         ) : (

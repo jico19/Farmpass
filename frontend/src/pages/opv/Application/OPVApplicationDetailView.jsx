@@ -23,7 +23,8 @@ const OPVApplicationDetail = () => {
     const navigate = useNavigate()
     const [selectedDocId, setSelectedDocId] = useState(null)
     const [confirmModal, setConfirmModal] = useState(null)
-    const { data: applicationData, isLoading, isError } = useApplicationDetail(id)
+    const [isActionPending, setIsActionPending] = useState(false)
+    const { data: applicationData, isLoading, isError, refetch } = useApplicationDetail(id)
     const application = applicationData || {};
     const query = useQueryClient()
 
@@ -32,10 +33,13 @@ const OPVApplicationDetail = () => {
 
     if (isError) return (
         <div className="max-w-5xl mx-auto p-4 md:p-12 min-h-full bg-white">
-            <div className="bg-red-50 border border-red-200 p-10 flex flex-col items-center text-center space-y-4 rounded-xl shadow-xs">
-                <h2 className="text-xl font-black text-red-700 uppercase tracking-tighter">Sync Failure</h2>
-                <p className="text-xs font-bold text-stone-500 uppercase tracking-widest leading-relaxed">Could not retrieve application details.</p>
-                <button onClick={() => navigate(-1)} className="bg-stone-800 hover:bg-stone-700 text-white px-8 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors">Back to Dashboard</button>
+            <div role="alert" className="bg-red-50 border border-red-200 p-10 flex flex-col items-center text-center space-y-4 rounded-xl shadow-xs">
+                <h1 className="text-xl font-black text-red-700 uppercase tracking-tight">Could Not Load Request</h1>
+                <p className="text-xs font-medium text-stone-600 leading-relaxed">We couldn&apos;t retrieve the permit request details. Check your connection and try again.</p>
+                <div className="flex items-center gap-3">
+                    <button type="button" onClick={() => refetch()} className="bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors">Try Again</button>
+                    <button type="button" onClick={() => navigate('/opv/application/')} className="bg-stone-800 hover:bg-stone-700 text-white px-6 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors">Back to List</button>
+                </div>
             </div>
         </div>
     );
@@ -50,6 +54,7 @@ const OPVApplicationDetail = () => {
                 yesVariant: "success",
                 type: "success",
                 onYes: async () => {
+                    setIsActionPending(true)
                     try {
                         const formData = new FormData()
                         formData.append('remarks', data.remarks)
@@ -67,12 +72,13 @@ const OPVApplicationDetail = () => {
                         })
                         resolve()
                     } catch (error) {
-                        const errMsg = error.response?.data?.error || "Could not complete the validation process."
+                        const errMsg = error.response?.data?.error || error.response?.data?.detail || "Could not complete the validation process."
                         toast.error("Validation Failed", {
                             description: errMsg
                         })
                         reject(error)
                     } finally {
+                        setIsActionPending(false)
                         setConfirmModal(null)
                     }
                 },
@@ -93,20 +99,24 @@ const OPVApplicationDetail = () => {
                 yesVariant: "danger",
                 type: "danger",
                 onYes: async () => {
+                    setIsActionPending(true)
                     try {
                         await api.post(`opv/${id}/reject/`, data)
                         query.invalidateQueries({ queryKey: ['application'] })
                         query.invalidateQueries({ queryKey: ['opv_metrics'] })
                         query.invalidateQueries({ queryKey: ['agri_metrics'] })
                         query.invalidateQueries({ queryKey: ['farmer_metrics'] })
-                        toast.success("Application Rejected", {
-                            description: "The application has been permanently rejected."
+                        toast.success("Application Not Approved", {
+                            description: "The application has been permanently marked as not approved."
                         })
                         resolve()
                     } catch (error) {
-                        toast.error("Action Failed")
+                        toast.error("Action Failed", {
+                            description: error.response?.data?.error || error.response?.data?.detail || "Could not complete this action."
+                        })
                         reject(error)
                     } finally {
+                        setIsActionPending(false)
                         setConfirmModal(null)
                     }
                 },
@@ -127,6 +137,7 @@ const OPVApplicationDetail = () => {
                 yesVariant: "warning",
                 type: "warning",
                 onYes: async () => {
+                    setIsActionPending(true)
                     try {
                         await api.post(`opv/${id}/resubmit/`, data)
                         query.invalidateQueries({ queryKey: ['application'] })
@@ -138,9 +149,12 @@ const OPVApplicationDetail = () => {
                         })
                         resolve()
                     } catch (error) {
-                        toast.error("Action Failed")
+                        toast.error("Action Failed", {
+                            description: error.response?.data?.error || error.response?.data?.detail || "Could not return this request."
+                        })
                         reject(error)
                     } finally {
+                        setIsActionPending(false)
                         setConfirmModal(null)
                     }
                 },
@@ -168,6 +182,7 @@ const OPVApplicationDetail = () => {
                     yesText={confirmModal?.yesText}
                     yesVariant={confirmModal?.yesVariant}
                     type={confirmModal?.type}
+                    isSubmitting={isActionPending}
                 />
 
                 <DocumentViewModal 
@@ -179,10 +194,10 @@ const OPVApplicationDetail = () => {
                 {/* Navigation */}
                 <button
                     type="button"
-                    onClick={() => navigate(-1)}
-                    className="inline-flex items-center gap-2 text-stone-500 text-xs font-semibold hover:text-emerald-700 transition-colors w-fit pb-1"
+                    onClick={() => navigate('/opv/application/')}
+                    className="inline-flex items-center gap-2 text-stone-600 text-xs font-semibold hover:text-green-700 transition-colors w-fit pb-1"
                 >
-                    <ArrowLeft size={16} /> Return to Application List
+                    <ArrowLeft size={16} aria-hidden="true" /> Return to Application List
                 </button>
 
                 <div className="space-y-8">

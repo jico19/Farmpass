@@ -65,8 +65,8 @@ const ApplicationTracker = ({ status }) => {
         <div className="relative bg-white border border-stone-200 p-5 sm:p-6 space-y-4 rounded-xl shadow-xs">
             {isLoading && <div aria-hidden="true" className="absolute inset-0 z-10 bg-white p-5 sm:p-6 rounded-xl"><Skeleton height="100%" containerClassName="block h-full leading-none" /></div>}
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Application Progress</span>
-                <span className="text-xs font-semibold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200/80">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600">Application Progress</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-green-800 bg-green-50 px-2.5 py-1 rounded-md border border-green-200/80">
                     Stage {currentStageIndex + 1} of 7: {STAGES[currentStageIndex]?.title || 'Processing'}
                 </span>
             </div>
@@ -94,11 +94,11 @@ const ApplicationTracker = ({ status }) => {
                                 ${isCompleted 
                                     ? 'bg-green-700 border-green-700 text-white shadow-2xs' 
                                     : isCurrent 
-                                        ? 'bg-amber-500 border-amber-500 text-white shadow-xs ring-2 ring-amber-500/30 ring-offset-2' 
-                                        : 'bg-white border-stone-200 text-stone-400'}`}
+                                        ? 'bg-amber-100 border-amber-500 text-amber-900 shadow-xs ring-2 ring-amber-500/30 ring-offset-2' 
+                                        : 'bg-white border-stone-200 text-stone-500'}`}
                             >
                                 {isCompleted ? (
-                                    <CheckCircle2 size={16} />
+                                    <CheckCircle2 size={16} aria-hidden="true" />
                                 ) : (
                                     idx + 1
                                 )}
@@ -106,12 +106,12 @@ const ApplicationTracker = ({ status }) => {
 
                             {/* Label & Description */}
                             <div className="space-y-0.5">
-                                <h4 className={`text-[10px] font-black uppercase tracking-wider transition-colors duration-150 ${
-                                    isCurrent ? 'text-amber-700 font-extrabold' : isCompleted ? 'text-green-800 font-bold' : 'text-stone-400'
+                                <p className={`text-[10px] font-black uppercase tracking-wider transition-colors duration-150 ${
+                                    isCurrent ? 'text-amber-800 font-extrabold' : isCompleted ? 'text-green-800 font-bold' : 'text-stone-600'
                                 }`}>
                                     {stage.title}
-                                </h4>
-                                <p className="text-[9px] font-medium text-stone-400 leading-tight hidden lg:block">
+                                </p>
+                                <p className="text-[10px] font-medium text-stone-500 leading-tight hidden lg:block">
                                     {stage.desc}
                                 </p>
                             </div>

@@ -72,14 +72,14 @@ const DownloadCard = ({ title, description, url, fileName, icon: Icon, isPrimary
 
     return (
         <>
-            <div aria-disabled={isLoading || undefined} className={`ui-card border rounded-none p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 ${
+            <div aria-disabled={isLoading || undefined} className={`ui-card border rounded-xl shadow-xs p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 ${
                 isPrimary 
                 ? 'border-green-600 bg-green-50/30' 
                 : 'border-stone-200 bg-white'
             }`}>
                 <div className="flex gap-4 items-start">
-                    <div className={`ui-card-icon p-3 shrink-0 rounded-none ${
-                        isPrimary ? 'bg-green-700 text-white' : 'bg-stone-100 text-stone-400'
+                    <div className={`ui-card-icon p-3 shrink-0 rounded-lg ${
+                        isPrimary ? 'bg-green-700 text-white' : 'bg-stone-100 text-stone-600'
                     }`}>
                         <Icon size={20} />
                     </div>
@@ -87,7 +87,7 @@ const DownloadCard = ({ title, description, url, fileName, icon: Icon, isPrimary
                         <h3 className="text-sm font-black uppercase tracking-tight text-stone-800">
                             {title}
                         </h3>
-                        <p className="text-xs text-stone-500 font-medium max-w-sm leading-relaxed">
+                        <p className="text-xs text-stone-600 font-medium max-w-sm leading-relaxed">
                             {description}
                         </p>
                     </div>
@@ -95,7 +95,7 @@ const DownloadCard = ({ title, description, url, fileName, icon: Icon, isPrimary
 
                 <div className="flex flex-wrap gap-2 w-full md:w-auto" inert={isLoading ? true : undefined}>
                     {!url && isGenerating && !isLoading ? (
-                        <span role="status" className="inline-flex items-center gap-2 border border-amber-200 bg-amber-50 text-amber-800 font-bold text-[10px] uppercase tracking-widest px-4 py-2 rounded-none">
+                        <span role="status" className="inline-flex items-center gap-2 border border-amber-200 bg-amber-50 text-amber-800 font-bold text-[10px] uppercase tracking-widest px-4 py-2 rounded-md">
                             <Loader2 size={14} className="animate-spin" />
                             Generating PDF…
                         </span>
@@ -105,7 +105,7 @@ const DownloadCard = ({ title, description, url, fileName, icon: Icon, isPrimary
                                 type="button"
                                 onClick={handlePreview}
                                 disabled={isLoading}
-                                className="relative flex-1 md:flex-none inline-flex items-center justify-center gap-2 border border-stone-200 bg-white text-stone-600 font-medium text-[10px] uppercase tracking-widest px-4 py-2 rounded-none hover:bg-stone-100 transition-colors cursor-pointer"
+                                className="relative flex-1 md:flex-none inline-flex items-center justify-center gap-2 border border-stone-200 bg-white text-stone-700 font-medium text-[10px] uppercase tracking-widest px-4 py-2 rounded-lg shadow-2xs hover:bg-stone-100 transition-colors cursor-pointer"
                             >
                                 {isLoading && <span aria-hidden="true" className="absolute inset-0"><Skeleton height="100%" containerClassName="block h-full leading-none" /></span>}
                                 {isPdf ? <ExternalLink size={14} className="text-green-700" /> : <Eye size={14} className="text-green-700" />}
@@ -115,7 +115,7 @@ const DownloadCard = ({ title, description, url, fileName, icon: Icon, isPrimary
                                 type="button"
                                 onClick={handleDownload}
                                 disabled={isLoading || isDownloading}
-                                className={`relative flex-1 md:flex-none inline-flex items-center justify-center gap-2 font-black uppercase tracking-widest text-[10px] px-6 py-2 rounded-none transition-colors cursor-pointer disabled:opacity-60 ${
+                                className={`relative flex-1 md:flex-none inline-flex items-center justify-center gap-2 font-black uppercase tracking-widest text-[10px] px-6 py-2 rounded-lg shadow-xs transition-colors cursor-pointer disabled:opacity-60 ${
                                     isPrimary 
                                     ? 'bg-green-700 text-white hover:bg-green-600' 
                                     : 'bg-stone-800 text-white hover:bg-stone-700'

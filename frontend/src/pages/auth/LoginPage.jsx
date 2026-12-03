@@ -56,6 +56,13 @@ const LoginPage = () => {
     const [resetCooldown, setResetCooldown] = useState(0);
     const [resetSent, setResetSent] = useState(false);
 
+    const closeResetModal = () => {
+        if (isSendingReset) return;
+        setShowReset(false);
+        setResetSent(false);
+        setResetEmail("");
+    };
+
     const requestPasswordReset = async (event) => {
         event.preventDefault();
         setIsSendingReset(true);
@@ -65,7 +72,11 @@ const LoginPage = () => {
             setResetSent(true);
             setResetCooldown(60);
         } catch (error) {
-            const detail = error.response?.data?.detail || error.response?.data?.email?.[0] || "Could not send the reset email. Please try again.";
+            const detail =
+                error.response?.data?.detail ||
+                error.response?.data?.error ||
+                error.response?.data?.email?.[0] ||
+                "Could not send the reset email. Please try again.";
             toast.error("Reset Request Failed", { description: detail });
         } finally {
             setIsSendingReset(false);
@@ -186,7 +197,7 @@ const LoginPage = () => {
             </div>
 
             {/* Right Side: Interactive Login Card */}
-            <div className="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 md:p-12 overflow-y-auto">
+            <main className="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 md:p-12 overflow-y-auto">
                 <div className="w-full max-w-md my-6 space-y-3">
                     <Link
                         to="/"
@@ -241,17 +252,18 @@ const LoginPage = () => {
 
                     {/* Global Error Banner */}
                     {apiError && throttleWait <= 0 && (
-                        <div className="bg-red-50 border-l-4 border-red-600 border border-stone-200 p-3.5 flex items-start gap-3 rounded-lg">
+                        <div role="alert" className="bg-red-50 border-l-4 border-red-600 border border-stone-200 p-3.5 flex items-start gap-3 rounded-lg">
                             <AlertCircle className="text-red-600 mt-0.5 flex-shrink-0" size={16} />
                             <div className="flex-1 text-xs">
-                                <p className="font-bold text-red-700 uppercase tracking-wide text-[11px] mb-0.5">Authentication Failed</p>
+                                <p className="font-bold text-red-700 uppercase tracking-wide text-[11px] mb-0.5">Log In Failed</p>
                                 <p className="text-stone-600 leading-relaxed">{apiError}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setApiError(null)}
-                                className="text-stone-400 hover:text-stone-800 p-0.5 cursor-pointer"
+                                className="text-stone-500 hover:text-stone-800 p-0.5 cursor-pointer"
                                 title="Dismiss error"
+                                aria-label="Dismiss error"
                             >
                                 <X size={15} />
                             </button>
@@ -262,12 +274,13 @@ const LoginPage = () => {
                     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                         {/* Username Field */}
                         <div className="space-y-1">
-                            <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
+                            <label htmlFor="login-username" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
                                 Username
                             </label>
                             <div className="relative">
                                 <User className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                                 <input
+                                    id="login-username"
                                     type="text"
                                     autoComplete="username"
                                     disabled={throttleWait > 0}
@@ -292,8 +305,9 @@ const LoginPage = () => {
                                             setValue("username", "");
                                             setUsernameVal("");
                                         }}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-800 p-0.5 cursor-pointer"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-800 p-0.5 cursor-pointer rounded focus-visible:ring-2 focus-visible:ring-green-700/40"
                                         title="Clear username"
+                                        aria-label="Clear username"
                                     >
                                         <X size={14} />
                                     </button>
@@ -306,12 +320,13 @@ const LoginPage = () => {
 
                         {/* Password Field */}
                         <div className="space-y-1">
-                            <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
+                            <label htmlFor="login-password" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">
                                 Password
                             </label>
                             <div className="relative">
                                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
                                 <input
+                                    id="login-password"
                                     type={showPassword ? "text" : "password"}
                                     autoComplete="current-password"
                                     disabled={throttleWait > 0}
@@ -330,8 +345,9 @@ const LoginPage = () => {
                                     type="button"
                                     disabled={throttleWait > 0}
                                     onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-800 p-0.5 focus:outline-none disabled:opacity-50 cursor-pointer"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-800 p-0.5 rounded focus-visible:ring-2 focus-visible:ring-green-700/40 disabled:opacity-50 cursor-pointer"
                                     title={showPassword ? "Hide password" : "Show password"}
+                                    aria-label={showPassword ? "Hide password" : "Show password"}
                                 >
                                     {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                                 </button>
@@ -388,8 +404,8 @@ const LoginPage = () => {
 
                 </AnimatedEntrance>
                 </div>
-            </div>
-            <AnimatedDialog open={showReset} onDismiss={() => { if (!isSendingReset) setShowReset(false); }}>
+            </main>
+            <AnimatedDialog open={showReset} onDismiss={closeResetModal}>
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4">
                     <form onSubmit={requestPasswordReset} className="w-full max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-xl">
                         <div className="mb-5 flex items-start justify-between gap-4">
@@ -397,14 +413,14 @@ const LoginPage = () => {
                                 <h2 className="font-black text-stone-900">Reset Password</h2>
                                 <p className="mt-1 text-xs text-stone-600">Enter the email registered to your FarmPass account.</p>
                             </div>
-                            <button type="button" onClick={() => setShowReset(false)} className="text-stone-400 hover:text-stone-700 cursor-pointer" aria-label="Close reset password dialog">
+                            <button type="button" onClick={closeResetModal} disabled={isSendingReset} className="text-stone-500 hover:text-stone-700 cursor-pointer disabled:opacity-50" aria-label="Close reset password dialog">
                                 <X size={18} />
                             </button>
                         </div>
-                        <label className="block text-[10px] font-black uppercase tracking-widest text-stone-600">Email Address</label>
+                        <label htmlFor="reset-email" className="block text-[10px] font-black uppercase tracking-widest text-stone-600">Email Address</label>
                         <div className="relative mt-1">
                             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
-                            <input type="email" required autoFocus value={resetEmail} onChange={(event) => setResetEmail(event.target.value)} className="h-10 w-full rounded-lg border border-stone-200 pl-9 pr-3 text-sm outline-none focus:border-green-700" placeholder="you@example.com" />
+                            <input id="reset-email" type="email" required autoFocus value={resetEmail} onChange={(event) => setResetEmail(event.target.value)} className="h-10 w-full rounded-lg border border-stone-200 pl-9 pr-3 text-sm outline-none focus:border-green-700" placeholder="you@example.com" />
                         </div>
                         {resetSent && <p className="mt-3 text-xs text-green-700">Check your inbox and spam folder. You can request another link when the timer ends.</p>}
                         <button type="submit" disabled={isSendingReset || resetCooldown > 0} className="mt-5 w-full rounded-lg bg-green-700 px-4 py-3 text-xs font-black uppercase tracking-widest text-white hover:bg-green-600 disabled:opacity-50 cursor-pointer">

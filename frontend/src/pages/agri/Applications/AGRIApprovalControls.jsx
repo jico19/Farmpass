@@ -15,7 +15,7 @@ const COMMON_FEEDBACK_OPTIONS = [
     { value: "One or more uploaded documents are expired.", label: "Expired documents" },
     { value: "Livestock Handler's License details do not match the applicant.", label: "Handler's License mismatch" },
     { value: "Transport carrier accreditation or plate number details are invalid.", label: "Carrier Accreditation/Plate invalid" },
-    { value: "Certificate of Inspection and Stewardship (CIS) is missing or illegible.", label: "CIS missing/illegible" },
+    { value: "Certificate of Immediate Slaughter (CIS) is missing or illegible.", label: "CIS missing/illegible" },
     { value: "Barangay Endorsement Certificate is missing or illegible.", label: "Endorsement Certificate missing/illegible" },
     { value: "Uploaded documents are incomplete, blurry, or low resolution.", label: "Incomplete/Blurry documents" },
     { value: "custom", label: "Other / Custom Feedback (Specify below)" }
@@ -29,9 +29,9 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
     const handleFeedbackSelect = (e) => {
         const selectedValue = e.target.value;
         if (selectedValue === "custom") {
-            setValue("remarks", "");
+            setValue("remarks", "", { shouldValidate: true, shouldDirty: true });
         } else {
-            setValue("remarks", selectedValue);
+            setValue("remarks", selectedValue, { shouldValidate: true, shouldDirty: true });
         }
     };
 
@@ -60,7 +60,7 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
     return (
         <div className="bg-white border border-stone-200 p-6 md:p-10 rounded-xl shadow-xs space-y-8">
             <div className="space-y-1">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Step 1</p>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">Step 2</p>
                 <h2 className="text-2xl font-black text-stone-900 tracking-tight flex items-center gap-3">
                     <MessageSquare size={20} className="text-green-700" />
                     Officer Notes
@@ -70,10 +70,11 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
 
             <div className="space-y-4">
                 <div className="flex flex-col gap-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-stone-600">
+                    <label htmlFor="agri-feedback-template" className="text-[10px] font-black uppercase tracking-widest text-stone-600">
                         Quick Feedback Templates
                     </label>
                     <select
+                        id="agri-feedback-template"
                         onChange={handleFeedbackSelect}
                         disabled={isProcessing}
                         className="w-full h-11 px-4 bg-white border border-stone-200 rounded-lg focus:ring-1 focus:ring-green-700/20 focus:border-green-700 outline-none text-sm font-medium text-stone-800"
@@ -87,10 +88,11 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-stone-600">
+                    <label htmlFor="agri-remarks" className="text-[10px] font-black uppercase tracking-widest text-stone-600">
                         Detailed Notes / Remarks
                     </label>
                     <textarea
+                        id="agri-remarks"
                         {...register('remarks', { required: "Please enter some notes before taking action." })}
                         disabled={isProcessing}
                         className="w-full min-h-[120px] p-4 bg-white border border-stone-200 rounded-lg focus:ring-1 focus:ring-green-700/20 focus:border-green-700 outline-none transition-colors text-sm font-medium text-stone-800 placeholder:text-stone-400 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -103,7 +105,7 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
             {!isAllDocsViewed && (
                 <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2 rounded-lg">
                     <Lock size={15} className="text-amber-700 shrink-0" />
-                    <span>Review Checklist: You must click and view all attached documents above before approving. ({unviewedCount} unreviewed document remaining)</span>
+                    <span>Review Checklist: You must click and view all attached documents above before approving. ({unviewedCount} unreviewed {unviewedCount === 1 ? 'document' : 'documents'} remaining)</span>
                 </div>
             )}
 

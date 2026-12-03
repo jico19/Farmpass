@@ -17,6 +17,7 @@ import {
     Mail,
     Loader2,
     CheckCircle2,
+    ChevronDown,
 } from 'lucide-react';
 import { useProfile } from '../../hooks/useProfile';
 import { api } from '../../lib/api';
@@ -57,7 +58,7 @@ const PAGE_WIDTH = 'max-w-5xl mx-auto px-6 md:px-10';
  */
 const SettingsPage = () => {
     const { user: authUser } = useAuthStore();
-    const { profile, isLoading, updateProfile, isUpdating } = useProfile(authUser?.id);
+    const { profile, isLoading, isError, refetch, updateProfile, isUpdating } = useProfile(authUser?.id);
     const { data: barangays } = useGetMaps();
 
     const [searchParams, setSearchParams] = useSearchParams();
@@ -126,8 +127,8 @@ const SettingsPage = () => {
             return;
         }
 
-        setPendingProfile(data);
         if (await sendVerificationCode(data.email)) {
+            setPendingProfile(data);
             setVerificationCode('');
         }
     };
@@ -160,6 +161,18 @@ const SettingsPage = () => {
         return (
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" aria-busy={isLoading}>
                 {isLoading && <span role="status" className="sr-only">Loading profile...</span>}
+                {isError && (
+                    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-xs text-red-800">
+                        <p className="font-semibold">Could not load your profile details. Please try again.</p>
+                        <button
+                            type="button"
+                            onClick={() => refetch()}
+                            className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider"
+                        >
+                            Retry
+                        </button>
+                    </div>
+                )}
                 {/* Personal Info Card */}
                 <section className="bg-white border border-stone-200 rounded-xl shadow-xs overflow-hidden">
                     <div className="px-6 py-4 border-b border-stone-200 bg-stone-50 flex items-center gap-3">
@@ -244,14 +257,17 @@ const SettingsPage = () => {
                         <div className="p-6 space-y-5">
                             <div className="space-y-1.5">
                                 <label htmlFor="barangay-select" className="block text-xs font-semibold text-stone-600">Registered Barangay</label>
-                                <LoadingField loading={isLoading}><select
-                                    id="barangay-select"
-                                    {...register("barangay")}
-                                    className="w-full h-10 px-3 bg-white border border-stone-200 rounded-lg shadow-2xs text-sm text-stone-800 focus:outline-none focus:border-green-700 appearance-none"
-                                >
-                                    <option value="">Select Barangay</option>
-                                    {barangays?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-                                </select></LoadingField>
+                                <div className="relative">
+                                    <LoadingField loading={isLoading}><select
+                                        id="barangay-select"
+                                        {...register("barangay")}
+                                        className="w-full h-10 pl-3 pr-9 bg-white border border-stone-200 rounded-lg shadow-2xs text-sm text-stone-800 focus:outline-none focus:border-green-700 appearance-none"
+                                    >
+                                        <option value="">Select Barangay</option>
+                                        {barangays?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                                    </select></LoadingField>
+                                    <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-stone-500" />
+                                </div>
                             </div>
                             <div className="space-y-1.5">
                                 <label htmlFor="address-input" className="block text-xs font-semibold text-stone-600">Sitio / Street / Landmark</label>
@@ -274,12 +290,13 @@ const SettingsPage = () => {
                             </div>
                             <h2 className="text-xs font-bold text-stone-800 uppercase tracking-wide">SMS Broadcast Notifications</h2>
                         </div>
-                        <div className="px-6 py-5 flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-bold text-stone-800">SMS Status Alerts</p>
-                                <p className="text-xs text-stone-500 mt-0.5">Receive instant SMS alerts when permits are reviewed, approved, or verified</p>
-                            </div>
+                        <div className="px-6 py-5 flex items-center justify-between gap-4">
+                            <label htmlFor="receive-sms-checkbox" className="cursor-pointer">
+                                <span className="block text-xs font-bold text-stone-800">SMS Status Alerts</span>
+                                <span className="block text-xs text-stone-600 mt-0.5">Receive instant SMS alerts when permits are reviewed, approved, or verified</span>
+                            </label>
                             <LoadingField loading={isLoading}><input
+                                id="receive-sms-checkbox"
                                 type="checkbox"
                                 {...register("receive_sms")}
                                 className="checkbox checkbox-success rounded-md border-stone-300"
@@ -292,7 +309,7 @@ const SettingsPage = () => {
                 <div className="flex justify-end pb-8">
                     <button
                         type="submit"
-                        disabled={isLoading || isUpdating || isSendingCode}
+                        disabled={isLoading || isError || isUpdating || isSendingCode}
                         className="btn-tactile bg-green-700 hover:bg-green-600 text-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider rounded-lg shadow-xs transition-colors flex items-center gap-2 disabled:opacity-60 cursor-pointer"
                     >
                         {isUpdating || isSendingCode ? (
@@ -344,20 +361,24 @@ const SettingsPage = () => {
 
                     {/* Role-Gated Segmented Tab Navigation */}
                     {canAccessSystemSettings && (
-                        <div className="flex items-center gap-2 mt-6 border-b border-stone-200 -mb-6 overflow-x-auto">
+                        <div role="tablist" aria-label="Settings sections" className="flex items-center gap-2 mt-6 border-b border-stone-200 -mb-6 overflow-x-auto">
                             {tabs.map(({ key, label, title, icon: Icon }) => (
                                 <button
                                     key={key}
+                                    id={`settings-tab-${key}`}
+                                    role="tab"
                                     type="button"
+                                    aria-selected={activeTab === key}
+                                    aria-controls={`settings-panel-${key}`}
                                     title={title ?? label}
                                     onClick={() => handleTabChange(key)}
                                     className={`btn-tactile pb-3 px-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors shrink-0 whitespace-nowrap ${
                                         activeTab === key
                                             ? 'border-green-700 text-green-800 font-bold'
-                                            : 'border-transparent text-stone-500 hover:text-stone-800'
+                                            : 'border-transparent text-stone-600 hover:text-stone-900'
                                     }`}
                                 >
-                                    <Icon size={15} />
+                                    <Icon size={15} aria-hidden="true" />
                                     {label}
                                 </button>
                             ))}
@@ -367,7 +388,12 @@ const SettingsPage = () => {
             </div>
 
             {/* Page Content Body */}
-            <div className={`${PAGE_WIDTH} py-8`}>
+            <div
+                role={canAccessSystemSettings ? 'tabpanel' : undefined}
+                id={canAccessSystemSettings ? `settings-panel-${activeTab}` : undefined}
+                aria-labelledby={canAccessSystemSettings ? `settings-tab-${activeTab}` : undefined}
+                className={`${PAGE_WIDTH} py-8`}
+            >
                 {activeTab === 'system' ? (
                     /* TAB 2: Municipal Configuration (Authorized Only) */
                     <MunicipalSystemConfig />

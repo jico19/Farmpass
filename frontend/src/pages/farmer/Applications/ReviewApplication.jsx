@@ -337,8 +337,8 @@ const ReviewApplication = ({
                 </button>
             </div>
 
-            {/* Sticky Mobile Navigation Bar */}
-            <div className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-stone-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 z-40 shadow-lg">
+            {/* Sticky Mobile Navigation Bar — sits above MobileNavbar (h-16) */}
+            <div className="sm:hidden fixed bottom-16 left-0 right-0 bg-white border-t border-stone-200 px-4 py-3 flex items-center justify-between gap-3 z-40 shadow-sm">
                 <button
                     type="button"
                     onClick={prevStep}

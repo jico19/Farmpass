@@ -59,7 +59,7 @@ const HogSurveyPage = () => {
     const [csvErrors, setCsvErrors] = useState([]);
 
     // Query for all hog surveys in their assigned barangay
-    const { data, isLoading, isFetching, isError } = useQuery({
+    const { data, isLoading, isFetching, isError, refetch } = useQuery({
         queryKey: ['barangay-hog-surveys', limit, offset, filterFarmer, filterDateFrom, filterDateTo],
         queryFn: async () => {
             const res = await api.get('/hog-survey/', {
@@ -223,17 +223,26 @@ const HogSurveyPage = () => {
     };
 
     const handleDownloadTemplate = () => {
-        const headers = "barangay,survey_date,farmer_name,contact_number,inahin,barako,fattener,grower,starter,bulaw,total_pigs\n";
-        const sampleRow = `${user.barangay_name},${new Date().toISOString().split('T')[0]},Juan Dela Cruz,09123456789,10,2,25,15,30,8,90\n`;
+        const safeBarangay = user?.barangay_name || 'Barangay';
+        const headers = "barangay,survey_date,farmer_name,contact_number,inahin,barako,starter,grower,fattener,bulaw,total_pigs\n";
+        const sampleRow = `${safeBarangay},${new Date().toISOString().split('T')[0]},Juan Dela Cruz,09123456789,10,2,30,15,25,8,90\n`;
         const blob = new Blob([headers + sampleRow], { type: 'text/csv' });
-        downloadBlob(blob, `${user.barangay_name.replace(/\s+/g, '_')}_hog_survey_template.csv`);
+        downloadBlob(blob, `${safeBarangay.replace(/\s+/g, '_')}_hog_survey_template.csv`);
     };
 
     if (isError) {
         return (
-            <div className="p-4 md:p-8">
-                <div className="bg-red-50 text-red-600 border border-red-100 p-8 text-center font-black uppercase tracking-widest text-xs">
-                    Failed to load survey records. Please refresh the page.
+            <div className="p-4 md:p-8 max-w-7xl mx-auto">
+                <div role="alert" className="bg-red-50 text-red-700 border border-red-200 rounded-xl p-8 text-center font-bold text-xs space-y-3 shadow-xs">
+                    <p className="uppercase tracking-widest font-black">Could not load survey records.</p>
+                    <p className="text-stone-600 font-medium">Please check your connection and try again.</p>
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        className="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                    >
+                        Try Again
+                    </button>
                 </div>
             </div>
         );
@@ -268,8 +277,8 @@ const HogSurveyPage = () => {
             header: 'Status',
             accessor: 'is_active',
             render: (f) => (
-                <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
-                    f.is_active ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-400'
+                <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                    f.is_active ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-600'
                 }`}>
                     {f.is_active ? 'Active' : 'Inactive'}
                 </span>
@@ -280,24 +289,25 @@ const HogSurveyPage = () => {
     const renderMobileRoster = (items) => (
         <div className="divide-y divide-stone-100 p-2">
             {items.map((f, i) => (
-                <div
+                <button
                     key={f.farmer_name || i}
+                    type="button"
                     onClick={() => { setFilterFarmer(f.farmer_name); setOffset(0); }}
-                    className="p-3 bg-white hover:bg-green-50/50 rounded-lg flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                    className="w-full text-left p-3 bg-white hover:bg-green-50/50 rounded-lg flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
                     <div className="space-y-0.5 min-w-0">
                         <span className="text-xs font-bold text-stone-900 block truncate">{f.farmer_name}</span>
                         <span className="text-[11px] font-mono text-stone-500 block">{f.contact_number || 'No contact'}</span>
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
-                            f.is_active ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-400'
+                        <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                            f.is_active ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-600'
                         }`}>
                             {f.is_active ? 'Active' : 'Inactive'}
                         </span>
-                        <span className="text-[10px] text-stone-400 font-mono">{f.survey_count} surveys</span>
+                        <span className="text-[10px] text-stone-500 font-mono">{f.survey_count} surveys</span>
                     </div>
-                </div>
+                </button>
             ))}
         </div>
     );
@@ -323,9 +333,9 @@ const HogSurveyPage = () => {
                     <button
                         type="button"
                         onClick={() => setIsCsvModalOpen(true)}
-                        className="h-11 px-4 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                        className="h-11 px-4 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 flex-1 sm:flex-initial cursor-pointer"
                     >
-                        <UploadCloud size={15} /> Upload CSV
+                        <UploadCloud size={15} /> Upload Survey
                     </button>
                     <button
                         type="button"
@@ -351,7 +361,7 @@ const HogSurveyPage = () => {
             {/* Quick Stats Bar */}
             <div className="grid grid-cols-3 gap-3">
                 <div className="bg-white border border-stone-200 rounded-xl p-3 sm:p-4 shadow-xs">
-                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-stone-400 block mb-0.5">
+                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-stone-500 block mb-0.5">
                         Total Surveys
                     </span>
                     <span className="text-lg sm:text-2xl font-black text-stone-900 font-mono">
@@ -359,7 +369,7 @@ const HogSurveyPage = () => {
                     </span>
                 </div>
                 <div className="bg-white border border-stone-200 rounded-xl p-3 sm:p-4 shadow-xs">
-                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-stone-400 block mb-0.5">
+                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-stone-500 block mb-0.5">
                         Active Farmers
                     </span>
                     <span className="text-lg sm:text-2xl font-black text-green-700 font-mono">
@@ -367,7 +377,7 @@ const HogSurveyPage = () => {
                     </span>
                 </div>
                 <div className="bg-white border border-stone-200 rounded-xl p-3 sm:p-4 shadow-xs">
-                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-stone-400 block mb-0.5">
+                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-stone-500 block mb-0.5">
                         Due for Survey
                     </span>
                     <span className="text-lg sm:text-2xl font-black text-amber-700 font-mono">
@@ -397,11 +407,13 @@ const HogSurveyPage = () => {
             <div className="border border-stone-200 bg-white rounded-xl shadow-xs overflow-hidden">
                 {/* Summary bar — always visible */}
                 <button
+                    type="button"
+                    aria-expanded={rosterOpen}
                     onClick={() => setRosterOpen(p => !p)}
-                    className="w-full flex items-center justify-between px-4 sm:px-6 py-3.5 hover:bg-stone-50 transition-colors"
+                    className="w-full flex items-center justify-between px-4 sm:px-6 py-3.5 hover:bg-stone-50 transition-colors cursor-pointer"
                 >
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                        <Users size={16} className="text-stone-400 shrink-0" />
+                        <Users size={16} className="text-stone-500 shrink-0" />
                         <span className="text-xs font-black uppercase tracking-wider text-stone-800">
                             Registered Farmer Roster
                         </span>
@@ -413,10 +425,10 @@ const HogSurveyPage = () => {
                         </span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold text-stone-400 hidden sm:inline">
+                        <span className="text-[10px] font-bold text-stone-500 hidden sm:inline">
                             {rosterOpen ? 'Collapse Roster' : 'View Farmer List'}
                         </span>
-                        <ChevronDown size={16} className={`text-stone-400 transition-transform ${rosterOpen ? 'rotate-180' : ''}`} />
+                        <ChevronDown size={16} className={`text-stone-500 transition-transform ${rosterOpen ? 'rotate-180' : ''}`} />
                     </div>
                 </button>
 
@@ -520,7 +532,7 @@ const HogSurveyPage = () => {
                 onClose={() => setConfirmDeleteSurvey(null)}
                 onYes={executeDelete}
                 title="Delete Survey Record?"
-                message={confirmDeleteSurvey ? `Are you sure you want to permanently delete the hog survey from date ${confirmDeleteSurvey.survey_date}? This action cannot be undone.` : ""}
+                message={confirmDeleteSurvey ? `Are you sure you want to permanently delete the hog survey${confirmDeleteSurvey.farmer_name ? ` for ${confirmDeleteSurvey.farmer_name}` : ''} dated ${confirmDeleteSurvey.survey_date}? This action cannot be undone.` : ""}
                 yesText="Permanently Delete"
                 yesVariant="danger"
                 type="danger"

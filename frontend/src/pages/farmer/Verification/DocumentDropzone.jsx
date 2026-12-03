@@ -81,7 +81,7 @@ const DocumentDropzone = ({
                 accept="image/jpeg,image/png,application/pdf"
                 disabled={disabled}
                 onChange={handleInputChange}
-                className="sr-only"
+                className="peer sr-only"
             />
 
             {file ? (
@@ -173,7 +173,7 @@ const DocumentDropzone = ({
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
                     onDrop={handleDrop}
-                    className={`flex flex-col items-center justify-center text-center min-h-[124px] p-5 rounded-lg border-2 border-dashed transition-colors ${
+                    className={`flex flex-col items-center justify-center text-center min-h-[124px] p-5 rounded-lg border-2 border-dashed transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-green-700/40 peer-focus-visible:border-green-700 ${
                         disabled
                             ? 'opacity-60 cursor-not-allowed border-stone-200 bg-stone-50'
                             : isDragging

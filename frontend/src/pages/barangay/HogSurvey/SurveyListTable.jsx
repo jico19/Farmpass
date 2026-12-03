@@ -12,9 +12,9 @@ const isFarmerActive = (lastSurveyDate) => {
 const SWINE_COLUMNS = [
     { header: 'Inahin', accessor: 'inahin' },
     { header: 'Barako', accessor: 'barako' },
-    { header: 'Fattener', accessor: 'fattener' },
-    { header: 'Grower', accessor: 'grower' },
     { header: 'Starter', accessor: 'starter' },
+    { header: 'Grower', accessor: 'grower' },
+    { header: 'Fattener', accessor: 'fattener' },
     { header: 'Bulaw', accessor: 'bulaw' },
 ];
 
@@ -101,7 +101,7 @@ const SurveyListTable = ({
             render: (survey) => {
                 const val = Number(survey[accessor] ?? 0);
                 return (
-                    <span className={val > 0 ? 'font-semibold text-stone-800' : 'text-stone-300'}>
+                    <span className={val > 0 ? 'font-semibold text-stone-800' : 'text-stone-500'}>
                         {val}
                     </span>
                 );
@@ -170,21 +170,23 @@ const SurveyListTable = ({
                     <div>
                         {survey.farmer_name ? (
                             <div className="flex items-center justify-between gap-2">
-                                <span
-                                    className="text-sm font-bold text-stone-900 flex items-center gap-1.5 cursor-pointer hover:text-green-700"
+                                <button
+                                    type="button"
+                                    className="text-sm font-bold text-stone-900 flex items-center gap-1.5 cursor-pointer hover:text-green-700 text-left focus-visible:underline"
                                     onClick={() => onFilterByFarmer(survey.farmer_name)}
+                                    title={`Filter surveys by ${survey.farmer_name}`}
                                 >
-                                    <User size={15} className="text-stone-400 shrink-0" />
+                                    <User size={15} className="text-stone-500 shrink-0" />
                                     <span>{survey.farmer_name}</span>
-                                </span>
-                                <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
-                                    isFarmerActive(survey.survey_date) ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-500'
+                                </button>
+                                <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 ${
+                                    isFarmerActive(survey.survey_date) ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-600'
                                 }`}>
                                     {isFarmerActive(survey.survey_date) ? 'Active' : 'Inactive'}
                                 </span>
                             </div>
                         ) : (
-                            <span className="text-xs text-stone-400 italic">No farmer name</span>
+                            <span className="text-xs text-stone-500 italic">No farmer name</span>
                         )}
                         {survey.contact_number && (
                             <div className="flex items-center gap-1.5 text-xs text-stone-500 mt-1 font-mono">
@@ -197,27 +199,27 @@ const SurveyListTable = ({
                     {/* Classification Grid */}
                     <div className="grid grid-cols-3 gap-1.5 text-center bg-stone-50 p-2 rounded-lg border border-stone-200/60">
                         <div className="p-1">
-                            <span className="text-[9px] font-black text-stone-400 uppercase block">Inahin</span>
+                            <span className="text-[9px] font-black text-stone-500 uppercase block">Inahin</span>
                             <span className="text-xs font-mono font-bold text-stone-800">{survey.inahin}</span>
                         </div>
                         <div className="p-1">
-                            <span className="text-[9px] font-black text-stone-400 uppercase block">Barako</span>
+                            <span className="text-[9px] font-black text-stone-500 uppercase block">Barako</span>
                             <span className="text-xs font-mono font-bold text-stone-800">{survey.barako}</span>
                         </div>
                         <div className="p-1">
-                            <span className="text-[9px] font-black text-stone-400 uppercase block">Starter</span>
+                            <span className="text-[9px] font-black text-stone-500 uppercase block">Starter</span>
                             <span className="text-xs font-mono font-bold text-stone-800">{survey.starter}</span>
                         </div>
                         <div className="p-1 border-t border-stone-200/60 pt-1">
-                            <span className="text-[9px] font-black text-stone-400 uppercase block">Grower</span>
+                            <span className="text-[9px] font-black text-stone-500 uppercase block">Grower</span>
                             <span className="text-xs font-mono font-bold text-stone-800">{survey.grower}</span>
                         </div>
                         <div className="p-1 border-t border-stone-200/60 pt-1">
-                            <span className="text-[9px] font-black text-stone-400 uppercase block">Fattener</span>
+                            <span className="text-[9px] font-black text-stone-500 uppercase block">Fattener</span>
                             <span className="text-xs font-mono font-bold text-stone-800">{survey.fattener}</span>
                         </div>
                         <div className="p-1 border-t border-stone-200/60 pt-1">
-                            <span className="text-[9px] font-black text-stone-400 uppercase block">Bulaw</span>
+                            <span className="text-[9px] font-black text-stone-500 uppercase block">Bulaw</span>
                             <span className="text-xs font-mono font-bold text-stone-800">{survey.bulaw}</span>
                         </div>
                     </div>
@@ -225,14 +227,16 @@ const SurveyListTable = ({
                     {/* Actions (44px+ hit areas) */}
                     <div className="flex items-center gap-2 pt-1">
                         <button
+                            type="button"
                             onClick={() => onEdit(survey)}
-                            className="flex-1 h-11 bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs"
+                            className="flex-1 h-11 bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
                         >
                             <Edit size={14} /> Edit
                         </button>
                         <button
+                            type="button"
                             onClick={() => onDelete(survey)}
-                            className="flex-1 h-11 bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs"
+                            className="flex-1 h-11 bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
                         >
                             <Trash2 size={14} /> Delete
                         </button>
@@ -254,8 +258,9 @@ const SurveyListTable = ({
                         </span>
                     </div>
                     <button
+                        type="button"
                         onClick={onClearFilters}
-                        className="text-[10px] font-black uppercase tracking-wider text-sky-700 hover:text-red-600 flex items-center gap-1 shrink-0"
+                        className="text-[10px] font-black uppercase tracking-wider text-sky-700 hover:text-red-600 flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                         <X size={13} /> Clear
                     </button>
@@ -265,13 +270,14 @@ const SurveyListTable = ({
             {/* Responsive Filter Bar */}
             <div className="p-4 sm:p-5 border-b border-stone-200 bg-stone-50/50 space-y-3">
                 <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-stone-600">
                         Search & Filter Records
                     </span>
                     {isFiltered && (
                         <button
+                            type="button"
                             onClick={onClearFilters}
-                            className="text-stone-400 hover:text-red-600 text-xs font-bold flex items-center gap-1 transition-colors"
+                            className="text-stone-600 hover:text-red-600 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                         >
                             <X size={13} /> Reset Filters
                         </button>

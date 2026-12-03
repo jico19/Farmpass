@@ -432,7 +432,7 @@ const DocumentVerificationPage = () => {
                 <div
                     role="region"
                     aria-label="Submit document changes"
-                    className="sticky bottom-3 sm:bottom-4 z-20 bg-white border border-stone-200 rounded-xl shadow-sm p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="sticky bottom-[76px] lg:bottom-4 z-30 bg-white border border-stone-200 rounded-xl shadow-sm p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                     <div className="flex items-center gap-2.5 min-w-0">
                         <span

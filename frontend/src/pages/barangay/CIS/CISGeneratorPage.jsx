@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { FileText, Printer, RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
 import useAuthStore from '../../../store/authStore';
 import { numberToWords, wordsToNumber } from '../../../lib/numberToWords';
+import ConfirmationModal from '../../../components/ui/ConfirmationModal';
 
 const PRINT_STYLES = `
 @media print {
@@ -64,9 +66,12 @@ const CISGeneratorPage = () => {
     const barangayName = user?.barangay_name || 'Your Barangay';
 
     const [form, setForm] = useState(initialForm);
+    const [formErrors, setFormErrors] = useState({});
+    const [showResetConfirm, setShowResetConfirm] = useState(false);
 
     const setField = (key) => (e) => {
         const val = e.target.value;
+        setFormErrors((prev) => (prev[key] ? { ...prev, [key]: '' } : prev));
         setForm((prev) => {
             const next = { ...prev, [key]: val };
             if (key === 'numberDigit') {
@@ -74,8 +79,10 @@ const CISGeneratorPage = () => {
                     next.numberText = '';
                 } else {
                     const num = parseInt(val, 10);
-                    if (!isNaN(num)) {
+                    if (!isNaN(num) && num > 0) {
                         next.numberText = numberToWords(num);
+                    } else {
+                        next.numberText = '';
                     }
                 }
             } else if (key === 'numberText') {
@@ -83,10 +90,8 @@ const CISGeneratorPage = () => {
                     next.numberDigit = '';
                 } else {
                     const parsedNum = wordsToNumber(val);
-                    if (parsedNum !== null) {
+                    if (parsedNum !== null && parsedNum > 0) {
                         next.numberDigit = String(parsedNum);
-                        const autoWords = numberToWords(parsedNum);
-                        if (autoWords) next.numberText = autoWords;
                     }
                 }
             }
@@ -94,7 +99,57 @@ const CISGeneratorPage = () => {
         });
     };
 
-    const handleReset = () => setForm(initialForm);
+    const handleNumberTextBlur = () => {
+        setForm((prev) => {
+            const parsedNum = wordsToNumber(prev.numberText);
+            if (parsedNum !== null && parsedNum > 0) {
+                const autoWords = numberToWords(parsedNum);
+                return {
+                    ...prev,
+                    numberDigit: String(parsedNum),
+                    numberText: autoWords || prev.numberText.trim().toUpperCase(),
+                };
+            }
+            return prev;
+        });
+    };
+
+    const hasFormData = Object.values(form).some((v) => String(v || '').trim().length > 0);
+
+    const handleReset = () => {
+        if (hasFormData) {
+            setShowResetConfirm(true);
+            return;
+        }
+        setForm(initialForm);
+        setFormErrors({});
+    };
+
+    const confirmReset = () => {
+        setForm(initialForm);
+        setFormErrors({});
+        setShowResetConfirm(false);
+    };
+
+    const handlePrint = () => {
+        const nextErrors = {};
+        fields.forEach(({ key, label }) => {
+            if (!String(form[key] || '').trim()) {
+                nextErrors[key] = `${label} is required.`;
+            }
+        });
+        const digit = parseInt(form.numberDigit, 10);
+        if (!nextErrors.numberDigit && (isNaN(digit) || digit < 1)) {
+            nextErrors.numberDigit = 'Enter a positive whole number of pigs (at least 1).';
+        }
+        if (Object.keys(nextErrors).length > 0) {
+            setFormErrors(nextErrors);
+            toast.error('Please complete all required certificate fields before printing.');
+            return;
+        }
+        setFormErrors({});
+        window.print();
+    };
 
     const fields = [
         { key: 'proprietorName', label: 'Farmer / Shipper Name', type: 'text', placeholder: 'e.g. Juan Dela Cruz' },
@@ -113,22 +168,22 @@ const CISGeneratorPage = () => {
             {/* Page Header */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end border-b border-stone-200 pb-6 gap-4">
                 <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Barangay {barangayName}</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">Barangay {barangayName}</p>
                     <h1 className="text-2xl md:text-3xl font-black text-stone-800 uppercase tracking-tighter mt-1">CIS Generator</h1>
-                    <p className="text-sm text-stone-500 font-medium mt-2">Fill the form, then print a ready-to-sign Certificate of Immediate Slaughter for your farmer.</p>
+                    <p className="text-sm text-stone-600 font-medium mt-2">Fill the form, then print a ready-to-sign Certificate of Immediate Slaughter for your farmer.</p>
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                     <button
                         type="button"
                         onClick={handleReset}
-                        className="flex-1 sm:flex-initial flex items-center justify-center gap-2 border border-stone-200 bg-white hover:bg-stone-50 text-stone-600 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest rounded-none transition-colors"
+                        className="flex-1 sm:flex-initial flex items-center justify-center gap-2 border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest rounded-lg shadow-2xs transition-colors cursor-pointer"
                     >
                         <RotateCcw size={14} /> Reset
                     </button>
                     <button
                         type="button"
-                        onClick={() => window.print()}
-                        className="flex-1 sm:flex-initial flex items-center justify-center gap-2 bg-green-700 hover:bg-green-800 text-white px-5 py-2.5 text-[10px] font-black uppercase tracking-widest rounded-none transition-colors"
+                        onClick={handlePrint}
+                        className="flex-1 sm:flex-initial flex items-center justify-center gap-2 bg-green-700 hover:bg-green-600 text-white px-5 py-2.5 text-[10px] font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors cursor-pointer"
                     >
                         <Printer size={14} /> Print
                     </button>
@@ -137,8 +192,8 @@ const CISGeneratorPage = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Form */}
-                <section className="bg-white border border-stone-200 p-6 h-fit">
-                    <h2 className="text-[10px] font-black uppercase tracking-widest text-stone-400 border-b border-stone-100 pb-3">Certificate Details</h2>
+                <section className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 h-fit">
+                    <h2 className="text-xs font-black uppercase tracking-widest text-stone-600 border-b border-stone-100 pb-3">Certificate Details</h2>
 
                     <form className="mt-6 space-y-5" onSubmit={(e) => e.preventDefault()}>
                         {fields.map(({ key, label, type, placeholder }) => (
@@ -152,19 +207,30 @@ const CISGeneratorPage = () => {
                                 <input
                                     id={`cis-${key}`}
                                     type={type}
+                                    min={key === 'numberDigit' ? '1' : undefined}
+                                    step={key === 'numberDigit' ? '1' : undefined}
                                     value={form[key]}
                                     onChange={setField(key)}
+                                    onBlur={key === 'numberText' ? handleNumberTextBlur : undefined}
                                     placeholder={placeholder}
-                                    className="input input-bordered w-full rounded-none text-sm bg-stone-50 focus:border-stone-500"
+                                    aria-invalid={Boolean(formErrors[key]) || undefined}
+                                    className={`w-full h-10 px-3 py-2 rounded-lg border text-sm bg-white text-stone-800 placeholder:text-stone-400 focus:border-green-700 focus:outline-none focus:ring-1 focus:ring-green-700/20 shadow-2xs transition-colors ${
+                                        formErrors[key] ? 'border-red-500 bg-red-50/40' : 'border-stone-200'
+                                    }`}
                                 />
+                                {formErrors[key] && (
+                                    <p role="alert" className="text-[11px] font-semibold text-red-600">
+                                        {formErrors[key]}
+                                    </p>
+                                )}
                             </div>
                         ))}
                     </form>
                 </section>
 
                 {/* Print Preview */}
-                <section className="bg-white border border-stone-200 p-6 h-fit">
-                    <h2 className="text-[10px] font-black uppercase tracking-widest text-stone-400 border-b border-stone-100 pb-3 mb-6">Print Preview</h2>
+                <section className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 h-fit">
+                    <h2 className="text-xs font-black uppercase tracking-widest text-stone-600 border-b border-stone-100 pb-3 mb-6">Print Preview</h2>
 
                     <div id="cis-print-area" className="bg-white border border-stone-200 px-8 py-10 font-serif text-stone-900 leading-relaxed">
                         {/* Letterhead */}
@@ -204,12 +270,22 @@ const CISGeneratorPage = () => {
                         </div>
                     </div>
 
-                    <p className="mt-4 flex items-start gap-2 text-[10px] font-medium text-stone-400 leading-relaxed">
+                    <p className="mt-4 flex items-start gap-2 text-xs font-medium text-stone-500 leading-relaxed">
                         <FileText size={14} className="shrink-0 mt-0.5" />
-                        Print uses your browser's print dialog. A blank PDF template is also available from the backend for download.
+                        Use your browser's print dialog to print this certificate or save it as a PDF.
                     </p>
                 </section>
             </div>
+            <ConfirmationModal
+                isOpen={showResetConfirm}
+                onClose={() => setShowResetConfirm(false)}
+                onYes={confirmReset}
+                title="Reset Certificate Form?"
+                message="This will clear all entered Certificate of Immediate Slaughter details. Are you sure?"
+                yesText="Yes, Reset Form"
+                yesVariant="danger"
+                type="warning"
+            />
         </div>
     );
 };

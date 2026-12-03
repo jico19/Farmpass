@@ -39,7 +39,7 @@ const AgriPaymentPage = () => {
   const [selectedTransaction, setSelectedTransaction] = useState(null);
 
   // Fetch paginated & filtered transactions
-  const { data, isLoading, refetch, isFetching } = usePayment(limit, offset, {
+  const { data, isLoading, isError, refetch, isFetching } = usePayment(limit, offset, {
     search: searchQuery,
     status: statusFilter,
     method: methodFilter,
@@ -48,7 +48,7 @@ const AgriPaymentPage = () => {
   });
 
   // Fetch comprehensive aggregate statistics across the entire ledger
-  const { data: statsData, isLoading: isStatsLoading } = usePaymentStats();
+  const { data: statsData, isLoading: isStatsLoading, isError: isStatsError, refetch: refetchStats } = usePaymentStats();
 
   const payments = data?.results || [];
   const count = data?.count || 0;
@@ -177,14 +177,27 @@ const AgriPaymentPage = () => {
           p.raw_status === "CONFIRMED" ||
           p.payment_status?.toLowerCase() === "cleared" ||
           p.payment_status?.toLowerCase() === "success";
+        const isFailed =
+          p.raw_status === "FAILED" ||
+          p.payment_status?.toLowerCase() === "failed";
 
-        return isCleared ? (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 bg-emerald-50/80 px-2.5 py-0.5 rounded-md border border-emerald-200/80">
-            <CheckCircle2 size={12} className="text-emerald-600" /> Cleared
-          </span>
-        ) : (
+        if (isCleared) {
+          return (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-green-800 bg-green-50/80 px-2.5 py-0.5 rounded-md border border-green-200/80">
+              <CheckCircle2 size={12} aria-hidden="true" className="text-green-600" /> Cleared
+            </span>
+          );
+        }
+        if (isFailed) {
+          return (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-700 bg-red-50 px-2.5 py-0.5 rounded-md border border-red-200">
+              <X size={12} aria-hidden="true" className="text-red-600" /> Failed
+            </span>
+          );
+        }
+        return (
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50/80 px-2.5 py-0.5 rounded-md border border-amber-200/80">
-            <Clock size={12} className="text-amber-600" /> Pending
+            <Clock size={12} aria-hidden="true" className="text-amber-600" /> Waiting for Payment
           </span>
         );
       },
@@ -270,8 +283,8 @@ const AgriPaymentPage = () => {
           icon={CreditCard}
           tone="info"
           loading={isStatsLoading}
-          active={methodFilter !== 'ALL'}
-          onClick={() => { setMethodFilter("ALL"); setOffset(0); }}
+          active={methodFilter === 'online'}
+          onClick={() => { setMethodFilter(methodFilter === 'online' ? 'ALL' : 'online'); setOffset(0); }}
           subtitle={
             <div className="flex items-center gap-2">
               <span>Online: {statsData?.methods?.online || 0}</span>
@@ -294,21 +307,37 @@ const AgriPaymentPage = () => {
         />
       </KPIGrid>
 
+      {(isError || isStatsError) && (
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs font-bold text-red-700">
+            Could not load payment ledger data. Check your network connection and try again.
+          </p>
+          <button
+            type="button"
+            onClick={() => { refetch(); refetchStats(); }}
+            className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
+          >
+            Try Again
+          </button>
+        </div>
+      )}
+
       {/* 3. Filter & Search Controls */}
       <div className="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4 shadow-xs">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
           {/* Search Input */}
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
+            <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" size={16} />
             <input
               type="text"
+              aria-label="Search payment transactions"
               placeholder="Search by Transaction ID (#TRX-XX), OR Number, Farmer Name, or Permit Number..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setOffset(0);
               }}
-              className="w-full h-10 pl-9 pr-4 rounded-lg bg-stone-50 border border-stone-200 text-xs font-medium text-stone-900 placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all"
+              className="w-full h-10 pl-9 pr-4 rounded-lg bg-stone-50 border border-stone-200 text-xs font-medium text-stone-900 placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-green-700 focus:ring-1 focus:ring-green-700 transition-all"
             />
           </div>
 

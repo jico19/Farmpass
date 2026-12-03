@@ -204,7 +204,7 @@ const SurveyFormModal = ({ survey, roster = [], onClose, onSubmit, isSubmitting 
                             <h3 id="survey-modal-title" className="text-xs sm:text-sm font-black text-stone-900 uppercase tracking-tight">
                                 {isEdit ? 'Edit Hog Survey' : 'New Hog Survey Entry'}
                             </h3>
-                            <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block">
+                            <span className="text-[10px] font-bold text-stone-500 uppercase tracking-wider block">
                                 Field Swine Inventory
                             </span>
                         </div>
@@ -213,7 +213,7 @@ const SurveyFormModal = ({ survey, roster = [], onClose, onSubmit, isSubmitting 
                         type="button"
                         onClick={onClose}
                         disabled={isSubmitting}
-                        className="w-9 h-9 flex items-center justify-center text-stone-400 hover:text-stone-700 hover:bg-stone-200/50 rounded-lg transition-colors disabled:opacity-50"
+                        className="w-9 h-9 flex items-center justify-center text-stone-500 hover:text-stone-800 hover:bg-stone-200/50 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                         aria-label="Close dialog"
                     >
                         <X size={18} />
@@ -392,7 +392,7 @@ const SurveyFormModal = ({ survey, roster = [], onClose, onSubmit, isSubmitting 
                                                 <span className="text-[10px] font-black text-stone-800 uppercase block truncate leading-tight">
                                                     {label}
                                                 </span>
-                                                <span className="text-[9px] text-stone-400 block truncate leading-tight">
+                                                <span className="text-[9px] text-stone-500 block truncate leading-tight">
                                                     {desc}
                                                 </span>
                                             </label>
@@ -464,7 +464,7 @@ const SurveyFormModal = ({ survey, roster = [], onClose, onSubmit, isSubmitting 
                         <button
                             type="submit"
                             disabled={isSubmitting || (isEdit && !isDirty)}
-                            className="h-11 px-6 bg-green-700 hover:bg-green-600 active:scale-[0.98] disabled:bg-stone-200 disabled:text-stone-400 text-white text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 order-1 sm:order-3 disabled:cursor-not-allowed"
+                            className="h-11 px-6 bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 order-1 sm:order-3 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
                             {isSubmitting ? (
                                 <>

@@ -142,13 +142,25 @@ def resubmit_permit(files, application, user):
     Updates existing documents linked to origins.
     """
     document_ids = []
-    origins = list(application.origins.all())
+    origins = list(application.origins.order_by('id'))
 
     if not origins:
         raise ValidationError("Application has no transport origins. Cannot resubmit documents.")
 
     for key, file in files.items():
-        if key.startswith('origin_'):
+        if key.startswith('origin_idx_'):
+            parts = key.split('_')
+            if len(parts) < 4:
+                continue
+            try:
+                origin_index = int(parts[2])
+            except ValueError:
+                continue
+            if origin_index < 0 or origin_index >= len(origins):
+                continue
+            doc_type = '_'.join(parts[3:])
+            origin = origins[origin_index]
+        elif key.startswith('origin_'):
             parts = key.split('_')
             if len(parts) < 3: continue
             origin_id = parts[1]

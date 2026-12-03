@@ -13,6 +13,7 @@ def _compute_agri_dashboard_data():
     ).count()
     awaiting_payment = permits.PermitApplication.objects.filter(status=permits.PermitApplication.Status.PAYMENT_PENDING).count()
     at_opv = permits.PermitApplication.objects.filter(status=permits.PermitApplication.Status.FORWARDED_TO_OPV).count()
+    opv_validated = permits.PermitApplication.objects.filter(status=permits.PermitApplication.Status.OPV_VALIDATED).count()
     
     from apps.maps.census import current_census
     census = current_census()
@@ -57,6 +58,7 @@ def _compute_agri_dashboard_data():
             "pending_agri_review": pending_agri,
             "awaiting_payment": awaiting_payment,
             "currently_at_opv": at_opv,
+            "opv_validated": opv_validated,
             "total_pigs_registered": total_pigs_registered,
         },
         "charts": {

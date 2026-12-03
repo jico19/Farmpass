@@ -9,6 +9,10 @@ import { useApplicationDetail, useResubmitApplication } from '../../../hooks/use
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { getFileObject, isFile } from '../../../lib/utils';
+import { parseDestinationString } from '../../../lib/region4a';
+import ConfirmationModal from '../../../components/ui/ConfirmationModal';
+
+const STANDARD_PURPOSES = ['Slaughter', 'Breeding', 'Fattening', 'Market / Sale'];
 
 // Helper to determine if a form value is a valid file upload (FileList or File)
 
@@ -25,6 +29,7 @@ const ResubmitApplication = () => {
     const [step, setStep] = useState(1);
     const [validationAttempt, setValidationAttempt] = useState(0);
     const [origins, setOrigins] = useState([]);
+    const [pendingSubmitData, setPendingSubmitData] = useState(null);
     const navigate = useNavigate();
     
     const { data: application, isLoading, isError } = useApplicationDetail(id);
@@ -59,11 +64,18 @@ const ResubmitApplication = () => {
             }));
             const timer = setTimeout(() => setOrigins(mappedOrigins), 0);
 
-            // Pre-fill basic fields
+            // Pre-fill basic fields including parsed Region 4A destination & custom purpose
+            const parsedDest = parseDestinationString(application.destination);
+            const rawPurpose = application.purpose || '';
+            const isStandardPurpose = !rawPurpose || STANDARD_PURPOSES.includes(rawPurpose);
             const resetData = {
-                destination: application.destination,
+                destination: application.destination || '',
+                destination_municipality: parsedDest.municipalityKey,
+                destination_barangay: parsedDest.barangay,
+                destination_street: parsedDest.street,
                 transport_date: application.transport_date,
-                purpose: application.purpose
+                purpose: isStandardPurpose ? rawPurpose : 'Other',
+                other_purpose: isStandardPurpose ? '' : rawPurpose,
             };
 
             // Pre-fill common documents
@@ -130,15 +142,16 @@ const ResubmitApplication = () => {
     if (isError || (application && !["RESUBMISSION", "OPV_REJECTED"].includes(application.status))) {
         return (
             <div className="max-w-3xl mx-auto p-4 sm:p-12 bg-white">
-                <div className="bg-red-50 border border-red-200 p-10 flex flex-col items-center text-center space-y-4">
+                <div className="bg-red-50 border border-red-200 rounded-xl shadow-xs p-10 flex flex-col items-center text-center space-y-4">
                     <AlertCircle className="text-red-600" size={32} />
                     <h2 className="text-lg font-bold text-red-700 uppercase tracking-tight">Access Denied</h2>
-                    <p className="text-xs font-bold text-stone-500 uppercase tracking-widest leading-relaxed">
+                    <p className="text-xs font-bold text-stone-600 uppercase tracking-widest leading-relaxed">
                         This application is not available for resubmission.
                     </p>
                     <button 
+                        type="button"
                         onClick={() => navigate('/farmer/')} 
-                        className="bg-stone-800 hover:bg-stone-700 text-white px-8 py-3 text-[10px] font-black uppercase tracking-widest rounded-none transition-colors"
+                        className="bg-stone-800 hover:bg-stone-700 text-white px-8 py-3 text-[10px] font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors cursor-pointer"
                     >
                         Return Home
                     </button>
@@ -147,7 +160,7 @@ const ResubmitApplication = () => {
         );
     }
 
-    const onSubmit = (data) => {
+    const executeResubmit = (data) => {
         const resolvedPurpose = data.purpose === 'Other' && data.other_purpose?.trim()
             ? data.other_purpose.trim()
             : data.purpose;
@@ -181,14 +194,16 @@ const ResubmitApplication = () => {
             }
         });
 
-        // Appending origin-specific documents only if a new file is uploaded
-        origins.forEach(o => {
+        // Appending origin-specific documents for both existing (numeric ID) and newly added (indexed) origins
+        origins.forEach((o, index) => {
             ['cis', 'endorsement_cert'].forEach(docType => {
                 const dataKey = `origin_${o.id}_${docType}`;
                 const fileVal = data[dataKey];
                 if (isFile(fileVal)) {
                     if (typeof o.id === 'number') {
                         formData.append(`origin_${o.id}_${docType}`, getFileObject(fileVal));
+                    } else {
+                        formData.append(`origin_idx_${index}_${docType}`, getFileObject(fileVal));
                     }
                 }
             });
@@ -196,13 +211,17 @@ const ResubmitApplication = () => {
 
         resubmit({ id, formData }, {
             onSuccess: () => {
-                toast.success("Application resubmitted successfully.");
-                navigate('/farmer/');
+                setPendingSubmitData(null);
+                navigate(`/farmer/application/detail/${id}`);
             },
             onError: () => {
-                toast.error("Failed to resubmit application. Please check your details.");
+                setPendingSubmitData(null);
             }
         });
+    };
+
+    const onSubmit = (data) => {
+        setPendingSubmitData(data);
     };
 
     const nextStep = async (fieldsToValidate, errorMsg = "Please check your answers before continuing.") => {
@@ -334,7 +353,9 @@ const ResubmitApplication = () => {
                             validationAttempt={validationAttempt}
                             nextStep={() => {
                                 const step1Fields = [
-                                    'destination', 
+                                    'destination',
+                                    'destination_municipality',
+                                    'destination_barangay',
                                     'transport_date', 
                                     'purpose',
                                     ...(getValues('purpose') === 'Other' ? ['other_purpose'] : []),
@@ -402,6 +423,17 @@ const ResubmitApplication = () => {
                     })()}
                 </form>
             </div>
+            <ConfirmationModal
+                isOpen={Boolean(pendingSubmitData)}
+                onClose={() => !isSubmitting && setPendingSubmitData(null)}
+                onYes={() => pendingSubmitData && executeResubmit(pendingSubmitData)}
+                title="Resubmit Permit Request?"
+                message="Are you sure you want to send these updated details and documents back for review?"
+                yesText="Yes, Send Request"
+                yesVariant="success"
+                isSubmitting={isSubmitting}
+                type="help"
+            />
         </div>
         </LoadingLayout>
     );

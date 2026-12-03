@@ -14,16 +14,15 @@ const StatusBadge = ({ status }) => {
         switch (status) {
             // SUCCESS / APPROVED (Green)
             case 'RELEASED':
-            case 'PERMIT_ISSUED':
             case 'OPV_VALIDATED':
                 return "bg-green-50 text-green-700 border-green-600/30";
             
             // ACTION REQUIRED / PENDING (Amber)
+            case 'PERMIT_ISSUED':
             case 'PAYMENT_PENDING':
             case 'SUBMITTED':
-            case 'OPV_REJECTED':
             case 'RESUBMISSION':
-                return "bg-amber-50 text-amber-700 border-amber-500/30";
+                return "bg-amber-50 text-amber-800 border-amber-500/30";
             
             // IN PROGRESS / SYSTEM REVIEW (Sky)
             case 'FORWARDED_TO_OPV':
@@ -32,9 +31,10 @@ const StatusBadge = ({ status }) => {
             
             // FLAG / MANUAL ATTENTION (Orange)
             case 'MANUAL':
-                return "bg-orange-50 text-orange-700 border-orange-500/30";
+                return "bg-orange-50 text-orange-800 border-orange-500/30";
             
-            // CANCELLED / REJECTED (Red)
+            // CANCELLED / NOT APPROVED (Red)
+            case 'OPV_REJECTED':
             case 'CANCELLED':
             case 'REJECTED':
                 return "bg-red-50 text-red-700 border-red-500/30";
@@ -59,7 +59,7 @@ const StatusBadge = ({ status }) => {
             'MANUAL': 'Under Review',
             'FORWARDED_TO_OPV': 'For Review',
             'OPV_VALIDATED': 'Approved by Vet',
-            'OPV_REJECTED': 'Rejected by Vet',
+            'OPV_REJECTED': 'Not Approved by Vet',
             'PERMIT_ISSUED': 'Awaiting Payment',
             'PAYMENT_PENDING': 'Awaiting Payment',
             'RELEASED': 'Active (Ready)',
@@ -75,6 +75,7 @@ const StatusBadge = ({ status }) => {
         'OCR_VALIDATED',
         'MANUAL',
         'FORWARDED_TO_OPV',
+        'PERMIT_ISSUED',
         'PAYMENT_PENDING'
     ].includes(status);
 
