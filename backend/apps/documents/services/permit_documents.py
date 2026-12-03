@@ -45,7 +45,7 @@ def _retry_pdf_task(task_fn, task_name, permit_application_id, current_attempt, 
             f"Failed to generate {task_name} PDF for {permit_application_id}. "
             f"Retrying in {wait_time}s... (Attempt {current_attempt})"
         )
-        task_fn.using(run_after=timedelta(seconds=wait_time)).enqueue(
+        task_fn.using(run_after=timezone.now() + timedelta(seconds=wait_time)).enqueue(
             permit_application_id, current_attempt=current_attempt + 1, **(extra_kwargs or {})
         )
     else:
