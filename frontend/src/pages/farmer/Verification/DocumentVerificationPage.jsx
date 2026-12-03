@@ -1,61 +1,57 @@
-import { getAuthenticatedMediaUrl, getErrorMessage } from '../../../lib/utils';
-import { expirationLabel } from '../../../lib/licenseExpiry';
-import Skeleton from 'react-loading-skeleton';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../../lib/api';
-import useAuthStore from '../../../store/authStore';
-import { 
-    ShieldCheck, 
-    UploadCloud, 
-    CheckCircle2, 
-    AlertCircle, 
-    Clock, 
-    ArrowLeft, 
-    AlertTriangle,
-    FileCheck
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Link, useNavigate } from 'react-router-dom';
+import {
+    ShieldCheck,
+    ArrowLeft,
+    ArrowRight,
+    AlertCircle,
+    RefreshCw,
+    Send,
+    X,
+} from 'lucide-react';
+import { api } from '../../../lib/api';
+import { getErrorMessage } from '../../../lib/utils';
+import useAuthStore from '../../../store/authStore';
 import FileViewerModal from '../../../components/ui/FileViewerModal';
-
-const DOC_CONFIG = [
-    {
-        type: 'handlers_license',
-        title: "Handler's License",
-        subtitle: "Bureau of Animal Industry (BAI) Accreditation",
-        description: "Official license permitting handler transport and care of livestock.",
-    },
-    {
-        type: 'transport_carrier_reg',
-        title: "Transport License / Vehicle Registration",
-        subtitle: "Transport Carrier Registration or Vehicle OR/CR",
-        description: "Valid certificate of registration and official receipt for the transport vehicle.",
-    },
-];
+import ConfirmationModal from '../../../components/ui/ConfirmationModal';
+import VerificationStatusBanner from './VerificationStatusBanner';
+import DocumentCredentialCard from './DocumentCredentialCard';
+import {
+    DOC_CONFIG,
+    ACCEPTED_MIME_TYPES,
+    MAX_FILE_SIZE_BYTES,
+    shouldDefaultToEditMode,
+} from './verificationConfig';
 
 const DocumentVerificationPage = () => {
     const { user, updateUser, fetchUserProfile } = useAuthStore();
     const queryClient = useQueryClient();
-    const navigate = useNavigate();
 
-    // Local form states
+    // Local staged edits
     const [files, setFiles] = useState({});
+    const [previews, setPreviews] = useState({});
+    const [fileErrors, setFileErrors] = useState({});
     const [expirations, setExpirations] = useState({});
     const [licenseNumbers, setLicenseNumbers] = useState({});
-    const [previews, setPreviews] = useState({});
-    const [viewerDoc, setViewerDoc] = useState(null); // { url, title, subtitle }
+    const [editingTypes, setEditingTypes] = useState({});
+    const [viewerDoc, setViewerDoc] = useState(null);
+    const [showConfirmModal, setShowConfirmModal] = useState(false);
 
-
-    // Fetch existing documents from backend
-    const { data: docData, isLoading: documentsLoading, isError: documentsError, refetch: refetchDocuments } = useQuery({
+    // Fetch standing credentials & auto-poll every 3s while OCR is running
+    const {
+        data: docData,
+        isLoading: documentsLoading,
+        isError: documentsError,
+        refetch: refetchDocuments,
+    } = useQuery({
         queryKey: ['farmer-documents'],
         queryFn: async () => {
             const res = await api.get('/user/documents/');
             return res.data;
         },
         refetchInterval: (query) => {
-            // Auto-poll every 3s if any document OCR is still PENDING
             const docs = query.state.data?.documents || [];
             const hasPendingOCR = docs.some((d) => d.ocr_status === 'PENDING');
             return hasPendingOCR ? 3000 : false;
@@ -63,26 +59,100 @@ const DocumentVerificationPage = () => {
     });
 
     useEffect(() => {
-        if (docData) {
-            // Update auth store if status changed
-            if (docData.verification_status && docData.verification_status !== user?.verification_status) {
-                updateUser({
-                    verification_status: docData.verification_status,
-                    verification_remarks: docData.verification_remarks,
-                });
-            }
+        if (
+            docData?.verification_status &&
+            docData.verification_status !== user?.verification_status
+        ) {
+            updateUser({
+                verification_status: docData.verification_status,
+                verification_remarks: docData.verification_remarks,
+            });
         }
     }, [docData, updateUser, user?.verification_status]);
 
-    const handleFileChange = (type, file) => {
+    const status = docData
+        ? docData.verification_status
+        : documentsLoading
+        ? null
+        : user?.verification_status || 'UNVERIFIED';
+    const storedStatus = docData
+        ? docData.stored_verification_status
+        : documentsLoading
+        ? null
+        : user?.verification_status;
+    const remarks = docData?.verification_remarks || user?.verification_remarks;
+
+    const existingDocsMap = useMemo(() => {
+        const map = {};
+        if (docData?.documents) {
+            docData.documents.forEach((d) => {
+                map[d.document_type] = d;
+            });
+        }
+        return map;
+    }, [docData]);
+
+    // Determine which document types have submittable changes (new file OR edited metadata on an existing doc)
+    const dirtyDocTypes = useMemo(() => {
+        return DOC_CONFIG.map((cfg) => cfg.type).filter((type) => {
+            const existing = existingDocsMap[type];
+            if (files[type]) return true;
+            if (!existing) return false;
+
+            const existingLicense = existing.license_number || '';
+            const existingExpiry = existing.expiration_date || '';
+            const editedLicense =
+                licenseNumbers[type] !== undefined
+                    ? licenseNumbers[type].trim()
+                    : existingLicense;
+            const editedExpiry =
+                expirations[type] !== undefined ? expirations[type] : existingExpiry;
+
+            const licenseChanged =
+                licenseNumbers[type] !== undefined &&
+                editedLicense !== '' &&
+                editedLicense !== existingLicense;
+            const expiryChanged =
+                expirations[type] !== undefined &&
+                editedExpiry !== '' &&
+                editedExpiry !== existingExpiry;
+
+            return licenseChanged || expiryChanged;
+        });
+    }, [existingDocsMap, files, licenseNumbers, expirations]);
+
+    const hasChanges = dirtyDocTypes.length > 0;
+
+    const needsReverificationConfirm = useMemo(() => {
+        if (!hasChanges) return false;
+        if (status === 'VERIFIED' || status === 'PENDING_REVIEW') return true;
+        return dirtyDocTypes.some((type) => existingDocsMap[type]?.is_verified);
+    }, [hasChanges, status, dirtyDocTypes, existingDocsMap]);
+
+    const verifiedCount = DOC_CONFIG.filter(
+        (cfg) => existingDocsMap[cfg.type]?.is_verified && existingDocsMap[cfg.type]?.file
+    ).length;
+
+    const uploadedCount = DOC_CONFIG.filter(
+        (cfg) => Boolean(existingDocsMap[cfg.type]?.file)
+    ).length;
+
+    const handleFileSelect = (type, file) => {
         if (!file) return;
-        if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-            toast.error('Choose a JPG, PNG, or PDF no larger than 10 MB.');
+        if (!ACCEPTED_MIME_TYPES.includes(file.type) || file.size > MAX_FILE_SIZE_BYTES) {
+            const errorMsg = 'Choose a JPG, PNG, or PDF file no larger than 10 MB.';
+            setFileErrors((prev) => ({ ...prev, [type]: errorMsg }));
+            toast.error(errorMsg);
             return;
         }
+
+        setFileErrors((prev) => {
+            const next = { ...prev };
+            delete next[type];
+            return next;
+        });
         setFiles((prev) => ({ ...prev, [type]: file }));
 
-        // Generate preview for images
         if (file.type.startsWith('image/')) {
             const reader = new FileReader();
             reader.onload = () => {
@@ -90,34 +160,86 @@ const DocumentVerificationPage = () => {
             };
             reader.readAsDataURL(file);
         } else {
-            setPreviews((prev) => ({ ...prev, [type]: null }));
+            setPreviews((prev) => {
+                const next = { ...prev };
+                delete next[type];
+                return next;
+            });
         }
     };
 
-    const handleDateChange = (type, date) => {
-        setExpirations((prev) => ({ ...prev, [type]: date }));
+    const handleFileRemove = (type) => {
+        setFiles((prev) => {
+            const next = { ...prev };
+            delete next[type];
+            return next;
+        });
+        setPreviews((prev) => {
+            const next = { ...prev };
+            delete next[type];
+            return next;
+        });
+        setFileErrors((prev) => {
+            const next = { ...prev };
+            delete next[type];
+            return next;
+        });
     };
 
-    const handleLicenseNoChange = (type, val) => {
-        setLicenseNumbers((prev) => ({ ...prev, [type]: val }));
+    const handleLicenseNumberChange = (type, value) => {
+        setLicenseNumbers((prev) => ({ ...prev, [type]: value }));
+    };
+
+    const handleExpirationDateChange = (type, value) => {
+        setExpirations((prev) => ({ ...prev, [type]: value }));
+    };
+
+    const handleStartEdit = (type) => {
+        setEditingTypes((prev) => ({ ...prev, [type]: true }));
+    };
+
+    const handleCancelEdit = (type) => {
+        handleFileRemove(type);
+        setExpirations((prev) => {
+            const next = { ...prev };
+            delete next[type];
+            return next;
+        });
+        setLicenseNumbers((prev) => {
+            const next = { ...prev };
+            delete next[type];
+            return next;
+        });
+        setEditingTypes((prev) => {
+            const next = { ...prev };
+            delete next[type];
+            return next;
+        });
+    };
+
+    const handleDiscardAll = () => {
+        setFiles({});
+        setPreviews({});
+        setFileErrors({});
+        setExpirations({});
+        setLicenseNumbers({});
+        setEditingTypes({});
     };
 
     const uploadMutation = useMutation({
         mutationFn: async () => {
             const formData = new FormData();
-            Object.keys(files).forEach((type) => {
+            dirtyDocTypes.forEach((type) => {
                 if (files[type]) {
                     formData.append(type, files[type]);
                 }
-            });
-            Object.keys(files).forEach((type) => {
-                if (expirations[type]) {
-                    formData.append(`${type}_expiry`, expirations[type]);
+                const expiryVal = expirations[type];
+                if (expiryVal) {
+                    formData.append(`${type}_expiry`, expiryVal);
                 }
-            });
-            Object.keys(files).forEach((type) => {
-                if (licenseNumbers[type]) {
-                    formData.append(`${type}_license_number`, licenseNumbers[type]);
+                const licenseVal = licenseNumbers[type]?.trim();
+                if (licenseVal) {
+                    formData.append(`${type}_license_number`, licenseVal);
                 }
             });
 
@@ -127,8 +249,9 @@ const DocumentVerificationPage = () => {
             return res.data;
         },
         onSuccess: (data) => {
-            toast.success("Documents submitted successfully!", {
-                description: "Your documents are now saved and waiting for MAO verification.",
+            setShowConfirmModal(false);
+            toast.success('Documents submitted', {
+                description: 'Your credentials are saved and waiting for MAO review.',
             });
             updateUser({
                 verification_status: data.verification_status,
@@ -136,409 +259,253 @@ const DocumentVerificationPage = () => {
             });
             queryClient.setQueryData(['farmer-documents'], data);
             queryClient.invalidateQueries({ queryKey: ['farmer-documents'] });
-            setFiles({});
-            setExpirations({});
-            setLicenseNumbers({});
-            setPreviews({});
+            handleDiscardAll();
             fetchUserProfile();
         },
         onError: (err) => {
-            console.error(err);
-            const msg = getErrorMessage(err, "Failed to submit documents. Please try again.");
-            toast.error("Submission Failed", { description: msg });
+            setShowConfirmModal(false);
+            const msg = getErrorMessage(err, 'Could not submit your documents. Please try again.');
+            toast.error('Submission failed', { description: msg });
         },
     });
 
+    const handleSubmitClick = () => {
+        if (!hasChanges || uploadMutation.isPending) return;
+        if (needsReverificationConfirm) {
+            setShowConfirmModal(true);
+            return;
+        }
+        uploadMutation.mutate();
+    };
 
-    if (documentsError) return (
-        <div role="alert" className="p-6 space-y-4 text-sm text-stone-700">
-            <p>We could not load your verification documents.</p>
-            <button type="button" onClick={() => refetchDocuments()} className="px-4 py-3 rounded-lg bg-green-700 text-white">Try again</button>
-        </div>
-    );
-
-    const status = docData
-        ? docData.verification_status
-        : (documentsLoading ? null : user?.verification_status || 'UNVERIFIED');
-    const storedStatus = docData
-        ? docData.stored_verification_status
-        : (documentsLoading ? null : user?.verification_status);
-    const remarks = docData?.verification_remarks || user?.verification_remarks;
-
-    const existingDocsMap = {};
-    if (docData?.documents) {
-        docData.documents.forEach((d) => {
-            existingDocsMap[d.document_type] = d;
-        });
+    if (documentsError) {
+        return (
+            <div className="p-4 sm:p-6 md:p-8 max-w-5xl mx-auto">
+                <div
+                    role="alert"
+                    className="bg-white border border-red-200 rounded-xl shadow-xs p-6 sm:p-8 text-center space-y-4"
+                >
+                    <div className="w-11 h-11 rounded-lg bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+                        <AlertCircle size={20} aria-hidden="true" />
+                    </div>
+                    <div className="space-y-1">
+                        <h2 className="text-base font-black text-stone-800">
+                            Unable to load your documents
+                        </h2>
+                        <p className="text-sm text-stone-500">
+                            We could not retrieve your verification records right now. Check your connection and try again.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => refetchDocuments()}
+                        className="min-h-[44px] px-5 py-2.5 rounded-lg bg-green-700 hover:bg-green-600 text-white text-xs font-black uppercase tracking-widest shadow-xs inline-flex items-center gap-2 transition-colors"
+                    >
+                        <RefreshCw size={14} aria-hidden="true" />
+                        Try Again
+                    </button>
+                </div>
+            </div>
+        );
     }
 
-    const verifiedDocs = DOC_CONFIG
-        .map((cfg) => ({ cfg, doc: existingDocsMap[cfg.type] }))
-        .filter(({ doc }) => doc?.is_verified && doc?.file);
-
     return (
-        <div className="p-3 sm:p-6 md:p-8 max-w-4xl mx-auto space-y-4 sm:space-y-6">
-            {/* Navigation & Header */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 border-b border-stone-200 pb-4 sm:pb-5">
-                <div>
+        <div
+            className={`p-4 sm:p-6 md:p-8 max-w-5xl mx-auto space-y-5 sm:space-y-6 ${
+                hasChanges ? 'pb-28 sm:pb-24' : ''
+            }`}
+        >
+            {/* Page Header */}
+            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200 pb-4 sm:pb-5">
+                <div className="space-y-1.5 min-w-0">
                     <Link
                         to="/farmer"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 hover:text-stone-800 uppercase tracking-widest transition-colors mb-2"
+                        className="inline-flex items-center gap-1.5 min-h-[32px] text-xs font-bold text-stone-500 hover:text-stone-800 uppercase tracking-widest transition-colors"
                     >
-                        <ArrowLeft size={14} /> Back to Dashboard
+                        <ArrowLeft size={14} aria-hidden="true" />
+                        Back to Dashboard
                     </Link>
-                    <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-stone-900 uppercase tracking-tight flex items-center gap-2 sm:gap-3">
-                        <ShieldCheck className="text-green-700 shrink-0" size={26} />
-                        My Documents
-                    </h1>
-                    <p className="text-xs text-stone-500 mt-1">
-                        Sariaya Municipal Agriculture Office (MAO) Standing Credentials
-                    </p>
-                </div>
-            </div>
-
-            {/* Status Banner (GCash-style KYC tier notification) */}
-            {status === 'VERIFIED' && (
-                <div className="bg-green-50 border border-green-600 p-3.5 sm:p-5 flex items-start gap-3 sm:gap-4 rounded-md">
-                    <CheckCircle2 className="text-green-700 mt-0.5 flex-shrink-0" size={22} />
-                    <div className="space-y-3 w-full min-w-0">
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs font-black uppercase tracking-widest text-green-800">
-                                    Fully Verified Account
-                                </span>
-                                <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-green-200 text-green-900 rounded">
-                                    Active
-                                </span>
-                            </div>
-                            <p className="text-xs text-green-700">
-                                Your standing credentials have been verified by the Municipal Agriculture Office. You are authorized to create and submit livestock transport permits. Your verified licenses are automatically attached to all future applications.
+                    <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-green-50 border border-green-600/20 text-green-700 flex items-center justify-center shrink-0">
+                            <ShieldCheck size={20} aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                            <h1 className="text-2xl md:text-3xl font-black text-stone-800 uppercase tracking-tight leading-none">
+                                My Documents
+                            </h1>
+                            <p className="text-xs sm:text-sm text-stone-500 mt-1">
+                                Standing credentials for Sariaya Municipal Agriculture Office (MAO)
                             </p>
                         </div>
-                        {verifiedDocs.length > 0 && (
-                            <div className="border border-green-200 bg-white">
-                                {verifiedDocs.map(({ cfg, doc }) => (
-                                    <div
-                                        key={cfg.type}
-                                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 border-b border-green-100 last:border-b-0"
-                                    >
-                                        <div className="min-w-0">
-                                            <p className="text-xs font-bold text-stone-900 uppercase tracking-tight truncate">
-                                                {cfg.title}
-                                            </p>
-                                            <p className="text-[10px] text-stone-600 truncate">
-                                                {doc.license_number ? `License: ${doc.license_number}` : 'License number unavailable'}, {expirationLabel(doc.expiration_date)}
-                                            </p>
-                                        </div>
-                                        <div className="flex shrink-0 gap-4">
-                                            <button
-                                                type="button"
-                                                onClick={() => setViewerDoc({
-                                                    url: doc.file,
-                                                    title: cfg.title,
-                                                    subtitle: doc.license_number ? `Reg/License: ${doc.license_number}` : undefined,
-                                                })}
-                                                className="text-xs font-bold text-green-700 hover:underline"
-                                            >
-                                                Preview
-                                            </button>
-                                            <a
-                                                className="text-xs font-bold text-green-700 hover:underline"
-                                                href={getAuthenticatedMediaUrl(doc.file)}
-                                                download
-                                                target="_blank"
-                                                rel="noreferrer"
-                                            >
-                                                Download
-                                            </a>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
                     </div>
                 </div>
+
+                {status === 'VERIFIED' && !hasChanges && (
+                    <Link
+                        to="/farmer/application/create"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2.5 rounded-lg bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white text-xs font-black uppercase tracking-widest shadow-xs inline-flex items-center justify-center gap-2 transition-all shrink-0"
+                    >
+                        Request New Permit
+                        <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                )}
+            </header>
+
+            {documentsLoading && (
+                <span role="status" className="sr-only">
+                    Loading your verification documents...
+                </span>
             )}
 
-            {storedStatus === 'VERIFIED' && status !== 'VERIFIED' && !documentsLoading && (
-                <div className="bg-amber-50 border border-amber-500 p-3.5 sm:p-5 flex items-start gap-3 sm:gap-4 rounded-md">
-                    <AlertTriangle className="text-amber-600 mt-0.5 flex-shrink-0" size={22} />
-                    <div className="space-y-1">
-                        <span className="text-xs font-black uppercase tracking-widest text-amber-800">
-                            Verification records incomplete
-                        </span>
-                        <p className="text-xs text-amber-700">
-                            MAO records show this account as verified, but the required credentials are missing, expired, or not verified. Upload both documents to restore verification.
-                        </p>
-                    </div>
+            {/* Compact Status Banner + 3-Step Verification Progress */}
+            <VerificationStatusBanner
+                status={status}
+                storedStatus={storedStatus}
+                remarks={remarks}
+                verifiedCount={verifiedCount}
+                uploadedCount={uploadedCount}
+                totalRequired={DOC_CONFIG.length}
+                loading={documentsLoading}
+            />
+
+            {/* 2-Column Side-by-Side Credential Cards (Stacked on Mobile) */}
+            <section aria-label="Required credentials">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                    {DOC_CONFIG.map((cfg, index) => {
+                        const existing = existingDocsMap[cfg.type];
+                        const docIssues = docData?.verification_issues?.[cfg.type] || [];
+                        const defaultToEdit = shouldDefaultToEditMode({
+                            existing,
+                            docIssues,
+                            accountStatus: status,
+                        });
+                        const isEditing = defaultToEdit || Boolean(editingTypes[cfg.type]);
+                        const canCancelEdit = !defaultToEdit && Boolean(existing?.file);
+
+                        const licenseValue =
+                            licenseNumbers[cfg.type] !== undefined
+                                ? licenseNumbers[cfg.type]
+                                : existing?.license_number || '';
+                        const expiryValue =
+                            expirations[cfg.type] !== undefined
+                                ? expirations[cfg.type]
+                                : existing?.expiration_date || '';
+
+                        return (
+                            <DocumentCredentialCard
+                                key={cfg.type}
+                                config={cfg}
+                                index={index}
+                                total={DOC_CONFIG.length}
+                                accountStatus={status}
+                                existing={existing}
+                                docIssues={docIssues}
+                                isEditing={isEditing}
+                                canCancelEdit={canCancelEdit}
+                                stagedFile={files[cfg.type] || null}
+                                stagedPreview={previews[cfg.type] || null}
+                                fileError={fileErrors[cfg.type] || null}
+                                licenseNumber={licenseValue}
+                                expirationDate={expiryValue}
+                                isDirty={dirtyDocTypes.includes(cfg.type)}
+                                loading={documentsLoading}
+                                disabled={uploadMutation.isPending}
+                                onStartEdit={() => handleStartEdit(cfg.type)}
+                                onCancelEdit={() => handleCancelEdit(cfg.type)}
+                                onFileSelect={(file) => handleFileSelect(cfg.type, file)}
+                                onFileRemove={() => handleFileRemove(cfg.type)}
+                                onLicenseNumberChange={(val) =>
+                                    handleLicenseNumberChange(cfg.type, val)
+                                }
+                                onExpirationDateChange={(val) =>
+                                    handleExpirationDateChange(cfg.type, val)
+                                }
+                                onPreviewFile={setViewerDoc}
+                            />
+                        );
+                    })}
                 </div>
-            )}
+            </section>
 
-            {status === 'PENDING_REVIEW' && (
-                <div className="bg-amber-50 border border-amber-500 p-3.5 sm:p-5 flex items-start gap-3 sm:gap-4 rounded-md">
-                    <Clock className="text-amber-600 mt-0.5 flex-shrink-0" size={22} />
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-black uppercase tracking-widest text-amber-800">
-                                Documents Under Review
-                            </span>
-                            <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-amber-200 text-amber-900 rounded">
-                                Pending Approval
-                            </span>
+            {/* Contextual Sticky Submit Bar — appears only when changes are staged */}
+            {hasChanges && (
+                <div
+                    role="region"
+                    aria-label="Submit document changes"
+                    className="sticky bottom-3 sm:bottom-4 z-20 bg-white border border-stone-200 rounded-xl shadow-sm p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                            aria-hidden="true"
+                            className="w-2.5 h-2.5 rounded-full bg-green-600 shrink-0"
+                        />
+                        <div className="min-w-0">
+                            <p className="text-sm font-bold text-stone-800">
+                                {dirtyDocTypes.length === 1
+                                    ? '1 document ready to submit'
+                                    : `${dirtyDocTypes.length} documents ready to submit`}
+                            </p>
+                            <p className="text-xs text-stone-500">
+                                {needsReverificationConfirm
+                                    ? 'Updating an active document will require MAO re-verification.'
+                                    : 'Your files will be sent to MAO for review.'}
+                            </p>
                         </div>
-                        <p className="text-xs text-amber-700">
-                            Your submitted documents have been received and are currently being reviewed by MAO staff. You will receive an SMS notification once approved. Permit applications will become available once verified.
-                        </p>
                     </div>
-                </div>
-            )}
 
-            {status === 'REJECTED' && (
-                <div className="bg-red-50 border border-red-500 p-3.5 sm:p-5 flex items-start gap-3 sm:gap-4 rounded-md">
-                    <AlertCircle className="text-red-600 mt-0.5 flex-shrink-0" size={22} />
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-black uppercase tracking-widest text-red-800">
-                                Verification Needs Attention
-                            </span>
-                            <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-red-200 text-red-900 rounded">
-                                Action Required
-                            </span>
-                        </div>
-                        <p className="text-xs text-red-700 font-medium">
-                            Remarks from MAO: <span className="font-bold">{remarks || "Some documents were unclear or invalid."}</span>
-                        </p>
-                        <p className="text-xs text-red-600">
-                            Please re-upload a clear copy of the requested document below and submit again.
-                        </p>
-                    </div>
-                </div>
-            )}
-
-            {!documentsLoading && status === 'UNVERIFIED' && storedStatus !== 'VERIFIED' && (
-                <div className="bg-stone-100 border border-stone-300 p-3.5 sm:p-5 flex items-start gap-3 sm:gap-4 rounded-md">
-                    <AlertTriangle className="text-stone-700 mt-0.5 flex-shrink-0" size={22} />
-                    <div className="space-y-1">
-                        <span className="text-xs font-black uppercase tracking-widest text-stone-800">
-                            Verification Required to Apply for Permits
-                        </span>
-                        <p className="text-xs text-stone-600">
-                            Municipal regulations require farmers to submit two standing regulatory credentials: Handler's License and Transport License. Once verified, you won't need to re-upload these for individual permit requests.
-                        </p>
-                    </div>
-                </div>
-            )}
-
-            {documentsLoading && <span role="status" className="sr-only">Loading verification documents...</span>}
-            {/* Document Upload Cards */}
-            <div className="space-y-4">
-                {DOC_CONFIG.map((cfg, index) => {
-                    const existing = existingDocsMap[cfg.type];
-                    const currentFile = files[cfg.type];
-                    const preview = previews[cfg.type];
-                    const expiry = expirations[cfg.type] || existing?.expiration_date || '';
-                    const docIssues = docData?.verification_issues?.[cfg.type] || [];
-                    const hasDocIssue = docIssues.length > 0;
-
-                    const isUploaded = !!currentFile || !!existing;
-
-                    return (
-                        <div
-                            key={cfg.type}
-                            className="relative bg-white border border-stone-200 p-3.5 sm:p-5 space-y-3 sm:space-y-4 rounded-md transition-all hover:border-stone-300"
-                            inert={documentsLoading ? true : undefined}
+                    <div className="flex items-center gap-2 sm:shrink-0">
+                        <button
+                            type="button"
+                            disabled={uploadMutation.isPending}
+                            onClick={handleDiscardAll}
+                            className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors disabled:opacity-50"
                         >
-                            {documentsLoading && <div aria-hidden="true" className="absolute inset-0 z-10 bg-white p-3.5 sm:p-5 space-y-4 rounded-md"><Skeleton width="60%" height={24} /><Skeleton width="80%" /><Skeleton height={130} /><Skeleton height={40} /></div>}
-                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-400">
-                                            Document {index + 1} of {DOC_CONFIG.length}
-                                        </span>
-                                        {hasDocIssue && existing ? (
-                                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 bg-red-100 text-red-800">
-                                                <AlertCircle size={10} /> Needs attention
-                                            </span>
-                                        ) : existing?.is_verified ? (
-                                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 bg-green-100 text-green-800">
-                                                <CheckCircle2 size={10} /> Verified
-                                            </span>
-                                        ) : isUploaded ? (
-                                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 bg-amber-100 text-amber-800">
-                                                <Clock size={10} /> On File
-                                            </span>
-                                        ) : (
-                                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 bg-stone-100 text-stone-600">
-                                                Missing
-                                            </span>
-                                        )}
-                                    </div>
-                                    <h3 className="text-base font-bold text-stone-900 uppercase tracking-tight mt-0.5">
-                                        {cfg.title}
-                                    </h3>
-                                    <p className="text-xs text-stone-500 font-medium">
-                                        {cfg.subtitle}
-                                    </p>
-                                </div>
-                            </div>
+                            <X size={14} aria-hidden="true" />
+                            Discard
+                        </button>
+                        <button
+                            type="button"
+                            disabled={documentsLoading || uploadMutation.isPending}
+                            onClick={handleSubmitClick}
+                            className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-lg bg-green-700 hover:bg-green-600 active:scale-[0.98] text-white text-xs font-black uppercase tracking-widest shadow-xs inline-flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                        >
+                            {uploadMutation.isPending ? (
+                                <>
+                                    <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+                                    Uploading...
+                                </>
+                            ) : (
+                                <>
+                                    <Send size={14} aria-hidden="true" />
+                                    {status === 'VERIFIED' ? 'Update Documents' : 'Send for Review'}
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </div>
+            )}
 
-                            <p className="text-xs text-stone-600">{cfg.description}</p>
-                            <p className={`text-sm font-semibold ${docIssues.includes('Expired') ? 'text-red-700' : 'text-amber-800'}`}>
-                                {expirationLabel(existing?.expiration_date)}
-                            </p>
-                            {existing?.file && <div className="flex gap-4"><button type="button" onClick={() => setViewerDoc({ url: existing.file, title: cfg.title })} className="text-sm font-semibold text-green-700">View saved document</button><a className="text-sm font-semibold text-green-700" href={getAuthenticatedMediaUrl(existing.file)} download target="_blank" rel="noreferrer">Download</a></div>}
-                            {existing?.ocr_status === 'FAILED' && <p role="status">Automatic extraction failed. Your document is saved for MAO review.</p>}
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-stone-100">
-                                {/* File Upload Input */}
-                                <div>
-                                    <label className="block text-[10px] font-black text-stone-500 uppercase tracking-wider mb-1.5">
-                                        Document Photo or PDF
-                                    </label>
-                                    <label
-                                        className={`flex flex-col items-center justify-center p-4 border-2 border-dashed cursor-pointer transition-all ${
-                                            isUploaded
-                                                ? 'border-green-600 bg-green-50/30 hover:bg-green-50/60'
-                                                : 'border-stone-300 hover:border-stone-400 bg-stone-50'
-                                        }`}
-                                    >
-                                        <UploadCloud
-                                            size={24}
-                                            className={isUploaded ? 'text-green-700' : 'text-stone-400'}
-                                        />
-                                        <span className="text-xs font-bold text-stone-800 mt-2">
-                                            {currentFile ? currentFile.name : existing ? 'Replace current document' : 'Select photo or PDF'}
-                                        </span>
-                                        <span className="text-[10px] text-stone-400 mt-0.5">
-                                            JPG, PNG, PDF up to 10MB
-                                        </span>
-                                        <input
-                                            type="file"
-                                            accept="image/jpeg,image/png,application/pdf"
-                                            className="hidden"
-                                            onChange={(e) => handleFileChange(cfg.type, e.target.files?.[0])}
-                                        />
-                                    </label>
-
-                                    {/* Existing File Link or Image Preview */}
-                                    {preview ? (
-                                        <div className="mt-2">
-                                            <p className="text-[9px] font-black text-stone-400 uppercase tracking-wider mb-1">New Upload Preview:</p>
-                                            <button
-                                                type="button"
-                                                onClick={() => setViewerDoc({ url: preview, title: cfg.title, subtitle: 'New Upload Pending Submission' })}
-                                                className="group relative block cursor-zoom-in"
-                                            >
-                                                <img src={preview} alt="Preview" className="h-24 w-auto object-contain border border-stone-200 group-hover:opacity-90" />
-                                                <span className="absolute bottom-1 right-1 bg-stone-900/80 text-white text-[8px] font-black px-1.5 py-0.5 uppercase tracking-widest">
-                                                    Click to Zoom
-                                                </span>
-                                            </button>
-                                        </div>
-                                    ) : existing?.file ? (
-                                        <div className="mt-2 flex items-center gap-2 text-xs text-stone-600">
-                                            <FileCheck size={14} className="text-green-700" />
-                                            <button
-                                                type="button"
-                                                onClick={() => setViewerDoc({ 
-                                                    url: existing.file, 
-                                                    title: `${cfg.title} - On File`, 
-                                                    subtitle: existing.license_number ? `Reg/License: ${existing.license_number}` : undefined 
-                                                })}
-                                                className="font-medium text-green-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                                            >
-                                                Preview Document in App
-                                            </button>
-                                        </div>
-                                    ) : null}
-                                </div>
-
-
-                                {/* License Number & Expiration Date Input */}
-                                <div className="space-y-3">
-                                    <div>
-                                        <div className="flex items-center justify-between mb-1.5">
-                                            <label className="block text-[10px] font-black text-stone-500 uppercase tracking-wider">
-                                                License / Pass / Reg Number
-                                            </label>
-                                            {existing?.ocr_status === 'PROCESSED' && existing?.license_number && (
-                                                <span className="text-[9px] font-black uppercase text-green-700 bg-green-50 px-1.5 py-0.5 border border-green-200">
-                                                    OCR Extracted
-                                                </span>
-                                            )}
-                                        </div>
-                                        <input
-                                            type="text"
-                                            value={licenseNumbers[cfg.type] || existing?.license_number || ''}
-                                            onChange={(e) => handleLicenseNoChange(cfg.type, e.target.value)}
-                                            placeholder="e.g. 2025-DARFO-IV-A-... or TrPASS-..."
-                                            className="w-full bg-white border border-stone-300 text-stone-800 text-xs px-3 py-2.5 rounded-none focus:outline-none focus:border-stone-800 font-mono"
-                                        />
-                                    </div>
-
-                                    <div>
-                                        <div className="flex items-center justify-between mb-1.5">
-                                            <label className="block text-[10px] font-black text-stone-500 uppercase tracking-wider">
-                                                Expiration Date
-                                            </label>
-                                            {existing?.ocr_status === 'PROCESSED' && existing?.expiration_date && (
-                                                <span className="text-[9px] font-black uppercase text-green-700 bg-green-50 px-1.5 py-0.5 border border-green-200">
-                                                    OCR Extracted
-                                                </span>
-                                            )}
-                                            {existing?.ocr_status === 'PENDING' && (
-                                                <span className="text-[9px] font-bold text-amber-600 animate-pulse">
-                                                    OCR reading file...
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className="relative">
-                                            <input
-                                                type="date"
-                                                value={expiry}
-                                                onChange={(e) => handleDateChange(cfg.type, e.target.value)}
-                                                className="w-full bg-white border border-stone-300 text-stone-800 text-xs px-3 py-2.5 rounded-none focus:outline-none focus:border-stone-800"
-                                            />
-                                        </div>
-                                        <p className="text-[10px] text-stone-400 mt-1">
-                                            You can replace this document at any time, including before it expires.
-                                        </p>
-                                    </div>
-                                </div>
-
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-4 border-t border-stone-200">
-                <button
-                    type="button"
-                    onClick={() => navigate('/farmer')}
-                    className="w-full sm:w-auto px-6 py-3 border border-stone-300 text-stone-700 text-xs font-black uppercase tracking-widest hover:bg-stone-50 transition-colors"
-                >
-                    Back to Dashboard
-                </button>
-
-                <button
-                    type="button"
-                    disabled={documentsLoading || uploadMutation.isPending || Object.keys(files).length === 0}
-                    onClick={() => { if (window.confirm('Your replacement document will need MAO verification. You cannot submit new applications until verification is approved. Previously submitted applications will keep their original documents. Continue?')) uploadMutation.mutate(); }}
-                    className={`w-full sm:w-auto px-8 py-3.5 text-xs font-black uppercase tracking-widest transition-all ${
-                        uploadMutation.isPending || Object.keys(files).length === 0
-                            ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                            : 'bg-green-700 hover:bg-green-600 text-white shadow-md shadow-green-700/20'
-                    }`}
-                >
-                    {uploadMutation.isPending
-                        ? 'Uploading & Submitting...'
-                        : status === 'VERIFIED'
-                        ? 'Update Documents'
-                        : 'Submit Documents for Verification'}
-                </button>
-            </div>
+            {/* In-App Confirmation Modal (Only when modifying Verified or Under-Review credentials) */}
+            <ConfirmationModal
+                isOpen={showConfirmModal}
+                onClose={() => setShowConfirmModal(false)}
+                onConfirm={() => uploadMutation.mutate()}
+                isSubmitting={uploadMutation.isPending}
+                type="warning"
+                title="Re-verification Required"
+                yesText="Yes, Update Documents"
+                cancelText="Cancel"
+                message={
+                    <div className="normal-case tracking-normal text-sm text-stone-600 space-y-2.5">
+                        <p>
+                            Replacing or editing a document requires a fresh check from the Municipal Agriculture Office.
+                        </p>
+                        <p className="text-xs text-stone-500">
+                            You will not be able to request new transport permits until MAO approves your update. Previously submitted permits keep their original documents.
+                        </p>
+                    </div>
+                }
+            />
 
             {/* In-App Document Preview Modal */}
             <FileViewerModal
@@ -553,4 +520,3 @@ const DocumentVerificationPage = () => {
 };
 
 export default DocumentVerificationPage;
-

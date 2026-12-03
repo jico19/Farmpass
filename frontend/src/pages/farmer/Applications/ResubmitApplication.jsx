@@ -23,6 +23,7 @@ import { getFileObject, isFile } from '../../../lib/utils';
 const ResubmitApplication = () => {
     const { id } = useParams();
     const [step, setStep] = useState(1);
+    const [validationAttempt, setValidationAttempt] = useState(0);
     const [origins, setOrigins] = useState([]);
     const navigate = useNavigate();
     
@@ -34,6 +35,7 @@ const ResubmitApplication = () => {
         handleSubmit,
         reset,
         watch,
+        getValues,
         setValue,
         trigger,
         formState: { errors }
@@ -146,10 +148,14 @@ const ResubmitApplication = () => {
     }
 
     const onSubmit = (data) => {
+        const resolvedPurpose = data.purpose === 'Other' && data.other_purpose?.trim()
+            ? data.other_purpose.trim()
+            : data.purpose;
+
         const formData = new FormData();
         formData.append('destination', data.destination);
         formData.append('transport_date', data.transport_date);
-        formData.append('purpose', data.purpose);
+        formData.append('purpose', resolvedPurpose);
 
         origins.forEach((o, index) => {
             const prefix = `origins[${index}]`;
@@ -205,6 +211,7 @@ const ResubmitApplication = () => {
             setStep((prev) => prev + 1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
+            setValidationAttempt((prev) => prev + 1);
             toast.error(errorMsg);
         }
     };
@@ -212,6 +219,13 @@ const ResubmitApplication = () => {
     const prevStep = () => {
         setStep((prev) => prev - 1);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const goToStep = (targetStep) => {
+        if (targetStep >= 1 && targetStep < step && !isSubmitting) {
+            setStep(targetStep);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
     };
 
     return (
@@ -245,31 +259,53 @@ const ResubmitApplication = () => {
                     </div>
 
                     {/* Desktop-only Stepper */}
-                    <div className="hidden md:flex items-center pt-4">
-                        {[1, 2, 3].map((num) => (
-                            <div key={num} className="flex items-center flex-1 last:flex-none">
-                                <div className="flex flex-col items-center gap-2">
-                                    <div className={`w-10 h-10 flex items-center justify-center font-black text-sm border-2
-                                        ${step > num 
-                                            ? "bg-green-700 border-green-700 text-white" 
-                                            : step === num 
-                                                ? "bg-white border-stone-800 text-stone-800" 
-                                                : "bg-white border-stone-200 text-stone-300"}`}
+                    <nav aria-label="Resubmission progress" className="hidden md:flex items-center pt-4">
+                        {[
+                            { num: 1, label: "Travel Details" },
+                            { num: 2, label: "Attach Files" },
+                            { num: 3, label: "Review & Send" }
+                        ].map(({ num, label }) => {
+                            const isCompleted = step > num;
+                            const isCurrent = step === num;
+                            return (
+                                <div key={num} className="flex items-center flex-1 last:flex-none">
+                                    <button
+                                        type="button"
+                                        disabled={!isCompleted || isSubmitting}
+                                        onClick={() => isCompleted && goToStep(num)}
+                                        aria-current={isCurrent ? "step" : undefined}
+                                        className={`group flex flex-col items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40 rounded-lg p-1 -m-1 ${
+                                            isCompleted ? "cursor-pointer" : "cursor-default"
+                                        }`}
                                     >
-                                        {step > num ? <Check size={18} strokeWidth={3} /> : num}
-                                    </div>
-                                    <span className={`text-[9px] font-black uppercase tracking-widest ${step >= num ? 'text-stone-800' : 'text-stone-300'}`}>
-                                        {num === 1 ? "Travel Details" : num === 2 ? "Attach Files" : "Review & Send"}
-                                    </span>
+                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm border-2 transition-[color,background-color,border-color,box-shadow] duration-150
+                                            ${isCompleted
+                                                ? "bg-green-700 border-green-700 text-white shadow-2xs group-hover:bg-green-600 group-hover:border-green-600"
+                                                : isCurrent
+                                                    ? "bg-white border-stone-800 text-stone-800 ring-2 ring-stone-800/10"
+                                                    : "bg-white border-stone-200 text-stone-300"}`}
+                                        >
+                                            {isCompleted ? <Check size={18} strokeWidth={3} /> : num}
+                                        </div>
+                                        <span className={`text-[10px] font-black uppercase tracking-widest ${
+                                            isCompleted
+                                                ? "text-green-800 group-hover:text-green-700"
+                                                : isCurrent
+                                                    ? "text-stone-800"
+                                                    : "text-stone-400"
+                                        }`}>
+                                            {label}
+                                        </span>
+                                    </button>
+                                    {num < 3 && (
+                                        <div className="flex-1 px-4 self-start mt-5">
+                                            <div className={`h-[2px] w-full rounded-full ${step > num ? "bg-green-700" : "bg-stone-200"}`} />
+                                        </div>
+                                    )}
                                 </div>
-                                {num < 3 && (
-                                    <div className="flex-1 px-4 self-start mt-5">
-                                        <div className={`h-[2px] w-full ${step > num ? "bg-green-700" : "bg-stone-200"}`} />
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
+                            );
+                        })}
+                    </nav>
                 </div>
             </div>
 
@@ -295,17 +331,19 @@ const ResubmitApplication = () => {
                             errors={errors}
                             watch={watch}
                             setValue={setValue}
+                            validationAttempt={validationAttempt}
                             nextStep={() => {
                                 const step1Fields = [
                                     'destination', 
                                     'transport_date', 
                                     'purpose',
+                                    ...(getValues('purpose') === 'Other' ? ['other_purpose'] : []),
                                     ...origins.map(o => `barangay_${o.id}`),
                                     ...origins.map(o => `source_farmer_name_${o.id}`),
                                     ...origins.map(o => `source_phone_no_${o.id}`),
                                     ...origins.map(o => `pigs_total_${o.id}`)
                                 ];
-                                nextStep(step1Fields, "Please check your answers before continuing.");
+                                nextStep(step1Fields, "Please check the highlighted fields before continuing.");
                             }}
                             origins={origins}
                             addOrigin={addOrigin}
@@ -353,6 +391,7 @@ const ResubmitApplication = () => {
                                     <ReviewApplication
                                         watch={watch}
                                         prevStep={prevStep}
+                                        onEditStep={goToStep}
                                         isSubmitting={isSubmitting}
                                         origins={origins}
                                         isEndorsementRequired={isEndorsementRequired}

@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import FarmerInfo from "./FarmerInfo";
 import UploadDocument from "./UploadDocument";
 import ReviewApplication from "./ReviewApplication";
-import { Check, ArrowRight, ShieldAlert } from "lucide-react";
+import { Check, Info, ShieldAlert } from "lucide-react";
 import { useCreateApplication } from '../../../hooks/useApplications';
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -18,9 +18,10 @@ import useAuthStore from '../../../store/authStore';
 const CreateApplication = () => {
     const { user, fetchUserProfile } = useAuthStore();
     const [step, setStep] = useState(1);
+    const [validationAttempt, setValidationAttempt] = useState(0);
     const [origins, setOrigins] = useState(() => [{ id: Date.now(), barangay: '', number_of_pigs: '' }]);
     const [confirmModal, setConfirmModal] = useState(null);
-    const { mutate } = useCreateApplication();
+    const { mutate, isPending } = useCreateApplication();
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -32,9 +33,10 @@ const CreateApplication = () => {
         handleSubmit,
         reset,
         watch,
+        getValues,
         trigger,
         setValue,
-        formState: { errors, isSubmitting }
+        formState: { errors }
     } = useForm();
 
     const addOrigin = () => {
@@ -55,10 +57,14 @@ const CreateApplication = () => {
             yesVariant: "success",
             type: "success",
             onYes: () => {
+                const resolvedPurpose = data.purpose === 'Other' && data.other_purpose?.trim()
+                    ? data.other_purpose.trim()
+                    : data.purpose;
+
                 const formData = new FormData();
                 formData.append('destination', data.destination);
                 formData.append('transport_date', data.transport_date);
-                formData.append('purpose', data.purpose);
+                formData.append('purpose', resolvedPurpose);
 
                 // Append origins
                 origins.forEach((o, index) => {
@@ -87,7 +93,17 @@ const CreateApplication = () => {
                     });
                 });
                 
-                mutate(formData, { onSuccess: () => { reset(); setStep(1); setConfirmModal(null); navigate('/farmer/'); } });
+                mutate(formData, {
+                    onSuccess: () => {
+                        reset();
+                        setStep(1);
+                        setConfirmModal(null);
+                        navigate('/farmer/');
+                    },
+                    onError: () => {
+                        setConfirmModal(null);
+                    }
+                });
             },
             onClose: () => {
                 setConfirmModal(null);
@@ -101,6 +117,7 @@ const CreateApplication = () => {
             setStep((prev) => prev + 1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
+            setValidationAttempt((prev) => prev + 1);
             toast.error(errorMsg);
         }
     };
@@ -108,6 +125,13 @@ const CreateApplication = () => {
     const prevStep = () => {
         setStep((prev) => prev - 1);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const goToStep = (targetStep) => {
+        if (targetStep >= 1 && targetStep < step && !isPending) {
+            setStep(targetStep);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
     };
 
     if (user?.verification_status && user?.verification_status !== 'VERIFIED') {
@@ -165,6 +189,7 @@ const CreateApplication = () => {
                     yesText={confirmModal?.yesText}
                     yesVariant={confirmModal?.yesVariant}
                     type={confirmModal?.type}
+                    isLoading={isPending}
                 />
             
             <div className="flex-1 max-w-3xl mx-auto p-3 sm:p-6 md:p-10 space-y-5 sm:space-y-8 bg-white min-h-full">
@@ -182,13 +207,13 @@ const CreateApplication = () => {
                     <div className="pt-2 sm:pt-4">
                         {/* Mobile-only Progress Indicator */}
                         <div className="md:hidden space-y-2">
-                            <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-stone-500">
+                            <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest text-stone-500">
                                 <span>Step {step} of 3</span>
                                 <span className="text-green-700 font-bold">
                                     {step === 1 ? "Travel Details" : step === 2 ? "Attach Files" : "Review & Send"}
                                 </span>
                             </div>
-                            <div className="w-full bg-stone-100 h-1.5 border border-stone-200 rounded-full overflow-hidden">
+                            <div className="w-full bg-stone-100 h-2 border border-stone-200 rounded-full overflow-hidden">
                                 <div 
                                     className="bg-green-700 h-full w-full origin-left transition-transform duration-300 ease-smooth motion-reduce:transition-none"
                                     style={{ transform: `scaleX(${step / 3})` }}
@@ -197,36 +222,58 @@ const CreateApplication = () => {
                         </div>
 
                         {/* Desktop-only Stepper */}
-                        <div className="hidden md:flex items-center pt-4">
-                            {[1, 2, 3].map((num) => (
-                                 <div key={num} className="flex items-center flex-1 last:flex-none">
-                                     <div className="flex flex-col items-center gap-2">
-                                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm border-2 transition-[color,background-color,border-color,box-shadow] duration-150 ease-smooth motion-reduce:transition-none
-                                             ${step > num 
-                                                 ? "bg-green-700 border-green-700 text-white shadow-2xs" 
-                                                 : step === num 
-                                                     ? "bg-white border-stone-800 text-stone-800 ring-2 ring-stone-800/10" 
-                                                     : "bg-white border-stone-200 text-stone-300"}`}
-                                         >
-                                             {step > num ? <Check size={18} strokeWidth={3} /> : num}
-                                         </div>
-                                         <span className={`text-[9px] font-black uppercase tracking-widest transition-colors duration-150 ${step >= num ? 'text-stone-800' : 'text-stone-300'}`}>
-                                             {num === 1 ? "Travel Details" : num === 2 ? "Attach Files" : "Review & Send"}
-                                         </span>
-                                     </div>
-                                     {num < 3 && (
-                                         <div className="flex-1 px-4 self-start mt-5">
-                                             <div className="h-[2px] w-full bg-stone-200 overflow-hidden">
-                                                 <div 
-                                                     className="h-full w-full origin-left bg-green-700 transition-transform duration-300 ease-smooth motion-reduce:transition-none"
-                                                     style={{ transform: `scaleX(${step > num ? 1 : 0})` }}
-                                                 />
-                                             </div>
-                                         </div>
-                                     )}
-                                 </div>
-                            ))}
-                        </div>
+                        <nav aria-label="Application progress" className="hidden md:flex items-center pt-4">
+                            {[
+                                { num: 1, label: "Travel Details" },
+                                { num: 2, label: "Attach Files" },
+                                { num: 3, label: "Review & Send" }
+                            ].map(({ num, label }) => {
+                                const isCompleted = step > num;
+                                const isCurrent = step === num;
+                                return (
+                                    <div key={num} className="flex items-center flex-1 last:flex-none">
+                                        <button
+                                            type="button"
+                                            disabled={!isCompleted || isPending}
+                                            onClick={() => isCompleted && goToStep(num)}
+                                            aria-current={isCurrent ? "step" : undefined}
+                                            className={`group flex flex-col items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40 rounded-lg p-1 -m-1 ${
+                                                isCompleted ? "cursor-pointer" : "cursor-default"
+                                            }`}
+                                        >
+                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm border-2 transition-[color,background-color,border-color,box-shadow] duration-150 ease-smooth motion-reduce:transition-none
+                                                ${isCompleted
+                                                    ? "bg-green-700 border-green-700 text-white shadow-2xs group-hover:bg-green-600 group-hover:border-green-600"
+                                                    : isCurrent
+                                                        ? "bg-white border-stone-800 text-stone-800 ring-2 ring-stone-800/10"
+                                                        : "bg-white border-stone-200 text-stone-300"}`}
+                                            >
+                                                {isCompleted ? <Check size={18} strokeWidth={3} /> : num}
+                                            </div>
+                                            <span className={`text-[10px] font-black uppercase tracking-widest transition-colors duration-150 ${
+                                                isCompleted
+                                                    ? "text-green-800 group-hover:text-green-700"
+                                                    : isCurrent
+                                                        ? "text-stone-800"
+                                                        : "text-stone-400"
+                                            }`}>
+                                                {label}
+                                            </span>
+                                        </button>
+                                        {num < 3 && (
+                                            <div className="flex-1 px-4 self-start mt-5">
+                                                <div className="h-[2px] w-full bg-stone-200 overflow-hidden rounded-full">
+                                                    <div 
+                                                        className="h-full w-full origin-left bg-green-700 transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+                                                        style={{ transform: `scaleX(${step > num ? 1 : 0})` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </nav>
                     </div>
                 </div>
 
@@ -240,6 +287,7 @@ const CreateApplication = () => {
                                     errors={errors}
                                     watch={watch}
                                     setValue={setValue}
+                                    validationAttempt={validationAttempt}
                                     nextStep={() => {
                                         const step1Fields = [
                                             'destination', 
@@ -247,12 +295,13 @@ const CreateApplication = () => {
                                             'destination_barangay',
                                             'transport_date', 
                                             'purpose',
+                                            ...(getValues('purpose') === 'Other' ? ['other_purpose'] : []),
                                             ...origins.map(o => `barangay_${o.id}`),
                                             ...origins.map(o => `source_farmer_name_${o.id}`),
                                             ...origins.map(o => `source_phone_no_${o.id}`),
                                             ...origins.map(o => `pigs_total_${o.id}`)
                                         ];
-                                        nextStep(step1Fields, "Please check your answers before continuing.");
+                                        nextStep(step1Fields, "Please check the highlighted fields before continuing.");
                                     }}
                                     origins={origins}
                                     addOrigin={addOrigin}
@@ -292,7 +341,8 @@ const CreateApplication = () => {
                                             <ReviewApplication
                                                 watch={watch}
                                                 prevStep={prevStep}
-                                                isSubmitting={isSubmitting}
+                                                onEditStep={goToStep}
+                                                isSubmitting={isPending}
                                                 origins={origins}
                                                 isEndorsementRequired={isEndorsementRequired}
                                             />
@@ -306,14 +356,14 @@ const CreateApplication = () => {
 
                 {/* Help Notice */}
                 {step === 1 && (
-                    <div className="bg-stone-50 border border-stone-200 rounded-xl p-5 flex gap-4 items-start">
-                        <div className="bg-white p-2 border border-stone-200 rounded-lg text-green-700 shrink-0">
-                            <ArrowRight size={16} />
+                    <div className="bg-stone-50 border border-stone-200 rounded-xl p-4 sm:p-5 flex gap-3.5 items-start">
+                        <div className="bg-white p-2 border border-stone-200 rounded-lg text-green-700 shrink-0 shadow-2xs">
+                            <Info size={16} />
                         </div>
-                        <div>
-                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 mb-1">Tip for Farmers</p>
+                        <div className="space-y-1">
+                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500">What to Prepare for Step 2</p>
                             <p className="text-xs text-stone-600 leading-relaxed font-medium">
-                                Make sure you have photos of your Handler's License and Barangay Certificate of Inspection ready for the next step.
+                                Your verified Handler's License and Vehicle Registration are automatically attached. Have a clear photo of your Barangay Certificate of Inspection (CIS) ready — plus a Barangay Endorsement if transporting outside Sariaya.
                             </p>
                         </div>
                     </div>
