@@ -137,7 +137,7 @@ def _compute_opv_dashboard_data():
     thirty_days_ago = timezone.now() - timedelta(days=30)
     
     pending_validation = permits.PermitApplication.objects.filter(status=permits.PermitApplication.Status.FORWARDED_TO_OPV).count()
-    completed_today = permits.OPVValidation.objects.filter(validated_at__date=timezone.now().date(), status=permits.OPVValidation.Status.VALIDATED).count()
+    completed_today = permits.OPVValidation.objects.filter(validated_at__date=timezone.localdate(), status=permits.OPVValidation.Status.VALIDATED).count()
 
     # Rejection Rate & Pass Rate
     opv_processed_30 = permits.OPVValidation.objects.filter(validated_at__gte=thirty_days_ago)
@@ -160,7 +160,7 @@ def _compute_opv_dashboard_data():
     )
     total_volume = validated_apps_30.aggregate(total=Sum('origins__number_of_pigs'))['total'] or 0
 
-    two_weeks_ago = timezone.now().date() - timedelta(days=14)
+    two_weeks_ago = timezone.localdate() - timedelta(days=14)
     validation_history = (
         permits.OPVValidation.objects.filter(validated_at__date__gte=two_weeks_ago)
         .annotate(date=TruncDate('validated_at'))
@@ -236,15 +236,15 @@ def _compute_inspector_dashboard_data(user):
     my_logs = inspector.InspectorLogs.objects.filter(inspector=user)
     
     total_scans = my_logs.count()
-    scans_today = my_logs.filter(scanned_at__date=timezone.now().date()).count()
+    scans_today = my_logs.filter(scanned_at__date=timezone.localdate()).count()
 
     # System-wide active permits (What's on the road?)
     currently_active_permits = permits.IssuedPermit.objects.filter(
         is_paid=True,
-        valid_until__gte=timezone.now().date()
+        valid_until__gte=timezone.localdate()
     ).count()
 
-    two_weeks_ago = timezone.now().date() - timedelta(days=14)
+    two_weeks_ago = timezone.localdate() - timedelta(days=14)
     activity_trend = (
         my_logs.filter(scanned_at__date__gte=two_weeks_ago)
         .annotate(date=TruncDate('scanned_at'))
@@ -274,7 +274,7 @@ def _compute_inspector_dashboard_data(user):
         total_pigs = log.application.origins.aggregate(total=Sum('number_of_pigs'))['total'] or 0
         recent_activity.append({
             "application_id": log.application.application_id,
-            "scanned_at": log.scanned_at.strftime('%Y-%m-%d %H:%M') if log.scanned_at else '',
+            "scanned_at": timezone.localtime(log.scanned_at).strftime('%Y-%m-%d %I:%M %p') if log.scanned_at else '',
             "destination": log.application.destination,
             "total_pigs": total_pigs
         })

@@ -236,7 +236,7 @@ def verify_permit(qr_token, user):
             "error": "This permit has not been released for transport."
         })
 
-    if issued_permit_instance.valid_until < timezone.now().date():
+    if issued_permit_instance.valid_until < timezone.localdate():
         # Audit failure
         AuditTrail.objects.create(
             who_performed=user,
@@ -273,7 +273,7 @@ def verify_permit(qr_token, user):
     try:
         if farmer.phone_no and getattr(farmer, 'receive_sms', True):
             from apps.sms.task import send_scan_notification_sms
-            timestamp_str = timezone.now().strftime('%Y-%m-%d %H:%M')
+            timestamp_str = timezone.localtime().strftime('%Y-%m-%d %I:%M %p')
             transaction.on_commit(lambda: send_scan_notification_sms.enqueue(
                 farmer.phone_no,
                 application_instance.application_id,
@@ -285,7 +285,7 @@ def verify_permit(qr_token, user):
     # 3. Notify Source Farmers via SMS
     try:
         from apps.sms.task import send_source_farmer_scan_sms
-        timestamp_str = timezone.now().strftime('%Y-%m-%d %H:%M')
+        timestamp_str = timezone.localtime().strftime('%Y-%m-%d %I:%M %p')
         notified_numbers = set()
         if farmer.phone_no:
             notified_numbers.add(farmer.phone_no)
@@ -392,7 +392,7 @@ def deduct_hog_survey_for_application(application):
     """
     from apps.maps.models import HogSurvey
 
-    current_year = timezone.now().year
+    current_year = timezone.localtime().year
 
     with transaction.atomic():
         for origin in application.origins.all():

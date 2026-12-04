@@ -113,7 +113,7 @@ const PaymentSuccess = () => {
                                 <div className="flex justify-between items-center">
                                     <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">Date & Time</span>
                                     <span className="text-[11px] font-black text-stone-800 uppercase">
-                                        {paymentData?.created_at ? new Date(paymentData.created_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : 'N/A'}
+                                        {paymentData?.created_at ? new Date(paymentData.created_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }) : 'N/A'}
                                     </span>
                                 </div>
                                 <div className="flex justify-between items-center pt-4 border-t border-stone-100">

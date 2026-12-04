@@ -29,7 +29,7 @@ def parse_date_range_strings(start_date_str, end_date_str, default_to_today=True
     Parses start_date and end_date strings into date objects.
     Defaults to today if default_to_today is True.
     """
-    today = timezone.now().date()
+    today = timezone.localdate()
     start_date = today if default_to_today else None
     end_date = today if default_to_today else None
 

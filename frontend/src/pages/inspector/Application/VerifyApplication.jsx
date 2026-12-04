@@ -485,7 +485,7 @@ const VerifyApplication = () => {
                                     {doc.document_type_display}
                                 </p>
                                 <span className="text-[10px] text-stone-400 font-mono block">
-                                    {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : 'Attached File'}
+                                    {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : 'Attached File'}
                                 </span>
                             </div>
                             <button

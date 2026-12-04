@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { withAnimatedDialog } from '../../../lib/withAnimatedDialog';
+import { getTodayPHDate } from '../../../lib/utils';
 import { toast } from 'sonner';
 import { Activity, User, Phone, X, Check, PlusCircle, Calendar, Minus, Plus, CheckCircle2 } from 'lucide-react';
 
@@ -40,7 +41,7 @@ const SurveyFormModal = ({ survey, roster = [], onClose, onSubmit, isSubmitting 
         defaultValues: {
             farmer_name: survey?.farmer_name || '',
             contact_number: survey?.contact_number || '',
-            survey_date: survey?.survey_date || new Date().toISOString().split('T')[0],
+            survey_date: survey?.survey_date || getTodayPHDate(),
             inahin: survey?.inahin ?? 0,
             barako: survey?.barako ?? 0,
             fattener: survey?.fattener ?? 0,

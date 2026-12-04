@@ -82,7 +82,7 @@ class ReportViewSet(viewsets.ViewSet):
         try:
             pdf_buffer = generate_formal_government_report_pdf(draft_data)
             report_type = draft_data.get("report_type", "REPORT").upper()
-            start_date = draft_data.get("start_date", timezone.now().strftime("%Y-%m-%d"))
+            start_date = draft_data.get("start_date", timezone.localdate().strftime("%Y-%m-%d"))
             end_date = draft_data.get("end_date", start_date)
             filename = f"LGU_{report_type}_{start_date}_to_{end_date}.pdf"
             return FileResponse(pdf_buffer, as_attachment=True, filename=filename)

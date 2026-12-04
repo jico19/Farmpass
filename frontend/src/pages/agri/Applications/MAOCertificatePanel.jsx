@@ -169,7 +169,7 @@ export default function MAOCertificatePanel({
                                 </div>
                                 <div>
                                     <dt className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Confirmation date</dt>
-                                    <dd className="mt-0.5 text-stone-700">{new Date(application.mao_confirmed_at).toLocaleString()}</dd>
+                                    <dd className="mt-0.5 text-stone-700">{new Date(application.mao_confirmed_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</dd>
                                 </div>
                                 <div className="sm:col-span-2">
                                     <dt className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Document reference / review note</dt>

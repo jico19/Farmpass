@@ -59,7 +59,7 @@ class SubmittedDocumentViewSet(BaseModelViewSet):
                         'Origin Barangay': ', '.join(
                             app.origins.values_list('barangay__name', flat=True)
                         ) or 'N/A',
-                        'Issue Date': app.mao_cert_issued_at.strftime('%Y-%m-%d %H:%M') if app.mao_cert_issued_at else 'N/A',
+                        'Issue Date': timezone.localtime(app.mao_cert_issued_at).strftime('%Y-%m-%d %I:%M %p') if app.mao_cert_issued_at else 'N/A',
                     },
                     'remarks': {},
                 },
@@ -93,7 +93,7 @@ class SubmittedDocumentViewSet(BaseModelViewSet):
                             "Destination": app.destination or "N/A",
                             "Total Swine Heads": total_heads,
                             "Purpose": "Slaughter / Transport",
-                            "Issue Date": app.aic_issued_at.strftime("%Y-%m-%d %H:%M") if app.aic_issued_at else "N/A",
+                            "Issue Date": timezone.localtime(app.aic_issued_at).strftime("%Y-%m-%d %I:%M %p") if app.aic_issued_at else "N/A",
                             "Certification Status": app.get_status_display() if hasattr(app, "get_status_display") else str(app.status),
                         },
                         "remarks": {}

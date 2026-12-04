@@ -29,7 +29,7 @@ def document_id():
         Unique ID for each application, format: LP-2024-ABC123 (LP = Livestock Permit, 2024 = current year, ABC123 = random alphanumeric string)
     '''
     random_suffix = "".join(secrets.choice('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ') for _ in range(6))
-    return f"LP-{timezone.now().year}-{random_suffix}"
+    return f"LP-{timezone.localtime().year}-{random_suffix}"
 
 class PermitApplication(models.Model):
     class Status(models.TextChoices):
@@ -290,7 +290,7 @@ class IssuedPermit(models.Model):
         # Set expiry date after issuance
         if not self.valid_until:
             # If date_issued is not yet set (new object), use current date
-            base_date = self.date_issued if self.date_issued else timezone.now().date()
+            base_date = self.date_issued if self.date_issued else timezone.localdate()
             config = MunicipalConfig.objects.first()
             days = config.validity_days if config else 3
             self.valid_until = base_date + timedelta(days=days)

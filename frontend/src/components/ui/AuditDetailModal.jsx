@@ -34,15 +34,17 @@ const AuditDetailModal = ({ isOpen, onClose, log, categoryInfo }) => {
     const formatDate = (dateString) => {
         if (!dateString) return 'Unknown Date';
         const date = new Date(dateString);
-        return date.toLocaleDateString('en-US', { 
+        return date.toLocaleDateString('en-PH', { 
             weekday: 'short',
             month: 'short', 
             day: 'numeric', 
-            year: 'numeric' 
-        }) + ' at ' + date.toLocaleTimeString('en-US', { 
+            year: 'numeric',
+            timeZone: 'Asia/Manila',
+        }) + ' at ' + date.toLocaleTimeString('en-PH', { 
             hour: '2-digit', 
             minute: '2-digit', 
-            second: '2-digit' 
+            second: '2-digit',
+            timeZone: 'Asia/Manila',
         });
     };
 

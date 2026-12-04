@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Plus, UploadCloud, Users, ChevronDown, Table2 } from 'lucide-react';
 import ConfirmationModal from '../../../components/ui/ConfirmationModal';
 import useAuthStore from '../../../store/authStore';
-import { parseValidationError, downloadBlob } from '../../../lib/utils';
+import { parseValidationError, downloadBlob, getTodayPHDate } from '../../../lib/utils';
 import BatchSurveyEncoder from './BatchSurveyEncoder';
 import SurveyListTable from './SurveyListTable';
 import SurveyFormModal from './SurveyFormModal';
@@ -225,7 +225,7 @@ const HogSurveyPage = () => {
     const handleDownloadTemplate = () => {
         const safeBarangay = user?.barangay_name || 'Barangay';
         const headers = "barangay,survey_date,farmer_name,contact_number,inahin,barako,starter,grower,fattener,bulaw,total_pigs\n";
-        const sampleRow = `${safeBarangay},${new Date().toISOString().split('T')[0]},Juan Dela Cruz,09123456789,10,2,30,15,25,8,90\n`;
+        const sampleRow = `${safeBarangay},${getTodayPHDate()},Juan Dela Cruz,09123456789,10,2,30,15,25,8,90\n`;
         const blob = new Blob([headers + sampleRow], { type: 'text/csv' });
         downloadBlob(blob, `${safeBarangay.replace(/\s+/g, '_')}_hog_survey_template.csv`);
     };

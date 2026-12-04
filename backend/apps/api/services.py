@@ -24,7 +24,7 @@ def _farmer_document_issues(doc, require_mao_verification=True):
         issues.append("Not verified by MAO")
     if not doc.expiration_date:
         issues.append("No expiration date")
-    elif doc.expiration_date < timezone.now().date():
+    elif doc.expiration_date < timezone.localdate():
         issues.append("Expired")
     return issues
 

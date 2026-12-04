@@ -119,7 +119,7 @@ const AgriPaymentPage = () => {
             )}
           </div>
           <p className="text-[10px] text-stone-400 font-mono">
-            {p.created_at ? new Date(p.created_at).toLocaleDateString() : ""}
+            {p.created_at ? new Date(p.created_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : ""}
           </p>
         </div>
       ),
