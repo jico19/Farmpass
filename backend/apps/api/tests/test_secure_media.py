@@ -4,7 +4,13 @@ from django.test import TestCase
 from rest_framework_simplejwt.tokens import AccessToken
 from django.utils import timezone
 from apps.api.models import User
-from apps.permits.models import PermitApplication, TransportOrigin, SubmittedDocument, OPVValidation
+from apps.permits.models import (
+    PermitApplication,
+    PermitApplicationDocument,
+    TransportOrigin,
+    SubmittedDocument,
+    OPVValidation,
+)
 from apps.maps.models import Barangay
 
 
@@ -157,4 +163,82 @@ class SecureServeMediaTests(TestCase):
         response = self.client.get(f"/media/test_docs/doc_a.pdf?token={token}")
         self.assertEqual(response.status_code, 403)
         self.assertIn("You do not have permission", response.json().get("detail", ""))
+
+
+class InspectorSecureMediaTests(TestCase):
+    def test_inspector_can_access_released_application_submitted_images_only(self):
+        barangay = Barangay.objects.create(name="Inspector Test Barangay")
+        farmer = User.objects.create_user(
+            username="farmer_inspector_media",
+            email="farmer_inspector_media@example.com",
+            password="password123",
+            role="Farmer",
+            barangay=barangay,
+        )
+        inspector = User.objects.create_user(
+            username="inspector_test",
+            email="inspector_test@example.com",
+            password="password123",
+            role="Inspector",
+        )
+        token = str(AccessToken.for_user(inspector))
+
+        app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.SUBMITTED,
+            transport_date=timezone.now().date(),
+            destination="Manila",
+        )
+        origin = TransportOrigin.objects.create(
+            application=app,
+            barangay=barangay,
+            number_of_pigs=5,
+        )
+
+        submitted_dir = os.path.join(settings.MEDIA_ROOT, "submitted_docs")
+        os.makedirs(submitted_dir, exist_ok=True)
+        origin_img_path = os.path.join(submitted_dir, "origin_endorsement.jpg")
+        app_img_path = os.path.join(submitted_dir, "app_endorsement.jpg")
+        with open(origin_img_path, "wb") as f:
+            f.write(b"\xff\xd8\xff\xe0test-jpg")
+        with open(app_img_path, "wb") as f:
+            f.write(b"\xff\xd8\xff\xe0test-jpg")
+
+        try:
+            SubmittedDocument.objects.create(
+                origin=origin,
+                document_type="endorsement",
+                file="submitted_docs/origin_endorsement.jpg",
+            )
+            PermitApplicationDocument.objects.create(
+                application=app,
+                document_type="endorsement",
+                file="submitted_docs/app_endorsement.jpg",
+            )
+
+            # Unreleased application image should still be denied
+            self.assertEqual(
+                self.client.get(f"/media/submitted_docs/origin_endorsement.jpg?token={token}").status_code,
+                403,
+            )
+            self.assertEqual(
+                self.client.get(f"/media/submitted_docs/app_endorsement.jpg?token={token}").status_code,
+                403,
+            )
+
+            # Released application images should be allowed
+            app.status = PermitApplication.Status.RELEASED
+            app.save(update_fields=["status"])
+            res1 = self.client.get(f"/media/submitted_docs/origin_endorsement.jpg?token={token}")
+            res2 = self.client.get(f"/media/submitted_docs/app_endorsement.jpg?token={token}")
+            try:
+                self.assertEqual(res1.status_code, 200)
+                self.assertEqual(res2.status_code, 200)
+            finally:
+                res1.close()
+                res2.close()
+        finally:
+            for p in (origin_img_path, app_img_path):
+                if os.path.exists(p):
+                    os.remove(p)
 
