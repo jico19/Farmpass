@@ -214,13 +214,24 @@ def secure_serve_media(request, path):
         if withheld:
             return JsonResponse({"detail": "MAO Certificate confirmation is required before release."}, status=403)
 
-    # Inspectors can view issued permits, AICs, and OPV clearance docs for verification
+    # Inspectors can view issued permits, AICs, OPV clearance docs, and released application documents for verification
     if getattr(user, "role", None) == "Inspector":
-        if (
+        from apps.permits.models import PermitApplication, PermitApplicationDocument, SubmittedDocument
+
+        is_allowed_inspector_doc = (
             normalized_path.startswith("issued_docs/")
             or normalized_path.startswith("opv_docs/")
             or normalized_path.endswith(".pdf")
-        ):
+            or SubmittedDocument.objects.filter(
+                origin__application__status=PermitApplication.Status.RELEASED,
+                file=normalized_path,
+            ).exists()
+            or PermitApplicationDocument.objects.filter(
+                application__status=PermitApplication.Status.RELEASED,
+                file=normalized_path,
+            ).exists()
+        )
+        if is_allowed_inspector_doc:
             from django.views.static import serve
             from django.conf import settings
             return serve(request, normalized_path, document_root=settings.MEDIA_ROOT)
