@@ -121,7 +121,7 @@ def send_otp(phone_no):
 
     success = send_sms(
         phone_number=normalized_phone,
-        message=f"Your FarmPass OTP is: {otp}. Valid for 5 minutes."
+        message=f"[FarmPass | Sariaya MAO] Your verification code is {otp}. Valid for 5 minutes. Do not share this code."
     )
 
     if not success:

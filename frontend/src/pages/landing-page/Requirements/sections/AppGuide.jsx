@@ -15,7 +15,7 @@ const STEPS = [
   { n: "6", title: "Official Review & Approval",
     desc: "Municipal Agriculture Office (MAO) and Provincial Veterinarian (OPV) staff review your submitted application and inspect health documents. Average turnaround: 15 to 30 minutes during office hours. You will receive SMS alerts upon approval." },
   { n: "7", title: "Complete Payment",
-    desc: "Once approved, settle the ₱150 statutory fee online (GCash, Maya, or card via Xendit) or over-the-counter at the Municipal Hall Treasury. Digital permits are released immediately upon payment confirmation." },
+    desc: "Once approved, settle the ₱150 statutory fee online (GCash, Maya, or card via Xendit) or via QR Ph at participating local cash merchants. Digital permits are released immediately upon payment confirmation." },
   { n: "8", title: "Receive & Download Permit",
     desc: "Your official livestock transport permit with checkpoint QR verification is available in your dashboard. Download the PDF to your device or present the QR code at roadside inspection checkpoints." },
 ];

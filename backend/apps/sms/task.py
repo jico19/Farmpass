@@ -51,17 +51,17 @@ def send_via_status(application_id, attempt=1):
 
     if current_status == Status.FORWARDED_TO_OPV:
         aic_str = f" (AIC #{application.aic_number})" if application.aic_number else ""
-        message = f"FarmPass: Application {application.application_id} approved by MAO{aic_str}. Forwarded to OPV for provincial validation."
+        message = f"[FarmPass | Sariaya MAO] Application {application.application_id}{aic_str} is approved by MAO and endorsed to OPV for validation."
     elif current_status == Status.OPV_VALIDATED:
-        message = f"FarmPass: Application {application.application_id} validated by OPV. Awaiting permit issuance."
+        message = f"[FarmPass | Sariaya MAO] Application {application.application_id} has been validated by OPV and is pending permit issuance."
     elif current_status == Status.OPV_REJECTED:
-        message = f"FarmPass: Application {application.application_id} was rejected by OPV. Please check remarks on your FarmPass portal."
+        message = f"[FarmPass | Sariaya MAO] Notice: Application {application.application_id} was declined by OPV. Please review the remarks on your portal."
     elif current_status == Status.RESUBMISSION:
-        message = f"FarmPass: Application {application.application_id} requires resubmission. Please check remarks on your FarmPass portal."
+        message = f"[FarmPass | Sariaya MAO] Action required: Application {application.application_id} needs resubmission. Please review remarks on your portal."
     elif current_status in [Status.PERMIT_ISSUED, Status.PAYMENT_PENDING]:
-        message = f"FarmPass: Permit for {application.application_id} is ready and awaiting payment. Settle fees to release."
+        message = f"[FarmPass | Sariaya MAO] Permit {application.application_id} is issued and awaiting payment. Please settle the fees to release."
     elif current_status == Status.RELEASED:
-        message = f"FarmPass: Permit for {application.application_id} has been released. You may now download it from your portal."
+        message = f"[FarmPass | Sariaya MAO] Permit {application.application_id} has been released. You may now download your permit from the portal."
 
     if message:
         success = send_sms(phone_number=phone_no, message=message)
@@ -113,7 +113,7 @@ def send_scan_notification_sms(phone_number, application_id, timestamp_str):
     """
     if not phone_number:
         return
-    message = f"FarmPass: Permit #{application_id} was verified at a checkpoint on {timestamp_str}. Safe travels!"
+    message = f"[FarmPass | Sariaya MAO] Permit #{application_id} was verified at a checkpoint on {timestamp_str}."
     send_sms(phone_number=phone_number.strip(), message=message)
 
 
@@ -125,6 +125,6 @@ def send_source_farmer_scan_sms(phone_number, application_id, source_farmer_name
     if not phone_number:
         return
     farmer_label = f" ({source_farmer_name})" if source_farmer_name else ""
-    message = f"FarmPass Alert: Swine from your farm{farmer_label} under Permit #{application_id} verified at checkpoint on {timestamp_str}."
+    message = f"[FarmPass | Sariaya MAO] Swine from your farm{farmer_label} under Permit #{application_id} was verified at a checkpoint on {timestamp_str}."
     send_sms(phone_number=phone_number.strip(), message=message)
 

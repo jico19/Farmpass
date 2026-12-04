@@ -187,3 +187,53 @@ export const getAuthenticatedMediaUrl = (url) => {
     return resolved;
 };
 
+/**
+ * Determines whether a file URL or metadata hint represents a PDF document.
+ */
+export const isPdfFile = (url, { fileName = '', documentType = '' } = {}) => {
+    if (documentType === 'aic' || documentType === 'mao_certificate') return true;
+    if (typeof fileName === 'string' && fileName.toLowerCase().endsWith('.pdf')) return true;
+    if (!url || typeof url !== 'string') return false;
+    const lower = url.toLowerCase();
+    return (
+        lower.endsWith('.pdf') ||
+        lower.includes('.pdf?') ||
+        lower.includes('application/pdf') ||
+        lower.startsWith('data:application/pdf')
+    );
+};
+
+/**
+ * Returns true when a URL points to the backend API/media host rather than
+ * a local blob/data URL or a third-party CDN like Cloudinary.
+ */
+export const isBackendMediaUrl = (url) => {
+    if (!url || typeof url !== 'string') return false;
+    if (url.startsWith('blob:') || url.startsWith('data:')) return false;
+    if (url.includes('res.cloudinary.com')) return false;
+    const base = (import.meta.env.VITE_BASE_URL || '').replace(/\/$/, '');
+    const isRelative = !url.startsWith('http://') && !url.startsWith('https://');
+    if (isRelative) return true;
+    return (!base || url.startsWith(base)) && url.includes('/media/');
+};
+
+/**
+ * Resolves a backend media URL to an absolute URL without any ?token= query
+ * parameter, suitable for authenticated Axios requests using Bearer headers.
+ */
+export const stripMediaQueryToken = (url) => {
+    if (!url || typeof url !== 'string') return '';
+    if (url.startsWith('blob:') || url.startsWith('data:')) return url;
+    const base = (import.meta.env.VITE_BASE_URL || '').replace(/\/$/, '');
+    const isRelative = !url.startsWith('http://') && !url.startsWith('https://');
+    const resolved = isRelative ? `${base}${url.startsWith('/') ? '' : '/'}${url}` : url;
+    try {
+        const parsed = new URL(resolved);
+        parsed.searchParams.delete('token');
+        return parsed.toString();
+    } catch {
+        return resolved;
+    }
+};
+
+

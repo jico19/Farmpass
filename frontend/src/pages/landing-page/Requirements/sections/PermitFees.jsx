@@ -61,7 +61,7 @@ export default function PermitFees() {
               <strong className="text-stone-900">Online Channels:</strong> Xendit gateway integration supports GCash, Maya, and credit/debit cards upon permit approval.
             </p>
             <p>
-              <strong className="text-stone-900">Over-the-Counter:</strong> Municipal Treasury Office, Ground Floor, New Municipal Hall (Monday to Friday, 8:00 AM to 5:00 PM).
+              <strong className="text-stone-900">Cash Merchant (QR Ph):</strong> Generate a QR Ph code in the portal and pay in cash at any participating local store or e-wallet merchant.
             </p>
             <p className="text-green-800 font-medium pt-1">
               Note: Digital transport permit and QR pass are issued immediately upon automated payment verification.

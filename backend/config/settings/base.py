@@ -209,8 +209,8 @@ XENDIT_WEBHOOK_TOKEN = os.environ.get("XENDIT_WEBHOOK_TOKEN")
 
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 
-# Password reset email (Resend HTTP API in production; SMTP fallback for local dev).
-RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+# Password reset email (SMTP for local dev; Resend HTTP API enabled in prod.py).
+RESEND_API_KEY = ""
 RESEND_API_URL = os.environ.get("RESEND_API_URL", "https://api.resend.com/emails")
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")

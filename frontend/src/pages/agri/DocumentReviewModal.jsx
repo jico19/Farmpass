@@ -4,6 +4,8 @@ import { X, Eye, Check, Lock, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import FileViewerModal from '../../components/ui/FileViewerModal';
 import ConfirmationModal from '../../components/ui/ConfirmationModal';
+import RemarksSelector from '../../components/ui/RemarksSelector';
+import { KYC_DOCUMENT_REMARKS } from '../../constants/remarksPresets';
 
 const REQUIRED_DOC_TYPES = ['handlers_license', 'transport_carrier_reg'];
 
@@ -19,6 +21,8 @@ const STATUS_LABELS = {
  */
 const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmitting }) => {
     const [remarks, setRemarks] = useState(farmer.verification_remarks || "");
+    const [hasEmptyOther, setHasEmptyOther] = useState(false);
+    const [remarksError, setRemarksError] = useState("");
     const [previewDoc, setPreviewDoc] = useState(null);
     const [viewedTypes, setViewedTypes] = useState([]);
     const [pendingAction, setPendingAction] = useState(null); // 'approve' | 'reject' | null
@@ -48,6 +52,8 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
     if (farmer.id !== prevFarmerId) {
         setPrevFarmerId(farmer.id);
         setRemarks(farmer.verification_remarks || "");
+        setHasEmptyOther(false);
+        setRemarksError("");
         setViewedTypes([]);
         setPendingAction(null);
         setDocEdits(buildDocEdits(farmer.farmer_documents));
@@ -68,13 +74,43 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
         transport_carrier_reg: "Transport License / Vehicle OR-CR",
     };
 
+    const handleRemarksChange = (value, meta) => {
+        setRemarks(value);
+        setHasEmptyOther(meta.hasEmptyOther);
+        if (!meta.hasEmptyOther && value.trim()) {
+            setRemarksError("");
+        } else if (!meta.hasEmptyOther) {
+            setRemarksError("");
+        }
+    };
+
+    const handleRequestApprove = () => {
+        if (hasEmptyOther) {
+            const msg = "Please specify your custom remark for 'Others'.";
+            setRemarksError(msg);
+            toast.error('Custom Remark Required', { description: msg });
+            return;
+        }
+        setRemarksError("");
+        setPendingAction('approve');
+    };
+
     const handleRequestReject = () => {
+        if (hasEmptyOther) {
+            const msg = "Please specify your custom remark for 'Others'.";
+            setRemarksError(msg);
+            toast.error('Custom Remark Required', { description: msg });
+            return;
+        }
         if (!remarks.trim()) {
+            const msg = 'Please select at least one reason why the documents were not approved.';
+            setRemarksError(msg);
             toast.error('Remarks Required', {
                 description: 'Please explain why the documents were not approved so the farmer knows what to fix.',
             });
             return;
         }
+        setRemarksError("");
         setPendingAction('reject');
     };
 
@@ -213,16 +249,19 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
 
                 {/* Remarks / Rejection Reason */}
                 <div className="space-y-2 pt-2 border-t border-stone-200/80">
-                    <label htmlFor="kyc-review-remarks" className="block text-xs font-semibold text-stone-700">
+                    <p className="block text-xs font-semibold text-stone-700">
                         Validation Remarks / Reason (Required if Not Approving)
-                    </label>
-                    <textarea
-                        id="kyc-review-remarks"
-                        rows={2}
-                        value={remarks}
-                        onChange={(e) => setRemarks(e.target.value)}
-                        placeholder="Enter feedback or reason for the farmer (sent via SMS/notification)..."
-                        className="w-full border border-stone-200 text-xs p-3 rounded-lg focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 bg-white shadow-2xs transition-colors"
+                    </p>
+                    <RemarksSelector
+                        key={farmer.id}
+                        groups={KYC_DOCUMENT_REMARKS}
+                        initialValue={farmer.verification_remarks || ""}
+                        onChange={handleRemarksChange}
+                        disabled={isSubmitting}
+                        error={remarksError}
+                        idPrefix="kyc-review-remarks"
+                        otherPlaceholder="Enter custom feedback or reason for the farmer (sent via SMS/notification)..."
+                        compact
                     />
                 </div>
 
@@ -266,7 +305,7 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
 
                     <button
                         type="button"
-                        onClick={() => setPendingAction('approve')}
+                        onClick={handleRequestApprove}
                         disabled={isSubmitting || !hasAllRequiredDocs || unviewedCount > 0}
                         title={!hasAllRequiredDocs ? "Both documents must be uploaded" : unviewedCount > 0 ? "View all attached documents first" : undefined}
                         className="btn-tactile px-5 py-2 bg-green-700 hover:bg-green-600 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"

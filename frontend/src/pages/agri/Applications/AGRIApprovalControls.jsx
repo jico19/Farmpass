@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { CheckCircle, XCircle, MessageSquare, Lock } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import RemarksSelector from '../../../components/ui/RemarksSelector';
+import { AGRI_PERMIT_REMARKS } from '../../../constants/remarksPresets';
 
 /**
  * Agri Approval Controls
@@ -9,33 +11,48 @@ import { useForm } from 'react-hook-form';
  * Signatories are not chosen here — the PDFs read the roster configured under
  * Settings > Signatories at render time.
  */
-const COMMON_FEEDBACK_OPTIONS = [
-    { value: "", label: "Select common feedback template..." },
-    { value: "All submitted documents are valid and verified.", label: "All documents valid & verified" },
-    { value: "One or more uploaded documents are expired.", label: "Expired documents" },
-    { value: "Livestock Handler's License details do not match the applicant.", label: "Handler's License mismatch" },
-    { value: "Transport carrier accreditation or plate number details are invalid.", label: "Carrier Accreditation/Plate invalid" },
-    { value: "Certificate of Immediate Slaughter (CIS) is missing or illegible.", label: "CIS missing/illegible" },
-    { value: "Barangay Endorsement Certificate is missing or illegible.", label: "Endorsement Certificate missing/illegible" },
-    { value: "Uploaded documents are incomplete, blurry, or low resolution.", label: "Incomplete/Blurry documents" },
-    { value: "custom", label: "Other / Custom Feedback (Specify below)" }
-];
-
 const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewedCount = 0 }) => {
-    const { register, handleSubmit, setValue, formState: { errors } } = useForm();
+    const { register, handleSubmit, setValue, setError, clearErrors, formState: { errors } } = useForm({
+        defaultValues: { remarks: '' },
+    });
     const [activeAction, setActiveAction] = useState(null);
+    const [hasEmptyOther, setHasEmptyOther] = useState(false);
     const isProcessing = activeAction !== null;
 
-    const handleFeedbackSelect = (e) => {
-        const selectedValue = e.target.value;
-        if (selectedValue === "custom") {
-            setValue("remarks", "", { shouldValidate: true, shouldDirty: true });
-        } else {
-            setValue("remarks", selectedValue, { shouldValidate: true, shouldDirty: true });
+    const handleRemarksChange = (value, meta) => {
+        setHasEmptyOther(meta.hasEmptyOther);
+        setValue("remarks", value, { shouldDirty: true });
+        if (meta.hasEmptyOther) {
+            setError("remarks", {
+                type: "manual",
+                message: "Please specify your custom remark for 'Others'.",
+            });
+        } else if (value.trim()) {
+            clearErrors("remarks");
         }
     };
 
+    const validateRemarksBeforeSubmit = (data) => {
+        if (hasEmptyOther) {
+            setError("remarks", {
+                type: "manual",
+                message: "Please specify your custom remark for 'Others'.",
+            });
+            return false;
+        }
+        if (!data.remarks || !data.remarks.trim()) {
+            setError("remarks", {
+                type: "manual",
+                message: "Please select at least one remark before taking action.",
+            });
+            return false;
+        }
+        clearErrors("remarks");
+        return true;
+    };
+
     const handleReject = async (data) => {
+        if (!validateRemarksBeforeSubmit(data)) return;
         setActiveAction('reject');
         try {
             await onReject(data);
@@ -47,6 +64,7 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
     };
 
     const handleApprove = async (data) => {
+        if (!validateRemarksBeforeSubmit(data)) return;
         setActiveAction('approve');
         try {
             await onApprove(data);
@@ -69,37 +87,15 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
             </div>
 
             <div className="space-y-4">
-                <div className="flex flex-col gap-2">
-                    <label htmlFor="agri-feedback-template" className="text-[10px] font-black uppercase tracking-widest text-stone-600">
-                        Quick Feedback Templates
-                    </label>
-                    <select
-                        id="agri-feedback-template"
-                        onChange={handleFeedbackSelect}
-                        disabled={isProcessing}
-                        className="w-full h-11 px-4 bg-white border border-stone-200 rounded-lg focus:ring-1 focus:ring-green-700/20 focus:border-green-700 outline-none text-sm font-medium text-stone-800"
-                    >
-                        {COMMON_FEEDBACK_OPTIONS.map((opt, i) => (
-                            <option key={i} value={opt.value}>
-                                {opt.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                <div className="space-y-2">
-                    <label htmlFor="agri-remarks" className="text-[10px] font-black uppercase tracking-widest text-stone-600">
-                        Detailed Notes / Remarks
-                    </label>
-                    <textarea
-                        id="agri-remarks"
-                        {...register('remarks', { required: "Please enter some notes before taking action." })}
-                        disabled={isProcessing}
-                        className="w-full min-h-[120px] p-4 bg-white border border-stone-200 rounded-lg focus:ring-1 focus:ring-green-700/20 focus:border-green-700 outline-none transition-colors text-sm font-medium text-stone-800 placeholder:text-stone-400 disabled:opacity-50 disabled:cursor-not-allowed"
-                        placeholder="Write your notes here..."
-                    />
-                    {errors.remarks && <p className="text-[10px] font-bold text-red-600 uppercase tracking-widest">{errors.remarks.message}</p>}
-                </div>
+                <input type="hidden" {...register('remarks')} />
+                <RemarksSelector
+                    groups={AGRI_PERMIT_REMARKS}
+                    onChange={handleRemarksChange}
+                    disabled={isProcessing}
+                    error={errors.remarks?.message}
+                    idPrefix="agri-remarks"
+                    otherPlaceholder="Specify other officer notes or return reason..."
+                />
             </div>
 
             {!isAllDocsViewed && (

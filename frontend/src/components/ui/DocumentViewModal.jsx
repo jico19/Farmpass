@@ -1,5 +1,5 @@
 import Skeleton from 'react-loading-skeleton';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { withAnimatedDialog } from '../../lib/withAnimatedDialog';
 import { 
     X, 
@@ -14,7 +14,11 @@ import {
     Download 
 } from 'lucide-react';
 import { useDocument } from '../../hooks/useApplications';
-import { getAuthenticatedMediaUrl } from '../../lib/utils';
+import { getAuthenticatedMediaUrl, isPdfFile } from '../../lib/utils';
+import { useWheelZoom } from '../../hooks/useWheelZoom';
+import { useSpacePan } from '../../hooks/useSpacePan';
+import PdfDocumentViewer from './PdfDocumentViewer';
+import ViewerControlsTooltip from './ViewerControlsTooltip';
 
 /**
  * Global Document Review Modal
@@ -31,6 +35,10 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
     const [zoom, setZoom] = useState(1);
     const [rotation, setRotation] = useState(0);
     const [imageError, setImageError] = useState(false);
+    const canvasRef = useRef(null);
+
+    useWheelZoom(canvasRef, setZoom, { enabled: !isError });
+    const { isSpacePressed, isPanning } = useSpacePan(canvasRef, { enabled: !isError });
 
 
 
@@ -73,12 +81,7 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
 
     const fileUrl = getAuthenticatedMediaUrl(doc?.file);
 
-    const isPdf = typeof fileUrl === 'string' && (
-        fileUrl.toLowerCase().endsWith('.pdf') || 
-        fileUrl.includes('application/pdf') ||
-        fileUrl.includes('.pdf?') ||
-        doc?.document_type === 'aic'
-    );
+    const isPdf = isPdfFile(fileUrl, { documentType: doc?.document_type });
 
     return (
 
@@ -121,51 +124,48 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
                 <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
 
                     {/* Left Panel: Visual Document with Viewer Controls */}
-                    <div className="flex-1 bg-stone-50 overflow-auto p-4 md:p-6 flex flex-col items-center">
+                    <div className="flex-1 bg-stone-50 overflow-auto scrollbar-none p-4 md:p-6 flex flex-col items-center">
                         <div className="w-full flex items-center justify-between mb-4 flex-wrap gap-2">
-                            {!isPdf ? (
-                                <div className="flex items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        onClick={handleZoomOut}
-                                        title="Zoom Out"
-                                        aria-label="Zoom out"
-                                        className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
-                                    >
-                                        <ZoomOut size={14} aria-hidden="true" />
-                                    </button>
-                                    <span className="text-[10px] font-mono text-stone-700 w-12 text-center select-none bg-white py-1.5 border border-stone-200 rounded-md">
-                                        {Math.round(zoom * 100)}%
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={handleZoomIn}
-                                        title="Zoom In"
-                                        aria-label="Zoom in"
-                                        className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
-                                    >
-                                        <ZoomIn size={14} aria-hidden="true" />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleRotate}
-                                        title="Rotate Clockwise"
-                                        aria-label="Rotate clockwise"
-                                        className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
-                                    >
-                                        <RotateCw size={14} aria-hidden="true" />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleReset}
-                                        className="btn-tactile px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-600 bg-white border border-stone-200 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
-                                    >
-                                        Reset
-                                    </button>
-                                </div>
-                            ) : (
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">PDF Document</span>
-                            )}
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={handleZoomOut}
+                                    title="Zoom Out"
+                                    aria-label="Zoom out"
+                                    className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
+                                >
+                                    <ZoomOut size={14} aria-hidden="true" />
+                                </button>
+                                <span className="text-[10px] font-mono text-stone-700 w-12 text-center select-none bg-white py-1.5 border border-stone-200 rounded-md">
+                                    {Math.round(zoom * 100)}%
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={handleZoomIn}
+                                    title="Zoom In"
+                                    aria-label="Zoom in"
+                                    className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
+                                >
+                                    <ZoomIn size={14} aria-hidden="true" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleRotate}
+                                    title="Rotate Clockwise"
+                                    aria-label="Rotate clockwise"
+                                    className="btn-tactile p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
+                                >
+                                    <RotateCw size={14} aria-hidden="true" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleReset}
+                                    className="btn-tactile px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-600 bg-white border border-stone-200 hover:bg-stone-100 rounded-lg shadow-2xs transition-all"
+                                >
+                                    Reset
+                                </button>
+                                <ViewerControlsTooltip align="left" />
+                            </div>
 
                             <div className="flex items-center gap-2">
                                 <a 
@@ -189,40 +189,27 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
                         </div>
 
                         {/* Visual Canvas */}
-                        <div className="flex-1 w-full flex items-center justify-center overflow-auto p-4">
+                        <div
+                            ref={canvasRef}
+                            className={`flex-1 w-full flex items-center justify-center overflow-auto scrollbar-none p-4 ${
+                                isPanning
+                                    ? 'cursor-grabbing select-none [&_*]:select-none'
+                                    : isSpacePressed
+                                        ? 'cursor-grab select-none [&_*]:select-none'
+                                        : ''
+                            }`}
+                        >
                             {isLoading ? (
                                 <div role="status" aria-label="Loading document..." className="w-full h-full min-h-[280px]"><Skeleton height="100%" containerClassName="block h-full leading-none" /></div>
                             ) : isPdf ? (
-                                <div className="flex flex-col items-center justify-center p-8 text-center max-w-md bg-white border border-stone-200 rounded-xl shadow-xs space-y-4">
-                                    <div className="p-3.5 bg-emerald-50 text-emerald-800 border border-emerald-100 rounded-xl">
-                                        <FileText size={36} />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <h4 className="text-sm font-bold uppercase tracking-tight text-stone-900">
-                                            Official PDF Document
-                                        </h4>
-                                        <p className="text-xs text-stone-500 font-normal leading-relaxed">
-                                            This certificate is formatted as an official PDF. View it in your browser's PDF viewer or download a copy.
-                                        </p>
-                                    </div>
-                                    <div className="flex flex-col sm:flex-row gap-2 w-full pt-2">
-                                        <a
-                                            href={fileUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="btn-tactile flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-lg shadow-xs transition-all"
-                                        >
-                                            <ExternalLink size={14} /> Open in Browser
-                                        </a>
-                                        <a
-                                            href={fileUrl}
-                                            download
-                                            className="btn-tactile flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 bg-stone-100 hover:bg-stone-200/80 text-stone-800 text-xs font-semibold border border-stone-200 rounded-lg transition-all"
-                                        >
-                                            <Download size={14} /> Download PDF
-                                        </a>
-                                    </div>
-                                </div>
+                                <PdfDocumentViewer
+                                    fileUrl={doc?.file}
+                                    fallbackUrl={fileUrl}
+                                    zoom={zoom}
+                                    rotation={rotation}
+                                    fileName={`${doc?.document_type || 'document'}.pdf`}
+                                    maxWidth={680}
+                                />
                             ) : imageError ? (
                                 <div role="alert" className="bg-white border border-stone-200 rounded-xl p-6 text-center space-y-3 max-w-sm">
                                     <AlertCircle size={28} className="text-red-600 mx-auto" aria-hidden="true" />

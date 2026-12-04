@@ -59,7 +59,7 @@ const CATEGORIES = [
       },
       {
         q: "What payment methods are accepted?",
-        a: "Online: GCash, Maya, and credit/debit card (via Xendit)\nIn-Person: Cash at Sariaya Municipal Treasury / MAO (Monday to Friday, 8:00 AM to 5:00 PM)"
+        a: "Online: GCash, Maya, and credit/debit card (via Xendit)\nCash Merchant (QR Ph): Generate a QR Ph code in your checkout page and pay in cash at any participating local store or e-wallet merchant"
       },
       {
         q: "When do I need to pay?",
