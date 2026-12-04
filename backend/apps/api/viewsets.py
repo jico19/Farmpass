@@ -393,7 +393,7 @@ class UserViewSet(BaseModelViewSet):
                     from apps.sms.services import send_sms
                     send_sms(
                         target_user.phone_no,
-                        "FarmPass: Your account documents have been approved by MAO. You can now request livestock permits.",
+                        "[FarmPass | Sariaya MAO] Your account documents have been verified by MAO. You may now submit permit applications.",
                     )
                 except Exception:
                     pass

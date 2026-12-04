@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { withAnimatedDialog } from '../../lib/withAnimatedDialog';
 import { 
     X, 
@@ -11,7 +11,11 @@ import {
     Maximize2, 
     Minimize2 
 } from 'lucide-react';
-import { getAuthenticatedMediaUrl } from '../../lib/utils';
+import { getAuthenticatedMediaUrl, isPdfFile } from '../../lib/utils';
+import { useWheelZoom } from '../../hooks/useWheelZoom';
+import { useSpacePan } from '../../hooks/useSpacePan';
+import PdfDocumentViewer from './PdfDocumentViewer';
+import ViewerControlsTooltip from './ViewerControlsTooltip';
 
 /**
  * Universal In-App Document Viewer Modal
@@ -19,23 +23,22 @@ import { getAuthenticatedMediaUrl } from '../../lib/utils';
  * Provides controls for zoom, rotation, reset, download, and external view.
  * Uses React Portal to prevent CSS transform containing block trapping from parent modals.
  */
-const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview", subtitle }) => {
+const FileViewerModal = ({ isOpen, onClose, fileUrl, fileName, title = "Document Preview", subtitle }) => {
 
     const [imageFailed, setImageFailed] = useState(false);
     const [imageAttempt, setImageAttempt] = useState(0);
     const [zoom, setZoom] = useState(1);
     const [rotation, setRotation] = useState(0);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const canvasRef = useRef(null);
+
+    useWheelZoom(canvasRef, setZoom, { enabled: Boolean(isOpen && fileUrl) });
+    const { isSpacePressed, isPanning } = useSpacePan(canvasRef, { enabled: Boolean(isOpen && fileUrl) });
 
     if (!isOpen || !fileUrl || typeof document === 'undefined') return null;
 
     const resolvedUrl = getAuthenticatedMediaUrl(fileUrl);
-
-    const isPdf = typeof resolvedUrl === 'string' && (
-        resolvedUrl.toLowerCase().endsWith('.pdf') || 
-        resolvedUrl.includes('application/pdf') ||
-        resolvedUrl.includes('.pdf?')
-    );
+    const isPdf = isPdfFile(resolvedUrl, { fileName });
 
     const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.25, 3));
     const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.25, 0.5));
@@ -75,47 +78,45 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
 
                     {/* Toolbar Actions */}
                     <div className="flex items-center gap-1.5 flex-wrap">
-                        {!isPdf && (
-                            <>
-                                <button
-                                    type="button"
-                                    onClick={handleZoomOut}
-                                    title="Zoom Out"
-                                    aria-label="Zoom out"
-                                    className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
-                                >
-                                    <ZoomOut size={16} aria-hidden="true" />
-                                </button>
-                                <span className="text-[10px] font-mono text-stone-600 w-10 text-center select-none">
-                                    {Math.round(zoom * 100)}%
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={handleZoomIn}
-                                    title="Zoom In"
-                                    aria-label="Zoom in"
-                                    className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
-                                >
-                                    <ZoomIn size={16} aria-hidden="true" />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleRotate}
-                                    title="Rotate Clockwise"
-                                    aria-label="Rotate clockwise"
-                                    className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
-                                >
-                                    <RotateCw size={16} aria-hidden="true" />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleReset}
-                                    className="px-2 py-1 text-[9px] font-black uppercase tracking-wider text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
-                                >
-                                    Reset
-                                </button>
-                            </>
-                        )}
+                        <button
+                            type="button"
+                            onClick={handleZoomOut}
+                            title="Zoom Out"
+                            aria-label="Zoom out"
+                            className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
+                        >
+                            <ZoomOut size={16} aria-hidden="true" />
+                        </button>
+                        <span className="text-[10px] font-mono text-stone-600 w-10 text-center select-none">
+                            {Math.round(zoom * 100)}%
+                        </span>
+                        <button
+                            type="button"
+                            onClick={handleZoomIn}
+                            title="Zoom In"
+                            aria-label="Zoom in"
+                            className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
+                        >
+                            <ZoomIn size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleRotate}
+                            title="Rotate Clockwise"
+                            aria-label="Rotate clockwise"
+                            className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
+                        >
+                            <RotateCw size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleReset}
+                            className="px-2 py-1 text-[9px] font-black uppercase tracking-wider text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-2xs transition-colors"
+                        >
+                            Reset
+                        </button>
+
+                        <ViewerControlsTooltip align="right" />
 
                         <button
                             type="button"
@@ -164,38 +165,27 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                 </div>
 
                 {/* Content Canvas */}
-                <div className="flex-1 overflow-auto bg-stone-100 flex items-center justify-center p-4 relative select-none">
+                <div
+                    ref={canvasRef}
+                    className={`flex-1 overflow-auto scrollbar-none bg-stone-100 flex items-center justify-center p-4 relative ${
+                        isPanning
+                            ? 'cursor-grabbing select-none [&_*]:select-none'
+                            : isSpacePressed
+                                ? 'cursor-grab select-none [&_*]:select-none'
+                                : isPdf
+                                    ? ''
+                                    : 'select-none'
+                    }`}
+                >
                     {isPdf ? (
-                        <div className="flex flex-col items-center justify-center p-8 text-center max-w-md bg-white border border-stone-200 rounded-xl shadow-xs space-y-4">
-                            <div className="p-4 bg-stone-900 text-white rounded-lg">
-                                <FileText size={44} />
-                            </div>
-                            <div className="space-y-1.5">
-                                <h4 className="text-sm font-black uppercase tracking-tight text-stone-900">
-                                    Official PDF Document
-                                </h4>
-                                <p className="text-xs text-stone-500 font-medium leading-relaxed">
-                                    This document is formatted as a PDF. Open it directly in your browser's built-in Google PDF viewer or download a copy.
-                                </p>
-                            </div>
-                            <div className="flex flex-col sm:flex-row gap-2 w-full pt-2">
-                                <a
-                                    href={resolvedUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-green-700 hover:bg-green-600 text-white text-[11px] font-black uppercase tracking-widest rounded-lg transition-colors"
-                                >
-                                    <ExternalLink size={15} aria-hidden="true" /> Open in Browser PDF Viewer
-                                </a>
-                                <a
-                                    href={resolvedUrl}
-                                    download
-                                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-stone-800 hover:bg-stone-700 text-white text-[11px] font-black uppercase tracking-widest rounded-lg transition-colors"
-                                >
-                                    <Download size={15} aria-hidden="true" /> Download
-                                </a>
-                            </div>
-                        </div>
+                        <PdfDocumentViewer
+                            fileUrl={fileUrl}
+                            fallbackUrl={resolvedUrl}
+                            zoom={zoom}
+                            rotation={rotation}
+                            fileName={fileName || title}
+                            maxWidth={isFullscreen ? 1100 : 820}
+                        />
                     ) : (
                         <div 
                             className="transition-transform duration-100 ease-out inline-block max-w-full max-h-full"
@@ -235,7 +225,7 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, title = "Document Preview",
                 {/* Footer status */}
                 <div className="px-4 py-2 bg-stone-50 border-t border-stone-200 flex justify-between items-center text-[10px] text-stone-500 font-mono">
                     <span>{isPdf ? "PDF Document" : "Image Document Viewer"}</span>
-                    <span>Press ESC or click close to dismiss</span>
+                    <span>Ctrl + Scroll to zoom • Space + Drag to pan • Press ESC to dismiss</span>
                 </div>
             </div>
         </div>

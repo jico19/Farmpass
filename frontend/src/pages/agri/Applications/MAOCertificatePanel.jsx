@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import ConfirmationModal from '../../../components/ui/ConfirmationModal';
+import FileViewerModal from '../../../components/ui/FileViewerModal';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
     AlertCircle,
     CheckCircle2,
     Download,
-    ExternalLink,
+    Eye,
     FileCheck2,
     Loader2,
     Lock,
@@ -66,6 +67,7 @@ export default function MAOCertificatePanel({
     const [confirmedInput, setConfirmedInput] = useState(false);
     const [reference, setReference] = useState('');
     const [showConfirmModal, setShowConfirmModal] = useState(false);
+    const [showPdfPreview, setShowPdfPreview] = useState(false);
     const query = useQueryClient();
 
     if (application?.id !== prevAppId) {
@@ -73,6 +75,7 @@ export default function MAOCertificatePanel({
         setConfirmedInput(false);
         setReference('');
         setShowConfirmModal(false);
+        setShowPdfPreview(false);
     }
 
     const generate = useMutation({
@@ -184,15 +187,14 @@ export default function MAOCertificatePanel({
                                 </div>
                             ) : (
                                 <div className="flex flex-wrap items-center gap-2.5">
-                                    <a
-                                        href={pdfUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 transition-colors"
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPdfPreview(true)}
+                                        className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 transition-colors cursor-pointer"
                                     >
-                                        <ExternalLink size={14} className="text-emerald-700" />
-                                        View PDF
-                                    </a>
+                                        <Eye size={14} className="text-emerald-700" />
+                                        Preview PDF
+                                    </button>
                                     <a
                                         href={pdfUrl}
                                         download={`MAO_Certificate_${application.application_id || application.id}.pdf`}
@@ -367,6 +369,14 @@ export default function MAOCertificatePanel({
                     )}
                 </div>
             </div>
+            <FileViewerModal
+                isOpen={showPdfPreview && Boolean(application.mao_certificate_pdf)}
+                onClose={() => setShowPdfPreview(false)}
+                fileUrl={application.mao_certificate_pdf}
+                fileName={`MAO_Certificate_${application.application_id || application.id}.pdf`}
+                title="MAO Health & ASF-Free Certification"
+                subtitle={application.mao_certificate_number ? `Cert No: ${application.mao_certificate_number}` : `Application #${application.application_id || application.id}`}
+            />
         </section>
     );
 }

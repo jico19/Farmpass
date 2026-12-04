@@ -33,7 +33,7 @@ const AgriMapPage = () => {
     const { data: map, isError: mapError } = useGetMaps();
     const { data: periodMetadata, isPending: periodsLoading, isError: periodsError } = useGetHogSurveyPeriods();
     const filters = useMapFilters(periodMetadata);
-    const hasSurveyPeriods = Boolean(periodMetadata?.years?.length);
+    const hasSurveyPeriods = Boolean(periodMetadata?.periods?.length);
     const selectBarangay = (name) => {
         filters.setSelectedBarangay(name);
         if (name && !wideScreen) setDetailsOpen(true);

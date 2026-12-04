@@ -1,41 +1,56 @@
 import { useState } from 'react';
 import { CheckCircle, XCircle, MessageSquare, UploadCloud, FileCheck2, CheckCircle2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import RemarksSelector from '../../../components/ui/RemarksSelector';
+import { OPV_PERMIT_REMARKS } from '../../../constants/remarksPresets';
 
 /**
  * OPV Approval & Validation Controls
  * Friendly-first design with natural language and industrial flat UI.
  * Validation Logic: Documents and AIC Verification are required for Approval. Remarks are required for all actions.
  */
-const COMMON_FEEDBACK_OPTIONS = [
-    { value: "", label: "Select common feedback template..." },
-    { value: "All submitted documents are valid and verified.", label: "All documents valid & verified" },
-    { value: "One or more uploaded documents are expired.", label: "Expired documents" },
-    { value: "Livestock Handler's License details do not match the applicant.", label: "Handler's License mismatch" },
-    { value: "Transport carrier accreditation or plate number details are invalid.", label: "Carrier Accreditation/Plate invalid" },
-    { value: "Certificate of Immediate Slaughter (CIS) is missing or illegible.", label: "CIS missing/illegible" },
-    { value: "Barangay Endorsement Certificate is missing or illegible.", label: "Endorsement Certificate missing/illegible" },
-    { value: "Uploaded documents are incomplete, blurry, or low resolution.", label: "Incomplete/Blurry documents" },
-    { value: "custom", label: "Other / Custom Feedback (Specify below)" }
-];
-
 const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onInspectAic }) => {
-    const { register, trigger, getValues, setError, clearErrors, watch, setValue, formState: { errors } } = useForm({
+    const { register, getValues, setError, clearErrors, watch, setValue, formState: { errors } } = useForm({
         defaultValues: {
             remarks: '',
             aic_verified: false,
         }
     });
     const [activeAction, setActiveAction] = useState(null);
+    const [hasEmptyOther, setHasEmptyOther] = useState(false);
     const isProcessing = activeAction !== null;
 
-    const handleFeedbackSelect = (e) => {
-        const selectedValue = e.target.value;
-        if (selectedValue === "custom") {
-            setValue("remarks", "", { shouldValidate: true, shouldDirty: true });
-        } else {
-            setValue("remarks", selectedValue, { shouldValidate: true, shouldDirty: true });
+    const handleRemarksChange = (value, meta) => {
+        setHasEmptyOther(meta.hasEmptyOther);
+        setValue("remarks", value, { shouldDirty: true });
+        if (meta.hasEmptyOther) {
+            setError("remarks", {
+                type: "manual",
+                message: "Please specify your custom remark for 'Others'.",
+            });
+        } else if (value.trim()) {
+            clearErrors("remarks");
         }
+    };
+
+    const validateRemarks = () => {
+        const val = getValues('remarks');
+        if (hasEmptyOther) {
+            setError('remarks', {
+                type: 'manual',
+                message: "Please specify your custom remark for 'Others'.",
+            });
+            return false;
+        }
+        if (!val || !val.trim()) {
+            setError('remarks', {
+                type: 'manual',
+                message: "Please select at least one remark before taking action.",
+            });
+            return false;
+        }
+        clearErrors('remarks');
+        return true;
     };
 
     const documents = [
@@ -53,8 +68,7 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
 
     const handleRejectClick = async () => {
         if (isProcessing) return;
-        // Only trigger validation for remarks
-        const isRemarksValid = await trigger('remarks');
+        const isRemarksValid = validateRemarks();
         if (isRemarksValid) {
             setActiveAction('reject');
             try {
@@ -69,8 +83,7 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
 
     const handleResubmitClick = async () => {
         if (isProcessing) return;
-        // Only trigger validation for remarks
-        const isRemarksValid = await trigger('remarks');
+        const isRemarksValid = validateRemarks();
         if (isRemarksValid) {
             setActiveAction('resubmit');
             try {
@@ -86,7 +99,7 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
     const handleApproveClick = async () => {
         if (isProcessing) return;
         // 1. Validate Remarks
-        const isRemarksValid = await trigger('remarks');
+        const isRemarksValid = validateRemarks();
 
         // 2. Validate AIC Verification
         const isAicVerified = getValues('aic_verified');
@@ -136,37 +149,15 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
                 </div>
 
                 <div className="space-y-4">
-                    <div className="flex flex-col gap-2">
-                        <label htmlFor="opv-feedback-template" className="text-[10px] font-black uppercase tracking-widest text-stone-600">
-                            Quick Feedback Templates
-                        </label>
-                        <select
-                            id="opv-feedback-template"
-                            onChange={handleFeedbackSelect}
-                            disabled={isProcessing}
-                            className="w-full h-11 px-4 bg-white border border-stone-200 rounded-lg focus:ring-1 focus:ring-green-700/20 focus:border-green-700 outline-none text-sm font-medium text-stone-800"
-                        >
-                            {COMMON_FEEDBACK_OPTIONS.map((opt, i) => (
-                                <option key={i} value={opt.value}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div className="space-y-2">
-                        <label htmlFor="opv-remarks" className="text-[10px] font-black uppercase tracking-widest text-stone-600">
-                            Detailed Notes / Remarks
-                        </label>
-                        <textarea
-                            id="opv-remarks"
-                            {...register('remarks', { required: "Please enter notes before taking action." })}
-                            disabled={isProcessing}
-                            className="w-full min-h-[120px] p-4 bg-white border border-stone-200 rounded-lg focus:ring-1 focus:ring-green-700/20 focus:border-green-700 outline-none transition-colors text-sm font-medium text-stone-800 placeholder:text-stone-400 disabled:opacity-50 disabled:cursor-not-allowed"
-                            placeholder="Write your notes here..."
-                        />
-                        {errors.remarks && <p className="text-[10px] font-bold text-red-600 uppercase tracking-widest">{errors.remarks.message}</p>}
-                    </div>
+                    <input type="hidden" {...register('remarks')} />
+                    <RemarksSelector
+                        groups={OPV_PERMIT_REMARKS}
+                        onChange={handleRemarksChange}
+                        disabled={isProcessing}
+                        error={errors.remarks?.message}
+                        idPrefix="opv-remarks"
+                        otherPlaceholder="Specify other veterinary validation notes..."
+                    />
                 </div>
             </div>
 

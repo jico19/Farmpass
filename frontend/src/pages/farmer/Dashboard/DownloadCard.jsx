@@ -1,7 +1,7 @@
 import Skeleton from 'react-loading-skeleton';
 import { useContentLoading } from '../../../components/ui/loadingContext';
 import { useState } from "react";
-import { Download, ExternalLink, Eye, Loader2 } from "lucide-react";
+import { Download, Eye, Loader2 } from "lucide-react";
 import FileViewerModal from "../../../components/ui/FileViewerModal";
 import { getAuthenticatedMediaUrl } from "../../../lib/utils";
 
@@ -23,18 +23,8 @@ const DownloadCard = ({ title, description, url, fileName, icon: Icon, isPrimary
 
     const authenticatedUrl = getAuthenticatedMediaUrl(url);
 
-    const isPdf = isLoading ? fileName.toLowerCase().endsWith('.pdf') : typeof authenticatedUrl === 'string' && (
-        authenticatedUrl.toLowerCase().endsWith('.pdf') || 
-        authenticatedUrl.includes('application/pdf') ||
-        authenticatedUrl.includes('.pdf?')
-    );
-
     const handlePreview = () => {
-        if (isPdf) {
-            window.open(authenticatedUrl, '_blank', 'noopener,noreferrer');
-        } else {
-            setIsPreviewOpen(true);
-        }
+        setIsPreviewOpen(true);
     };
 
     const handleDownload = async () => {
@@ -108,8 +98,8 @@ const DownloadCard = ({ title, description, url, fileName, icon: Icon, isPrimary
                                 className="relative flex-1 md:flex-none inline-flex items-center justify-center gap-2 border border-stone-200 bg-white text-stone-700 font-medium text-[10px] uppercase tracking-widest px-4 py-2 rounded-lg shadow-2xs hover:bg-stone-100 transition-colors cursor-pointer"
                             >
                                 {isLoading && <span aria-hidden="true" className="absolute inset-0"><Skeleton height="100%" containerClassName="block h-full leading-none" /></span>}
-                                {isPdf ? <ExternalLink size={14} className="text-green-700" /> : <Eye size={14} className="text-green-700" />}
-                                {isPdf ? "Open PDF" : "Preview"}
+                                <Eye size={14} className="text-green-700" />
+                                Preview
                             </button>
                             <button
                                 type="button"
@@ -134,6 +124,7 @@ const DownloadCard = ({ title, description, url, fileName, icon: Icon, isPrimary
                 isOpen={isPreviewOpen}
                 onClose={() => setIsPreviewOpen(false)}
                 fileUrl={url}
+                fileName={fileName}
                 title={title}
                 subtitle={description}
             />

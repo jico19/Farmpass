@@ -524,3 +524,12 @@ html[data-ui-motion="full"] tbody tr:not(.landing-motion *) { transition: none; 
   --base-color: var(--color-stone-200);
   --highlight-color: var(--color-stone-100);
 }
+
+/* Hide scrollbars visually while preserving wheel/touch/pan scrolling */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

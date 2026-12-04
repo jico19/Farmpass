@@ -24,6 +24,8 @@ import { toast } from "sonner";
 import DateFormatter from "../../../components/ui/DateFormatter";
 import { useInspectorLogs } from '../../../hooks/useInspectorLogs';
 import FileViewerModal from '../../../components/ui/FileViewerModal';
+import RemarksSelector from '../../../components/ui/RemarksSelector';
+import { INSPECTOR_CHECKPOINT_REMARKS } from '../../../constants/remarksPresets';
 
 const VerifyApplication = () => {
     const { token } = useParams();
@@ -37,7 +39,23 @@ const VerifyApplication = () => {
     const [previewDoc, setPreviewDoc] = useState(null);
 
     const { createLog } = useInspectorLogs();
-    const { register, handleSubmit, formState: { isSubmitting } } = useForm();
+    const { register, handleSubmit, setValue, setError, clearErrors, formState: { isSubmitting, errors } } = useForm({
+        defaultValues: { notes: '' },
+    });
+    const [hasEmptyOther, setHasEmptyOther] = useState(false);
+
+    const handleNotesChange = (value, meta) => {
+        setHasEmptyOther(meta.hasEmptyOther);
+        setValue("notes", value, { shouldDirty: true });
+        if (meta.hasEmptyOther) {
+            setError("notes", {
+                type: "manual",
+                message: "Please specify your custom note for 'Others'.",
+            });
+        } else {
+            clearErrors("notes");
+        }
+    };
 
     const isValid = application && application.status === 'RELEASED' && !application.is_checked;
 
@@ -81,6 +99,13 @@ const VerifyApplication = () => {
 
     const onSubmit = async (data) => {
         if (createLog.isPending) return;
+        if (hasEmptyOther) {
+            setError("notes", {
+                type: "manual",
+                message: "Please specify your custom note for 'Others'.",
+            });
+            return;
+        }
         const formData = new FormData();
         formData.append('application', application.id);
         formData.append('notes', data.notes || "");
@@ -503,16 +528,19 @@ const VerifyApplication = () => {
                     </h2>
                 </div>
 
-                <div className="space-y-1.5">
-                    <label htmlFor="inspector-notes" className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
-                        Inspector Notes / Plate No. / Remarks
-                    </label>
-                    <textarea
-                        id="inspector-notes"
-                        {...register('notes')}
+                <div className="space-y-2">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
+                        Inspector Notes / Plate No. / Remarks (Optional)
+                    </p>
+                    <input type="hidden" {...register('notes')} />
+                    <RemarksSelector
+                        groups={INSPECTOR_CHECKPOINT_REMARKS}
+                        onChange={handleNotesChange}
                         disabled={isSubmitting || createLog.isPending || !isValid || isAlreadyChecked}
-                        placeholder="Vehicle plate number, driver details, visual animal condition notes..."
-                        className="w-full p-3 bg-white border border-stone-300 rounded-lg focus:border-green-700 focus:ring-1 focus:ring-green-700/20 outline-none text-sm text-stone-800 resize-none h-24 placeholder:text-stone-400 transition-all disabled:bg-stone-100 disabled:cursor-not-allowed"
+                        error={errors.notes?.message}
+                        idPrefix="inspector-notes"
+                        otherLabel="Others (Plate No., Driver, or Custom Note)"
+                        otherPlaceholder="Vehicle plate number, driver details, visual animal condition notes..."
                     />
                 </div>
 

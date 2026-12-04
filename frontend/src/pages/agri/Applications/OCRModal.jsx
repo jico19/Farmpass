@@ -1,10 +1,14 @@
 import Skeleton from 'react-loading-skeleton';
 import { withAnimatedDialog } from '../../../lib/withAnimatedDialog';
-import { useEffect, useState } from 'react';
-import { X, AlertCircle, ExternalLink, ZoomIn, ZoomOut, RotateCw, FileText } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { X, AlertCircle, ExternalLink, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
 import { useDocument } from '../../../hooks/useApplications';
+import { useWheelZoom } from '../../../hooks/useWheelZoom';
+import { useSpacePan } from '../../../hooks/useSpacePan';
 import { useForm } from 'react-hook-form';
-import { getAuthenticatedMediaUrl } from '../../../lib/utils';
+import { getAuthenticatedMediaUrl, isPdfFile } from '../../../lib/utils';
+import PdfDocumentViewer from '../../../components/ui/PdfDocumentViewer';
+import ViewerControlsTooltip from '../../../components/ui/ViewerControlsTooltip';
 
 
 /**
@@ -18,6 +22,10 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
     const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm();
     const [zoom, setZoom] = useState(1);
     const [rotation, setRotation] = useState(0);
+    const canvasRef = useRef(null);
+
+    useWheelZoom(canvasRef, setZoom, { enabled: !isError });
+    const { isSpacePressed, isPanning } = useSpacePan(canvasRef, { enabled: !isError });
 
     useEffect(() => {
         if (documentData?.ocr?.extracted_field) {
@@ -56,11 +64,7 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
 
     const fileUrl = getAuthenticatedMediaUrl(doc?.file);
 
-    const isPdf = typeof fileUrl === 'string' && (
-        fileUrl.toLowerCase().endsWith('.pdf') || 
-        fileUrl.includes('application/pdf') ||
-        fileUrl.includes('.pdf?')
-    );
+    const isPdf = isPdfFile(fileUrl, { documentType: doc?.document_type });
 
     const extracted = doc?.ocr?.extracted_field || {};
     const remarks = doc?.ocr?.remarks || {};
@@ -86,77 +90,70 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
                 <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
                     
                     {/* Left: Document Preview with Controls */}
-                    <div className="flex-1 bg-stone-50 overflow-auto p-4 sm:p-6 flex flex-col gap-3">
+                    <div className="flex-1 bg-stone-50 overflow-auto scrollbar-none p-4 sm:p-6 flex flex-col gap-3">
                         <div className="flex justify-between items-center flex-wrap gap-2">
-                            {!isPdf ? (
-                                <div className="flex items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        onClick={handleZoomOut}
-                                        title="Zoom Out"
-                                        className="p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-colors"
-                                    >
-                                        <ZoomOut size={14} />
-                                    </button>
-                                    <span className="text-[10px] font-mono text-stone-600 w-12 text-center bg-white py-1.5 border border-stone-200 rounded-md select-none">
-                                        {Math.round(zoom * 100)}%
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={handleZoomIn}
-                                        title="Zoom In"
-                                        className="p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-colors"
-                                    >
-                                        <ZoomIn size={14} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleRotate}
-                                        title="Rotate"
-                                        className="p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-colors"
-                                    >
-                                        <RotateCw size={14} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleReset}
-                                        className="px-2 py-1 text-[9px] font-black uppercase text-stone-600 bg-white border border-stone-200 hover:bg-stone-100 rounded-lg shadow-2xs transition-colors"
-                                    >
-                                        Reset
-                                    </button>
-                                </div>
-                            ) : (
-                                <span className="text-[10px] font-black text-stone-400 uppercase tracking-widest">PDF Viewer</span>
-                            )}
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={handleZoomOut}
+                                    title="Zoom Out"
+                                    className="p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-colors"
+                                >
+                                    <ZoomOut size={14} />
+                                </button>
+                                <span className="text-[10px] font-mono text-stone-600 w-12 text-center bg-white py-1.5 border border-stone-200 rounded-md select-none">
+                                    {Math.round(zoom * 100)}%
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={handleZoomIn}
+                                    title="Zoom In"
+                                    className="p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-colors"
+                                >
+                                    <ZoomIn size={14} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleRotate}
+                                    title="Rotate"
+                                    className="p-1.5 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg shadow-2xs transition-colors"
+                                >
+                                    <RotateCw size={14} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleReset}
+                                    className="px-2 py-1 text-[9px] font-black uppercase text-stone-600 bg-white border border-stone-200 hover:bg-stone-100 rounded-lg shadow-2xs transition-colors"
+                                >
+                                    Reset
+                                </button>
+                                <ViewerControlsTooltip align="left" />
+                            </div>
                             <a href={fileUrl} target="_blank" rel="noreferrer" className="text-green-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1 hover:underline">
                                 <ExternalLink size={14} /> Open Tab
                             </a>
                         </div>
-                        <div className="flex-1 border border-stone-200 bg-white p-2 flex items-center justify-center overflow-auto rounded-xl shadow-xs">
+                        <div
+                            ref={canvasRef}
+                            className={`flex-1 border border-stone-200 bg-white p-2 flex items-center justify-center overflow-auto scrollbar-none rounded-xl shadow-xs ${
+                                isPanning
+                                    ? 'cursor-grabbing select-none [&_*]:select-none'
+                                    : isSpacePressed
+                                        ? 'cursor-grab select-none [&_*]:select-none'
+                                        : ''
+                            }`}
+                        >
                             {isLoading ? (
                                 <div role="status" aria-label="Loading document..." className="w-full h-full min-h-[280px]"><Skeleton height="100%" containerClassName="block h-full leading-none" /></div>
                             ) : isPdf ? (
-                                <div className="flex flex-col items-center justify-center p-6 text-center max-w-sm space-y-3">
-                                    <div className="p-3 bg-stone-900 text-white">
-                                        <FileText size={36} />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <h4 className="text-xs font-black uppercase tracking-tight text-stone-900">
-                                             Official PDF Document
-                                        </h4>
-                                        <p className="text-[11px] text-stone-500 font-medium leading-relaxed">
-                                            Open this document in Google Chrome / your browser's built-in PDF viewer in a new tab.
-                                        </p>
-                                    </div>
-                                    <a
-                                        href={fileUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-green-700 hover:bg-green-600 text-white text-[10px] font-black uppercase tracking-widest transition-colors"
-                                    >
-                                        <ExternalLink size={14} /> Open in Browser PDF Viewer
-                                    </a>
-                                </div>
+                                <PdfDocumentViewer
+                                    fileUrl={doc?.file}
+                                    fallbackUrl={fileUrl}
+                                    zoom={zoom}
+                                    rotation={rotation}
+                                    fileName={`${doc?.document_type || 'document'}.pdf`}
+                                    maxWidth={560}
+                                />
                             ) : (
                                 <div
                                     className="transition-transform duration-100 ease-out inline-block"

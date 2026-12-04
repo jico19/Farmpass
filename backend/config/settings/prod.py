@@ -76,3 +76,7 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # Explicit CORS Lockdown in Production
 CORS_ALLOW_ALL_ORIGINS = False
+
+# Resend HTTP API (production only)
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+RESEND_API_URL = os.environ.get("RESEND_API_URL", "https://api.resend.com/emails")
