@@ -516,7 +516,7 @@ def generate_permit_pdf(permit_application_id, current_attempt=1):
             p.drawString(
                 1.5 * cm,
                 1.15 * cm,
-                f"FarmPass Electronic Livestock Clearance System • Municipality of Sariaya • Generated {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                f"FarmPass Electronic Livestock Clearance System • Municipality of Sariaya • Generated {timezone.localtime().strftime('%Y-%m-%d %I:%M:%S %p')}"
             )
             p.drawRightString(
                 width - 1.5 * cm,

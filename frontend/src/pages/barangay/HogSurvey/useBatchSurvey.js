@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
+import { getTodayPHDate } from '../../../lib/utils';
 
 export const PIG_CATEGORIES = ['inahin', 'barako', 'starter', 'grower', 'fattener', 'bulaw'];
 
@@ -31,7 +32,7 @@ const createEmptyRow = (id) => ({
 });
 
 export const useBatchSurvey = () => {
-    const [batchDate, setBatchDate] = useState(() => new Date().toISOString().split('T')[0]);
+    const [batchDate, setBatchDate] = useState(() => getTodayPHDate());
     const [batchRows, setBatchRows] = useState(() => [
         createEmptyRow('row-1'),
         createEmptyRow('row-2'),

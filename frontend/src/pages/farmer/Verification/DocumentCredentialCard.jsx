@@ -38,10 +38,11 @@ function formatUploadedDate(value) {
     if (!value) return null;
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString('en-US', {
+    return d.toLocaleDateString('en-PH', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
+        timeZone: 'Asia/Manila',
     });
 }
 

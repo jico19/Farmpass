@@ -53,7 +53,7 @@ const AgriOfficerKPIDashboard = () => {
                 <div className="flex items-center gap-3">
                     <div className="bg-stone-50 border border-stone-200 px-4 py-2 rounded-lg shadow-2xs">
                         <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">System Date</p>
-                        <p className="text-xs font-black text-stone-900 uppercase mt-1">{new Date().toLocaleDateString()}</p>
+                        <p className="text-xs font-black text-stone-900 uppercase mt-1">{new Date().toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}</p>
                     </div>
                 </div>
             </div>

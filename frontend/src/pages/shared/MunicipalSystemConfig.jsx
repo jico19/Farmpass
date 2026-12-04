@@ -143,7 +143,7 @@ const MunicipalSystemConfig = () => {
             {lastSaved && (
                 <div className="flex items-center gap-1.5 text-xs text-stone-500">
                     <CheckCircle2 size={13} className="text-green-700" />
-                    <span>Last synchronized: {lastSaved.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                    <span>Last synchronized: {lastSaved.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}</span>
                 </div>
             )}
 

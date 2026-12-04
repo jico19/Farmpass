@@ -7,6 +7,8 @@
  *   showTime — boolean, if true, includes the time (HH:MM AM/PM)
  *   fallback — text to show if date is null/undefined
  */
+import { PH_TIMEZONE } from '../../lib/utils';
+
 const DateFormatter = ({ date, showTime = false, fallback = '—' }) => {
     if (!date) return <span className="text-stone-400">{fallback}</span>
 
@@ -19,6 +21,7 @@ const DateFormatter = ({ date, showTime = false, fallback = '—' }) => {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
+        timeZone: PH_TIMEZONE,
     };
 
     if (showTime) {

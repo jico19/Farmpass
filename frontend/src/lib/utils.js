@@ -96,28 +96,35 @@ export const getFileObject = (val) => {
     return val;
 };
 
+export const PH_TIMEZONE = 'Asia/Manila';
+
+export const getTodayPHDate = () =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: PH_TIMEZONE }).format(new Date());
+
 export const formatDate = (dateString, options = {}) => {
     if (!dateString) return 'Unknown Date';
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return 'Unknown Date';
     
     if (options.dateOnly) {
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: PH_TIMEZONE });
     }
     
     if (options.chartFormat) {
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: PH_TIMEZONE });
     }
     
-    return date.toLocaleDateString('en-US', { 
+    return date.toLocaleDateString('en-PH', { 
         weekday: 'short',
         month: 'short', 
         day: 'numeric', 
-        year: 'numeric' 
-    }) + ' at ' + date.toLocaleTimeString('en-US', { 
+        year: 'numeric',
+        timeZone: PH_TIMEZONE,
+    }) + ' at ' + date.toLocaleTimeString('en-PH', { 
         hour: '2-digit', 
         minute: '2-digit',
-        second: options.showSeconds ? '2-digit' : undefined
+        second: options.showSeconds ? '2-digit' : undefined,
+        timeZone: PH_TIMEZONE,
     });
 };
 
@@ -139,7 +146,7 @@ export const formatRelativeTime = (dateString) => {
     const diffDays = Math.floor(diffInSeconds / 86400);
     if (diffDays === 1) return 'Yesterday';
     if (diffDays < 7) return `${diffDays} days ago`;
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: PH_TIMEZONE });
 };
 
 export const formatPeso = (amount) => {

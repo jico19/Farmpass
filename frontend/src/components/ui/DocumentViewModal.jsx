@@ -106,7 +106,7 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
                             </span>
                             <span className="text-stone-300" aria-hidden="true">•</span>
                             <span className="text-[10px] font-medium text-stone-600">
-                                Added on {isLoading ? <Skeleton width="10ch" /> : (doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : 'N/A')}
+                                Added on {isLoading ? <Skeleton width="10ch" /> : (doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : 'N/A')}
                             </span>
                         </div>
                     </div>

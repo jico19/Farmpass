@@ -42,4 +42,4 @@ class CachedInsight(models.Model):
         return timezone.now() > self.expires_at
 
     def __str__(self):
-        return f"Insight for {self.role} ({self.scope_key}) - {self.generated_at.strftime('%Y-%m-%d %H:%M')}"
+        return f"Insight for {self.role} ({self.scope_key}) - {timezone.localtime(self.generated_at).strftime('%Y-%m-%d %I:%M %p')}"

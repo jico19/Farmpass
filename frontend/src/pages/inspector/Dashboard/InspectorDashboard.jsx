@@ -65,7 +65,7 @@ const InspectorDashboard = () => {
                     <div className="bg-stone-50 border border-stone-200 px-3 py-2 rounded-lg text-left sm:text-right flex-1 sm:flex-initial">
                         <span className="text-[9px] font-black uppercase tracking-wider text-stone-500 block">Duty Date</span>
                         <span className="text-xs font-black text-stone-800 font-mono">
-                            {new Date().toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            {new Date().toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })}
                         </span>
                     </div>
                 </div>

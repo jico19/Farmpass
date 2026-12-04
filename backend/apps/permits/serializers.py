@@ -303,7 +303,7 @@ class PermitApplicationDetailSerializer(serializers.ModelSerializer):
                         "Destination": obj.destination or "N/A",
                         "Total Swine Heads": total_heads,
                         "Purpose": "Slaughter / Transport",
-                        "Issue Date": obj.aic_issued_at.strftime("%Y-%m-%d %H:%M") if obj.aic_issued_at else "N/A",
+                        "Issue Date": timezone.localtime(obj.aic_issued_at).strftime("%Y-%m-%d %I:%M %p") if obj.aic_issued_at else "N/A",
                         "Certification Status": obj.get_status_display() if hasattr(obj, "get_status_display") else str(obj.status),
                     },
                     "remarks": {}
@@ -328,7 +328,7 @@ class PermitApplicationDetailSerializer(serializers.ModelSerializer):
                         "Certificate Number": obj.mao_certificate_number or f"OMA-ANN-ASFCert-{str(obj.id)[:8].upper()}",
                         "Application ID": str(obj.application_id or obj.id),
                         "Origin Barangay": origin_brgy,
-                        "Issue Date": obj.mao_cert_issued_at.strftime("%Y-%m-%d %H:%M") if obj.mao_cert_issued_at else "N/A",
+                        "Issue Date": timezone.localtime(obj.mao_cert_issued_at).strftime("%Y-%m-%d %I:%M %p") if obj.mao_cert_issued_at else "N/A",
                     },
                     "remarks": {}
                 },
@@ -382,7 +382,7 @@ class PermitApplicationWriteSerializer(serializers.ModelSerializer):
         fields = ["destination", "transport_date", "purpose", "origins"]
 
     def validate_transport_date(self, value):
-        if value < timezone.now().date():
+        if value < timezone.localdate():
             raise ValidationError("Date cannot be in the past.")
         return value
 
