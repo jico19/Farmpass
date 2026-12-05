@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import MainMap from "./MainMap";
-import { useGetHogSurvey, useGetMaps, useGetHogSurveyPeriods, useGetTransportVolume } from '../../../../hooks/useMaps';
+import { useGetHogSurvey, useGetMaps, useGetHogSurveyPeriods, useGetTransportVolume, useGetBarangayDirectory } from '../../../../hooks/useMaps';
 import { Loader2, X, PanelRightOpen } from "lucide-react";
 import HogSurveyUploadModal from '../../../../components/HogSurveyUploadModal';
 import useMapFilters from './useMapFilters';
@@ -75,6 +75,7 @@ const AgriMapPage = () => {
         unreportedBarangays,
         matchingBarangays,
         filteredTotals,
+        reconciliation,
         totalPigs,
         isMapDataUpdating,
     } = useMapInsights({
@@ -86,6 +87,15 @@ const AgriMapPage = () => {
         compareSurveyFetching,
         filters,
     });
+
+    const selectedBarangayObj = filters.selectedBarangay
+        ? (map || []).find(b => b.name.toLowerCase() === filters.selectedBarangay.toLowerCase())
+        : null;
+    const {
+        data: barangayDirectory,
+        isLoading: directoryLoading,
+        isError: directoryError,
+    } = useGetBarangayDirectory(selectedBarangayObj?.id, filters.selectedYear, filters.selectedQuarter);
 
     const selectedRecord = filters.selectedBarangay
         ? (survey || []).find(row => row.barangay.toLowerCase() === filters.selectedBarangay.toLowerCase())
@@ -118,6 +128,10 @@ const AgriMapPage = () => {
             unreportedBarangays={unreportedBarangays}
             matchingBarangays={matchingBarangays}
             filteredTotals={filteredTotals}
+            reconciliation={reconciliation}
+            directory={barangayDirectory}
+            directoryLoading={directoryLoading}
+            directoryError={directoryError}
             transportVolume={transportVolume || []}
         />
     );

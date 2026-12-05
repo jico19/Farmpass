@@ -50,6 +50,19 @@ export const useGetTransportVolume = (year, quarter) => {
     })
 }
 
+export const useGetBarangayDirectory = (barangayId, year, quarter) => {
+    return useQuery({
+        queryKey: ['barangay-directory', barangayId, year, quarter],
+        queryFn: async () => {
+            const params = year && quarter ? { year, quarter } : {};
+            const res = await api.get(`/barangay/${barangayId}/directory/`, { params });
+            return res.data;
+        },
+        enabled: Boolean(barangayId),
+        staleTime: 1000 * 60 * 5,
+    })
+}
+
 export const useGetCheckpoints = () => {
     return useQuery({
         queryKey: ['checkpoints'],
@@ -99,6 +112,7 @@ export const useUploadHogSurvey = () => {
             queryClient.invalidateQueries({ queryKey: ['agri_metrics'] });
             queryClient.invalidateQueries({ queryKey: ['dashboard_insights'] });
             queryClient.invalidateQueries({ queryKey: ['farmer-roster'] });
+            queryClient.invalidateQueries({ queryKey: ['barangay-directory'] });
             queryClient.invalidateQueries({ queryKey: ['barangay-hog-surveys'] });
             queryClient.invalidateQueries({ queryKey: ['barangay-surveys-recent'] });
         },

@@ -5,8 +5,51 @@ import { getPolygonBoundsAndCenter } from './mapBounds';
 import { computeGrowthTier, LAYER_FEATURE_PROP } from './mapTiers';
 
 /**
- * Renders barangay choropleth polygons, centroid labels, and hover/click interactions.
+ * Renders barangay choropleth polygons (2D fill or 3D extrusion), centroid labels, and hover/click interactions.
  */
+
+const getColorExpression = (activeMapLayer, isCompareMode) => {
+    if (activeMapLayer === 'growth' && isCompareMode) {
+        return [
+            'match',
+            ['get', 'growthTier'],
+            'no_data', '#e2e8f0',
+            'growth_high', '#059669', // Deep Emerald
+            'growth_mod', '#34d399',  // Mint Green
+            'stable', '#94a3b8',      // Slate Grey
+            'drop_mod', '#fb7185',    // Soft Coral
+            'drop_high', '#e11d48',   // Deep Crimson
+            '#94a3b8',
+        ];
+    }
+    if (activeMapLayer === 'transport') {
+        return [
+            'match',
+            ['get', 'transportLevel'],
+            'Congested', '#075985', // Deep sky
+            'Heavy', '#3b82f6',     // Blue
+            'Moderate', '#06b6d4',  // Cyan
+            'Light', '#10b981',     // Green
+            '#cbd5e1',              // None / Stable
+        ];
+    }
+    return [
+        'match',
+        ['get', 'density'],
+        'Low', '#22c55e',       // Green
+        'Medium', '#eab308',    // Amber
+        'High', '#f97316',      // Orange
+        'Very High', '#dc2626', // Crimson Red
+        'No data', '#e2e8f0',
+        '#94a3b8',              // Slate / None
+    ];
+};
+
+const getHeightProp = (activeMapLayer, isCompareMode) => {
+    if (activeMapLayer === 'growth' && isCompareMode) return 'growthHeight';
+    if (activeMapLayer === 'transport') return 'transportHeight';
+    return 'densityHeight';
+};
 
 const MapDataHandler = ({ 
     mapData, 
@@ -18,7 +61,8 @@ const MapDataHandler = ({
     compareSurveyData = [],
     unavailable = false,
     activeMapLayer = 'density', // 'density' | 'transport' | 'growth'
-    transportVolumeData = []
+    transportVolumeData = [],
+    is3D = false,
 }) => {
     const { map, isLoaded } = useMap();
 
@@ -110,6 +154,20 @@ const MapDataHandler = ({
                 const diff = surveyRecord.has_observations && compareRecord.has_observations ? totalPigs - compareTotalPigs : null;
                 const growthTier = computeGrowthTier(diff);
 
+                const densityHeight = totalPigs > 0 ? Math.min(1800, Math.round(40 + Math.sqrt(totalPigs) * 32)) : 0;
+                const transportHeight = transportedPigs > 0 ? Math.min(1800, Math.round(40 + Math.sqrt(transportedPigs) * 60)) : 0;
+                const growthHeight = diff !== null && diff !== 0 ? Math.min(1800, Math.round(40 + Math.sqrt(Math.abs(diff)) * 55)) : 0;
+                const hasObservations = Boolean(surveyRecord.has_observations);
+                const reconciliationStatus = transportedPigs <= 0
+                    ? 'no_outflows'
+                    : (!hasObservations || totalPigs <= 0)
+                        ? 'unreported_outflow'
+                        : transportedPigs > totalPigs
+                            ? 'exceeds_stock'
+                            : (transportedPigs / totalPigs) >= 0.5
+                                ? 'high_drawdown'
+                                : 'aligned';
+
                 return {
                     type: 'Feature',
                     id: item.id,
@@ -126,6 +184,10 @@ const MapDataHandler = ({
                         growthTier,
                         diffPigs: diff,
                         hasComparison: diff !== null,
+                        densityHeight,
+                        transportHeight,
+                        growthHeight,
+                        reconciliationStatus,
                     },
                     geometry: {
                         type: 'Polygon',
@@ -143,7 +205,7 @@ const MapDataHandler = ({
                 generateId: false
             });
 
-            // Base Fill Layer
+            // Base Fill Layer (2D)
             map.addLayer({
                 id: 'fields-fill',
                 type: 'fill',
@@ -157,16 +219,26 @@ const MapDataHandler = ({
                         0.75, 
                         0.48  
                     ],
-                    'fill-color': [
-                        'match',
-                        ['get', 'density'],
-                        'Low', '#22c55e',       // Green
-                        'Medium', '#eab308',    // Amber
-                        'High', '#f97316',      // Orange
-                        'Very High', '#dc2626', // Crimson Red
-                        'No data', '#e2e8f0',
-                        '#94a3b8'               // Slate / None
-                    ]
+                    'fill-color': getColorExpression('density', false),
+                }
+            });
+
+            // 3D Extrusion Layer (placed before labels)
+            map.addLayer({
+                id: 'fields-extrusion',
+                type: 'fill-extrusion',
+                source: sourceId,
+                layout: {
+                    visibility: 'none',
+                },
+                paint: {
+                    'fill-extrusion-color': getColorExpression('density', false),
+                    'fill-extrusion-color-transition': { duration: 250, delay: 0 },
+                    'fill-extrusion-height': ['get', 'densityHeight'],
+                    'fill-extrusion-height-transition': { duration: 300, delay: 0 },
+                    'fill-extrusion-base': 0,
+                    'fill-extrusion-opacity': 0.88,
+                    'fill-extrusion-vertical-gradient': true,
                 }
             });
 
@@ -248,41 +320,26 @@ const MapDataHandler = ({
     useEffect(() => {
         if (!map || !isLoaded || !map.getLayer('fields-fill')) return;
 
-        if (activeMapLayer === 'growth' && isCompareMode) {
-            map.setPaintProperty('fields-fill', 'fill-color', [
-                'match',
-                ['get', 'growthTier'],
-                'no_data', '#e2e8f0',
-                'growth_high', '#059669', // Deep Emerald
-                'growth_mod', '#34d399',  // Mint Green
-                'stable', '#94a3b8',      // Slate Grey
-                'drop_mod', '#fb7185',    // Soft Coral
-                'drop_high', '#e11d48',   // Deep Crimson
-                '#94a3b8'
-            ]);
-        } else if (activeMapLayer === 'transport') {
-            map.setPaintProperty('fields-fill', 'fill-color', [
-                'match',
-                ['get', 'transportLevel'],
-                'Congested', '#075985', // Deep sky
-                'Heavy', '#3b82f6',     // Blue
-                'Moderate', '#06b6d4',  // Cyan
-                'Light', '#10b981',     // Green
-                '#cbd5e1'               // None / Stable
-            ]);
-        } else {
-            map.setPaintProperty('fields-fill', 'fill-color', [
-                'match',
-                ['get', 'density'],
-                'Low', '#22c55e',
-                'Medium', '#eab308',
-                'High', '#f97316',
-                'Very High', '#dc2626',
-                'No data', '#e2e8f0',
-                '#94a3b8'
-            ]);
+        const colorExpr = getColorExpression(activeMapLayer, isCompareMode);
+        map.setPaintProperty('fields-fill', 'fill-color', colorExpr);
+        if (map.getLayer('fields-extrusion')) {
+            const hasSelection = Boolean(selectedBarangay);
+            map.setPaintProperty(
+                'fields-extrusion',
+                'fill-extrusion-color',
+                hasSelection
+                    ? [
+                        'case',
+                        ['boolean', ['feature-state', 'selected'], false],
+                        colorExpr,
+                        ['boolean', ['feature-state', 'hover'], false],
+                        colorExpr,
+                        '#e2e8f0',
+                    ]
+                    : colorExpr
+            );
         }
-    }, [map, isLoaded, activeMapLayer, isCompareMode, mapData, surveyData, compareSurveyData, transportVolumeData]);
+    }, [map, isLoaded, activeMapLayer, isCompareMode, selectedBarangay, mapData, surveyData, compareSurveyData, transportVolumeData]);
 
     // Dim non-matching barangays across all layers while keeping geographic outlines
     useEffect(() => {
@@ -303,6 +360,42 @@ const MapDataHandler = ({
             ['case', isMatch, 0.54, 0.08],
         ]);
 
+        if (map.getLayer('fields-extrusion')) {
+            const heightProp = getHeightProp(activeMapLayer, isCompareMode);
+            const baseHeight = ['get', heightProp];
+            const hasSelection = Boolean(selectedBarangay);
+            const lift = [
+                'case',
+                ['boolean', ['feature-state', 'selected'], false],
+                140,
+                ['boolean', ['feature-state', 'hover'], false],
+                90,
+                0,
+            ];
+            const matchedHeight = hasSelection
+                ? [
+                    'case',
+                    ['boolean', ['feature-state', 'selected'], false],
+                    ['case', ['>', baseHeight, 0], ['+', baseHeight, 140], 35],
+                    ['boolean', ['feature-state', 'hover'], false],
+                    ['case', ['>', baseHeight, 0], ['+', ['*', baseHeight, 0.45], 60], 0],
+                    ['*', baseHeight, 0.22],
+                ]
+                : [
+                    'case',
+                    ['>', baseHeight, 0],
+                    ['+', baseHeight, lift],
+                    ['case', ['boolean', ['feature-state', 'selected'], false], 35, 0],
+                ];
+
+            map.setPaintProperty('fields-extrusion', 'fill-extrusion-height', [
+                'case',
+                isMatch,
+                matchedHeight,
+                0,
+            ]);
+        }
+
         if (map.getLayer('fields-outline')) {
             map.setPaintProperty('fields-outline', 'line-opacity', [
                 'case',
@@ -311,14 +404,25 @@ const MapDataHandler = ({
                 ['case', isMatch, 0.9, 0.28],
             ]);
         }
-    }, [map, isLoaded, activeFilters, activeMapLayer]);
+    }, [map, isLoaded, activeFilters, activeMapLayer, isCompareMode, selectedBarangay]);
 
     useEffect(() => {
         if (!map || !isLoaded) return;
-        for (const layer of ['fields-fill', 'fields-outline', 'fields-labels']) {
-            if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', unavailable ? 'none' : 'visible');
+        const show2D = !unavailable && !is3D;
+        const show3D = !unavailable && is3D;
+        if (map.getLayer('fields-fill')) {
+            map.setLayoutProperty('fields-fill', 'visibility', show2D ? 'visible' : 'none');
         }
-    }, [map, isLoaded, unavailable, mapData, surveyData]);
+        if (map.getLayer('fields-extrusion')) {
+            map.setLayoutProperty('fields-extrusion', 'visibility', show3D ? 'visible' : 'none');
+        }
+        if (map.getLayer('fields-outline')) {
+            map.setLayoutProperty('fields-outline', 'visibility', show2D ? 'visible' : 'none');
+        }
+        if (map.getLayer('fields-labels')) {
+            map.setLayoutProperty('fields-labels', 'visibility', unavailable ? 'none' : 'visible');
+        }
+    }, [map, isLoaded, unavailable, is3D, mapData, surveyData]);
 
     // --- 4. MAP INTERACTION EVENTS (SYNCHRONOUS REF TRACKING) ---
     useEffect(() => {
@@ -363,6 +467,7 @@ const MapDataHandler = ({
                     diffPigs: Number(feature.properties.diffPigs || 0),
                     hasComparison: feature.properties.hasComparison,
                     transportedPigs: Number(feature.properties.transportedPigs || 0),
+                    reconciliationStatus: feature.properties.reconciliationStatus,
                     x: Math.min(Math.max(120, e.point.x), maxX),
                     y: Math.max(minY, e.point.y),
                 });
@@ -441,9 +546,12 @@ const MapDataHandler = ({
             canvas.addEventListener('mouseleave', onCanvasMouseLeave);
         }
 
-        map.on('mousemove', 'fields-fill', onMouseMove);
-        map.on('mouseleave', 'fields-fill', onMouseLeave);
-        map.on('click', 'fields-fill', onClick);
+        const interactiveLayers = ['fields-fill', 'fields-extrusion'];
+        for (const layerId of interactiveLayers) {
+            map.on('mousemove', layerId, onMouseMove);
+            map.on('mouseleave', layerId, onMouseLeave);
+            map.on('click', layerId, onClick);
+        }
         map.on('click', onMapClick);
 
         return () => {
@@ -452,9 +560,11 @@ const MapDataHandler = ({
             if (canvas) {
                 canvas.removeEventListener('mouseleave', onCanvasMouseLeave);
             }
-            map.off('mousemove', 'fields-fill', onMouseMove);
-            map.off('mouseleave', 'fields-fill', onMouseLeave);
-            map.off('click', 'fields-fill', onClick);
+            for (const layerId of interactiveLayers) {
+                map.off('mousemove', layerId, onMouseMove);
+                map.off('mouseleave', layerId, onMouseLeave);
+                map.off('click', layerId, onClick);
+            }
             map.off('click', onMapClick);
         };
     }, [map, isLoaded, setSelectedBarangay, mapData]);
@@ -487,10 +597,17 @@ const MapDataHandler = ({
                                     ? <span className={hoveredFeature.diffPigs > 0 ? 'text-green-700' : hoveredFeature.diffPigs < 0 ? 'text-red-700' : 'text-stone-600'}>{hoveredFeature.diffPigs > 0 ? '+' : ''}{hoveredFeature.diffPigs.toLocaleString()} pigs</span>
                                     : 'No comparison data')
                                 : activeMapLayer === 'transport'
-                                    ? <span className="text-sky-700">{hoveredFeature.transportedPigs.toLocaleString()} shipped</span>
+                                    ? <>
+                                        <span className="text-sky-700">{hoveredFeature.transportedPigs.toLocaleString()} shipped</span>
+                                        {hoveredFeature.reconciliationStatus === 'exceeds_stock' && <span className="text-red-700"> · Exceeds census</span>}
+                                        {hoveredFeature.reconciliationStatus === 'unreported_outflow' && <span className="text-amber-700"> · Unreported</span>}
+                                    </>
                                     : (hoveredFeature.density === 'No data'
-                                        ? 'No observations'
-                                        : <><span className="text-green-700">{hoveredFeature.totalPigs.toLocaleString()} pigs</span> · {hoveredFeature.density === 'None' ? 'Zero' : hoveredFeature.density}</>)
+                                        ? <>No observations{hoveredFeature.reconciliationStatus === 'unreported_outflow' && <span className="text-amber-700"> · {hoveredFeature.transportedPigs.toLocaleString()} shipped</span>}</>
+                                        : <>
+                                            <span className="text-green-700">{hoveredFeature.totalPigs.toLocaleString()} pigs</span> · {hoveredFeature.density === 'None' ? 'Zero' : hoveredFeature.density}
+                                            {hoveredFeature.reconciliationStatus === 'exceeds_stock' && <span className="text-red-700"> · Exceeds census</span>}
+                                        </>)
                             }
                         </p>
                     </div>

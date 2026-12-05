@@ -1,7 +1,15 @@
 import Skeleton from 'react-loading-skeleton';
-import { useRef } from "react";
-import { ArrowLeft, ArrowUpRight, Truck, Filter } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowLeft, ArrowUpRight, Truck, Filter, AlertTriangle, CheckCircle2, Users, UserCheck, Phone, Search } from "lucide-react";
 import { LAYER_TIERS } from './mapTiers';
+
+const RECON_BADGE = {
+    exceeds_stock: { label: 'Exceeds census', cls: 'border-red-200 bg-red-50 text-red-700' },
+    unreported_outflow: { label: 'Unreported origin', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+    high_drawdown: { label: 'High drawdown', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+    aligned: { label: 'Aligned', cls: 'border-green-200 bg-green-50 text-green-700' },
+    no_outflows: { label: 'No outflows', cls: 'border-stone-200 bg-white text-stone-600' },
+};
 
 const PERIOD_LABELS = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
 
@@ -26,6 +34,216 @@ const HERD_GROUPS = [
     },
 ];
 
+const VERIFICATION_BADGE = {
+    VERIFIED: { label: 'Verified', cls: 'border-green-200 bg-green-50 text-green-700' },
+    PENDING_REVIEW: { label: 'Pending', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+    REJECTED: { label: 'Rejected', cls: 'border-red-200 bg-red-50 text-red-700' },
+    UNVERIFIED: { label: 'Unverified', cls: 'border-stone-200 bg-stone-50 text-stone-600' },
+};
+
+function BarangayDirectorySection({ directory, isLoading, isError, periodLabel }) {
+    const [activeTab, setActiveTab] = useState('surveyed');
+    const [searchQuery, setSearchQuery] = useState('');
+
+    if (isLoading) {
+        return (
+            <div aria-busy="true" className="space-y-3 border-t border-stone-200 pt-4">
+                <Skeleton width={140} height={14} />
+                <Skeleton height={52} borderRadius={10} />
+                <Skeleton width={150} height={14} />
+                <Skeleton height={84} borderRadius={10} />
+            </div>
+        );
+    }
+
+    if (isError) {
+        return (
+            <div role="alert" className="border-t border-stone-200 pt-4 text-xs text-red-700">
+                Could not load barangay staff and farmers directory.
+            </div>
+        );
+    }
+
+    if (!directory) return null;
+
+    const staff = directory.barangay_staff || [];
+    const surveyed = directory.surveyed_raisers || [];
+    const registered = directory.registered_farmers || [];
+    const activeList = activeTab === 'surveyed' ? surveyed : registered;
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const filteredList = normalizedQuery
+        ? activeList.filter(item => {
+            const name = (activeTab === 'surveyed' ? item.farmer_name : item.full_name) || '';
+            const phone = (activeTab === 'surveyed' ? item.contact_number : item.phone_no) || '';
+            return name.toLowerCase().includes(normalizedQuery) || phone.toLowerCase().includes(normalizedQuery);
+        })
+        : activeList;
+
+    return (
+        <div className="space-y-4 border-t border-stone-200 pt-4">
+            {/* Barangay Staff (Hog Survey / CIS Officials) */}
+            <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-600">
+                        <UserCheck size={14} aria-hidden="true" className="text-green-700" />
+                        Barangay staff
+                    </h3>
+                    <span className="text-[11px] font-semibold tabular-nums text-stone-500">
+                        {staff.length} assigned
+                    </span>
+                </div>
+
+                {staff.length === 0 ? (
+                    <p className="rounded-xl border border-stone-200 bg-stone-50/70 p-3 text-xs text-stone-600">
+                        No barangay official account assigned yet for this area.
+                    </p>
+                ) : (
+                    <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">
+                        {staff.map(member => (
+                            <li key={member.id} className="space-y-1 p-3">
+                                <p className="text-xs font-bold text-stone-800">{member.full_name}</p>
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-600">
+                                    {member.phone_no && (
+                                        <a
+                                            href={`tel:${member.phone_no}`}
+                                            className="inline-flex items-center gap-1 font-medium text-green-700 hover:underline focus-visible:outline-2 focus-visible:outline-green-700"
+                                        >
+                                            <Phone size={11} aria-hidden="true" />
+                                            <span className="tabular-nums">{member.phone_no}</span>
+                                        </a>
+                                    )}
+                                    {member.email && (
+                                        <span className="truncate text-stone-500">{member.email}</span>
+                                    )}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+
+            {/* Farmers & Hog Raisers */}
+            <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-600">
+                        <Users size={14} aria-hidden="true" className="text-green-700" />
+                        Farmers &amp; hog raisers
+                    </h3>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-stone-100 p-1" role="tablist" aria-label="Farmer list view">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'surveyed'}
+                        onClick={() => { setActiveTab('surveyed'); setSearchQuery(''); }}
+                        className={`min-h-8 rounded-md px-2 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
+                            activeTab === 'surveyed'
+                                ? 'bg-white text-green-700 shadow-xs'
+                                : 'text-stone-600 hover:text-stone-800'
+                        }`}
+                    >
+                        Surveyed ({surveyed.length})
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'registered'}
+                        onClick={() => { setActiveTab('registered'); setSearchQuery(''); }}
+                        className={`min-h-8 rounded-md px-2 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
+                            activeTab === 'registered'
+                                ? 'bg-white text-green-700 shadow-xs'
+                                : 'text-stone-600 hover:text-stone-800'
+                        }`}
+                    >
+                        Registered ({registered.length})
+                    </button>
+                </div>
+
+                {activeList.length > 5 && (
+                    <div className="relative">
+                        <Search size={13} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 text-stone-400" />
+                        <input
+                            type="search"
+                            value={searchQuery}
+                            onChange={e => setSearchQuery(e.target.value)}
+                            placeholder={activeTab === 'surveyed' ? 'Filter surveyed raisers…' : 'Filter registered farmers…'}
+                            aria-label="Filter farmers in this barangay"
+                            className="w-full rounded-lg border border-stone-200 bg-white py-1.5 pr-3 pl-8 text-xs text-stone-800 placeholder:text-stone-400 focus:border-green-700 focus-visible:outline-2 focus-visible:outline-green-700"
+                        />
+                    </div>
+                )}
+
+                {filteredList.length === 0 ? (
+                    <p className="rounded-xl border border-stone-200 bg-stone-50/70 p-3 text-xs text-stone-600">
+                        {normalizedQuery
+                            ? 'No matching farmers found.'
+                            : activeTab === 'surveyed'
+                                ? `No hog raisers surveyed in ${periodLabel || 'this period'}.`
+                                : 'No registered FarmPass farmer accounts in this barangay.'}
+                    </p>
+                ) : (
+                    <ul className="max-h-60 divide-y divide-stone-100 overflow-y-auto rounded-xl border border-stone-200 bg-white">
+                        {activeTab === 'surveyed' ? (
+                            filteredList.map(raiser => (
+                                <li key={raiser.id} className="flex items-start justify-between gap-2 px-3 py-2">
+                                    <div className="min-w-0">
+                                        <p className="truncate text-xs font-semibold text-stone-800">{raiser.farmer_name}</p>
+                                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-stone-500">
+                                            {raiser.contact_number ? (
+                                                <a
+                                                    href={`tel:${raiser.contact_number}`}
+                                                    className="inline-flex items-center gap-1 font-medium text-green-700 hover:underline"
+                                                >
+                                                    <Phone size={10} aria-hidden="true" />
+                                                    <span className="tabular-nums">{raiser.contact_number}</span>
+                                                </a>
+                                            ) : (
+                                                <span>No contact</span>
+                                            )}
+                                            {raiser.survey_date && <span>· {raiser.survey_date}</span>}
+                                        </div>
+                                    </div>
+                                    <span className="shrink-0 rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-stone-800">
+                                        {Number(raiser.total_pigs || 0).toLocaleString()} pigs
+                                    </span>
+                                </li>
+                            ))
+                        ) : (
+                            filteredList.map(farmer => {
+                                const badge = VERIFICATION_BADGE[farmer.verification_status] || VERIFICATION_BADGE.UNVERIFIED;
+                                return (
+                                    <li key={farmer.id} className="flex items-start justify-between gap-2 px-3 py-2">
+                                        <div className="min-w-0">
+                                            <p className="truncate text-xs font-semibold text-stone-800">{farmer.full_name}</p>
+                                            <div className="mt-0.5 text-[11px] text-stone-500">
+                                                {farmer.phone_no ? (
+                                                    <a
+                                                        href={`tel:${farmer.phone_no}`}
+                                                        className="inline-flex items-center gap-1 font-medium text-green-700 hover:underline"
+                                                    >
+                                                        <Phone size={10} aria-hidden="true" />
+                                                        <span className="tabular-nums">{farmer.phone_no}</span>
+                                                    </a>
+                                                ) : (
+                                                    <span>No contact</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-bold ${badge.cls}`}>
+                                            {badge.label}
+                                        </span>
+                                    </li>
+                                );
+                            })
+                        )}
+                    </ul>
+                )}
+            </div>
+        </div>
+    );
+}
+
 const CensusStatusPanel = ({
     filters, totalPigs, operationalTakeaway, secondaryTakeaway, comparisonStats,
     survey = [], transportVolume = [], isMapDataUpdating = false,
@@ -33,7 +251,8 @@ const CensusStatusPanel = ({
     comparisonLoading = false, comparisonPlaceholder = false, comparisonError = false,
     transportLoading = false, transportError = false,
     compareSurvey = [], topHotspots = [], topOutflows = [], topShifts = [], unreportedBarangays = [],
-    matchingBarangays = [], filteredTotals = null,
+    matchingBarangays = [], filteredTotals = null, reconciliation = null,
+    directory = null, directoryLoading = false, directoryError = false,
 }) => {
     const { isCompareMode, selectedYear, selectedQuarter, baselineYear, selectedBarangay, setSelectedBarangay, activeMapLayer, isTierFiltered, resetTierFilters } = filters;
     const headingRef = useRef(null);
@@ -222,13 +441,113 @@ const CensusStatusPanel = ({
                         <p className="font-semibold text-stone-800">Census could not be loaded</p>
                         <p className="mt-1 text-stone-600">Refresh the page to try again.</p>
                     </div>
-                ) : !hasObservations ? (
-                    <div className="space-y-1.5 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 leading-relaxed">
-                        <p className="font-semibold text-stone-800">No census observations for this period</p>
-                        <p className="text-stone-600">Try another year or quarter. Missing observations do not mean zero pigs.</p>
-                    </div>
                 ) : (
                     <>
+                        {reconciliation && !transportLoading && !transportError && (
+                            (() => {
+                                const target = selectedBarangay ? reconciliation.selected : null;
+                                const surveyed = selectedBarangay ? (target?.totalPigs ?? 0) : reconciliation.totalSurveyed;
+                                const shipped = selectedBarangay ? (target?.transportedPigs ?? 0) : reconciliation.totalOutflows;
+                                const pct = selectedBarangay ? target?.outflowRate : reconciliation.municipalOutflowPct;
+                                const flagged = reconciliation.flaggedBarangays || [];
+                                const statusKey = selectedBarangay
+                                    ? (target?.reconciliationStatus || 'no_outflows')
+                                    : (flagged.some(f => f.reconciliationStatus === 'exceeds_stock')
+                                        ? 'exceeds_stock'
+                                        : flagged.some(f => f.reconciliationStatus === 'unreported_outflow')
+                                            ? 'unreported_outflow'
+                                            : flagged.length > 0
+                                                ? 'high_drawdown'
+                                                : shipped > 0 ? 'aligned' : 'no_outflows');
+                                const badge = RECON_BADGE[statusKey] || RECON_BADGE.no_outflows;
+                                const isAlert = statusKey === 'exceeds_stock' || statusKey === 'unreported_outflow';
+
+                                return (
+                                    <div className={`space-y-2.5 rounded-xl border p-3.5 ${isAlert ? 'border-amber-200 bg-amber-50/40' : 'border-stone-200 bg-stone-50/70'}`}>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-600">
+                                                {isAlert
+                                                    ? <AlertTriangle size={13} aria-hidden="true" className="text-amber-700" />
+                                                    : <CheckCircle2 size={13} aria-hidden="true" className="text-green-700" />}
+                                                Census vs. Outflows
+                                            </h3>
+                                            <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>
+                                                {selectedBarangay || !flagged.length ? badge.label : `${flagged.length} flagged`}
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-2">
+                                            <div className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5">
+                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">Surveyed</p>
+                                                <p className="mt-0.5 text-sm font-black tabular-nums text-stone-800">{Number(surveyed).toLocaleString()}</p>
+                                            </div>
+                                            <div className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5">
+                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">Released</p>
+                                                <p className="mt-0.5 text-sm font-black tabular-nums text-sky-800">{Number(shipped).toLocaleString()}</p>
+                                            </div>
+                                            <div className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5">
+                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">Outflow %</p>
+                                                <p className="mt-0.5 text-sm font-black tabular-nums text-stone-800">
+                                                    {pct != null ? `${pct.toFixed(1)}%` : '—'}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {selectedBarangay ? (
+                                            statusKey === 'exceeds_stock' ? (
+                                                <p className="text-xs leading-relaxed text-red-700">
+                                                    Released outflows ({shipped.toLocaleString()} pigs) exceed surveyed stock ({surveyed.toLocaleString()} pigs) by {(shipped - surveyed).toLocaleString()} — verify latest barangay survey.
+                                                </p>
+                                            ) : statusKey === 'unreported_outflow' ? (
+                                                <p className="text-xs leading-relaxed text-amber-800">
+                                                    {shipped.toLocaleString()} pigs shipped via released permits, but this barangay has no surveyed stock recorded for this period.
+                                                </p>
+                                            ) : statusKey === 'high_drawdown' ? (
+                                                <p className="text-xs leading-relaxed text-amber-800">
+                                                    High outflow drawdown ({pct?.toFixed(1)}% of surveyed stock shipped this quarter).
+                                                </p>
+                                            ) : null
+                                        ) : flagged.length > 0 && (
+                                            <div className="space-y-1 pt-0.5">
+                                                <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Discrepancies to review</p>
+                                                <ul className="max-h-36 divide-y divide-stone-100 overflow-y-auto rounded-lg border border-stone-200 bg-white p-1">
+                                                    {flagged.map(item => {
+                                                        const itemBadge = RECON_BADGE[item.reconciliationStatus] || RECON_BADGE.high_drawdown;
+                                                        return (
+                                                            <li key={item.name}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => selectAndFocus(item.name)}
+                                                                    className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-amber-50/70 focus-visible:outline-2 focus-visible:outline-green-700"
+                                                                >
+                                                                    <span className="min-w-0 truncate text-xs font-semibold text-stone-800">{item.name}</span>
+                                                                    <span className="flex shrink-0 items-center gap-1.5">
+                                                                        <span className="text-[11px] font-semibold tabular-nums text-stone-600">
+                                                                            {item.transportedPigs.toLocaleString()}/{item.hasObservations ? item.totalPigs.toLocaleString() : '0'}
+                                                                        </span>
+                                                                        <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${itemBadge.cls}`}>
+                                                                            {itemBadge.label}
+                                                                        </span>
+                                                                    </span>
+                                                                </button>
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ul>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })()
+                        )}
+
+                        {!hasObservations ? (
+                            <div className="space-y-1.5 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 leading-relaxed">
+                                <p className="font-semibold text-stone-800">No census observations for this period</p>
+                                <p className="text-stone-600">Try another year or quarter. Missing observations do not mean zero pigs.</p>
+                            </div>
+                        ) : (
+                            <>
                         <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
                             <div className="flex items-center justify-between gap-2">
                                 <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Recorded pigs</p>
@@ -318,6 +637,8 @@ const CensusStatusPanel = ({
                                     );
                                 })}
                             </div>
+                        )}
+                            </>
                         )}
                     </>
                 )}
@@ -464,6 +785,16 @@ const CensusStatusPanel = ({
                     </details>
                 )}
             </div>
+
+            {selectedBarangay && (
+                <BarangayDirectorySection
+                    key={`${selectedBarangay}-${selectedYear}-${selectedQuarter}`}
+                    directory={directory}
+                    isLoading={directoryLoading}
+                    isError={directoryError}
+                    periodLabel={`${PERIOD_LABELS[selectedQuarter] || ''} ${selectedYear || ''}`.trim()}
+                />
+            )}
 
             {selectedBarangay && activeMapLayer !== 'transport' && (
                 <div className="space-y-2 border-t border-stone-200 pt-4">

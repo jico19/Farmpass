@@ -2,6 +2,33 @@ import { computeGrowthTier } from "./mapTiers";
 
 const PERIOD_LABELS = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
 
+const SEVERITY_ORDER = {
+    exceeds_stock: 0,
+    unreported_outflow: 1,
+    high_drawdown: 2,
+    aligned: 3,
+    no_outflows: 4,
+};
+
+function computeReconciliation(hasObservations, totalPigs, transportedPigs) {
+    const outflows = Number(transportedPigs || 0);
+    const pigs = Number(totalPigs || 0);
+    if (outflows <= 0) {
+        return { status: 'no_outflows', outflowRate: pigs > 0 ? 0 : null };
+    }
+    if (!hasObservations || pigs <= 0) {
+        return { status: 'unreported_outflow', outflowRate: null };
+    }
+    const outflowRate = (outflows / pigs) * 100;
+    if (outflows > pigs) {
+        return { status: 'exceeds_stock', outflowRate };
+    }
+    if (outflowRate >= 50) {
+        return { status: 'high_drawdown', outflowRate };
+    }
+    return { status: 'aligned', outflowRate };
+}
+
 const useMapInsights = ({
     map = [],
     survey = [],
@@ -119,19 +146,42 @@ const useMapInsights = ({
         const diff = s.has_observations && c.has_observations ? total - Number(c.total_pigs || 0) : null;
         const growthTier = computeGrowthTier(diff);
         const tierKey = activeMapLayer === 'transport' ? transportLevel : activeMapLayer === 'growth' ? growthTier : density;
+        const hasObservations = Boolean(s.has_observations);
+        const recon = computeReconciliation(hasObservations, total, transported);
 
         return {
             name: item.name,
             tierKey,
             density,
             totalPigs: total,
-            hasObservations: Boolean(s.has_observations),
+            hasObservations,
             transportedPigs: transported,
             transportLevel,
             diff,
             growthTier,
+            reconciliationStatus: recon.status,
+            outflowRate: recon.outflowRate,
         };
     });
+
+    const totalOutflows = allBarangayItems.reduce((sum, item) => sum + item.transportedPigs, 0);
+    const flaggedBarangays = allBarangayItems
+        .filter(item => ['exceeds_stock', 'unreported_outflow', 'high_drawdown'].includes(item.reconciliationStatus))
+        .sort((a, b) =>
+            (SEVERITY_ORDER[a.reconciliationStatus] - SEVERITY_ORDER[b.reconciliationStatus])
+            || (b.transportedPigs - a.transportedPigs)
+            || a.name.localeCompare(b.name)
+        );
+    const selectedRecon = selectedBarangay
+        ? allBarangayItems.find(item => item.name.toLowerCase() === selectedBarangay.toLowerCase()) || null
+        : null;
+    const reconciliation = {
+        totalSurveyed: totalPigs,
+        totalOutflows,
+        municipalOutflowPct: totalPigs > 0 ? (totalOutflows / totalPigs) * 100 : null,
+        flaggedBarangays,
+        selected: selectedRecon,
+    };
 
     const matchingBarangays = allBarangayItems
         .filter(item => {
@@ -170,6 +220,7 @@ const useMapInsights = ({
         unreportedBarangays,
         matchingBarangays,
         filteredTotals,
+        reconciliation,
         isMapDataUpdating: surveyFetching || (isCompareMode && compareSurveyFetching),
     };
 };

@@ -386,36 +386,56 @@ def get_issued_permit_details(application, user):
 def deduct_hog_survey_for_application(application):
     """
     Deducts pig counts from HogSurvey for all origins of a RELEASED application.
-    Matches the specific source farmer in the barangay if registered in HogSurvey;
-    otherwise falls back to the latest survey for that barangay.
+    Matches the specific source farmer in the barangay for the permit's transport_date
+    quarter/year if registered in HogSurvey; otherwise falls back to the latest survey
+    for that barangay in the same quarter/year.
     Clamps counts to 0 and does not invent fake records.
     """
     from apps.maps.models import HogSurvey
 
-    current_year = timezone.localtime().year
+    target_date = application.transport_date or timezone.localdate()
+    target_year = target_date.year
+    target_quarter = (target_date.month - 1) // 3 + 1
 
     with transaction.atomic():
         for origin in application.origins.all():
             target_survey = None
-            # 1. Try to find survey record matching the source farmer name in this barangay
-            if origin.source_farmer_name:
+            farmer_name = (origin.source_farmer_name or "").strip()
+
+            # 1. Try matching the specific source farmer in the same quarter, then same year
+            if farmer_name:
                 target_survey = HogSurvey.objects.select_for_update().filter(
                     barangay=origin.barangay,
-                    survey_date__year=current_year,
-                    farmer_name__iexact=origin.source_farmer_name.strip()
-                ).order_by('-survey_date').first()
+                    survey_date__year=target_year,
+                    survey_date__quarter=target_quarter,
+                    farmer_name__iexact=farmer_name,
+                ).order_by('-survey_date', '-pk').first()
 
-            # 2. Fallback to latest survey for the barangay
+                if not target_survey:
+                    target_survey = HogSurvey.objects.select_for_update().filter(
+                        barangay=origin.barangay,
+                        survey_date__year=target_year,
+                        farmer_name__iexact=farmer_name,
+                    ).order_by('-survey_date', '-pk').first()
+
+            # 2. Fallback to latest survey for the barangay in the same quarter, then same year
             if not target_survey:
                 target_survey = HogSurvey.objects.select_for_update().filter(
                     barangay=origin.barangay,
-                    survey_date__year=current_year
-                ).order_by('-survey_date').first()
+                    survey_date__year=target_year,
+                    survey_date__quarter=target_quarter,
+                ).order_by('-survey_date', '-pk').first()
+
+            if not target_survey:
+                target_survey = HogSurvey.objects.select_for_update().filter(
+                    barangay=origin.barangay,
+                    survey_date__year=target_year,
+                ).order_by('-survey_date', '-pk').first()
 
             if not target_survey:
                 logger.warning(
                     f"deduct_hog_survey: No survey record found for barangay '{origin.barangay.name}' "
-                    f"in {current_year}. Skipping deduction for origin #{origin.pk}."
+                    f"in {target_year} Q{target_quarter}. Skipping deduction for origin #{origin.pk}."
                 )
                 continue
 
