@@ -13,6 +13,8 @@ import hashlib
 import io
 import os
 import random
+import re
+import unicodedata
 import uuid
 import datetime
 from datetime import timedelta
@@ -375,12 +377,52 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
         get_or_create_user("inspector_juan", "Inspector", "Juan", "Luna", None, "3003", False),
     ]
 
-    # Barangay Officials
+    # Barangay Officials — preserve the 3 named demo accounts, then ensure
+    # every remaining barangay in Sariaya has its own dedicated Barangay Officer.
+    BARANGAY_OFFICER_NAMES = [
+        ("Arturo", "Mendoza"), ("Leticia", "Bautista"), ("Danilo", "Aquino"), ("Teresita", "Soriano"),
+        ("Ramon", "Navarro"), ("Rowena", "Salazar"), ("Arnel", "Pascual"), ("Jocelyn", "Ramos"),
+        ("Wilfredo", "Gomez"), ("Corazon", "Ocampo"), ("Edgardo", "Villanueva"), ("Marilyn", "De Leon"),
+        ("Reynaldo", "Pineda"), ("Evelyn", "Rosales"), ("Ferdinand", "Tolentino"), ("Ligaya", "Dizon"),
+        ("Eduardo", "Mercado"), ("Myrna", "Aguilar"), ("Rolando", "Magno"), ("Remedios", "Corpuz"),
+        ("Virgilio", "Padilla"), ("Estrella", "Cabrera"), ("Marcelino", "Manalo"), ("Aurora", "Galvez"),
+        ("Crisanto", "Marquez"), ("Gloria", "Del Rosario"), ("Domingo", "Enriquez"), ("Imelda", "Fajardo"),
+        ("Nicanor", "Bernardo"), ("Fe", "Estrada"), ("Alfredo", "Guevara"), ("Norma", "Ignacio"),
+        ("Efren", "Javier"), ("Sonia", "Lazaro"), ("Jaime", "Macaraeg"), ("Lorna", "Nolasco"),
+        ("Celso", "Panganiban"), ("Nelia", "Quinto"), ("Oscar", "Robles"), ("Vicky", "Salvador"),
+        ("Benito", "Tiongson"), ("Lydia", "Urbano"), ("Gregorio", "Valenzuela"), ("Zenaida", "Zamora"),
+    ]
+
+    def _barangay_officer_username(bg_name: str) -> str:
+        ascii_name = unicodedata.normalize("NFKD", bg_name or "").encode("ascii", "ignore").decode("ascii")
+        slug = re.sub(r"[^a-z0-9]+", "_", ascii_name.lower()).strip("_")
+        return f"brgy_{slug}"[:30]
+
     barangay_officials = [
         get_or_create_user("brgy_lutucan", "Barangay", "Ernesto", "Vega", lutucan_bg, "4001", False),
         get_or_create_user("brgy_castanas", "Barangay", "Rodrigo", "Castillo", castanas_bg, "4002", False),
         get_or_create_user("brgy_bucal", "Barangay", "Maria", "Hernandez", bucal_bg, "4003", False),
     ]
+    assigned_bg_ids = {lutucan_bg.id, castanas_bg.id, bucal_bg.id}
+    used_usernames = {"brgy_lutucan", "brgy_castanas", "brgy_bucal"}
+
+    officer_idx = 0
+    for bg in sorted(barangays, key=lambda b: b.name.lower()):
+        if bg.id in assigned_bg_ids:
+            continue
+        base_username = _barangay_officer_username(bg.name)
+        username = base_username
+        suffix = 2
+        while username in used_usernames:
+            username = f"{base_username[:27]}_{suffix}"
+            suffix += 1
+        used_usernames.add(username)
+        fname, lname = BARANGAY_OFFICER_NAMES[officer_idx % len(BARANGAY_OFFICER_NAMES)]
+        phone_suffix = f"{4004 + officer_idx:04d}"
+        barangay_officials.append(
+            get_or_create_user(username, "Barangay", fname, lname, bg, phone_suffix, False)
+        )
+        officer_idx += 1
 
     # Registered Hog Raisers / Farmers across Sariaya Barangays
     farmer_seed_data = [
@@ -513,6 +555,78 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
 
     apps_created = 0
 
+    # Build quarterly HogSurvey stock & raiser lookup so seeded permit outflows
+    # realistically correlate with each barangay's surveyed pig population.
+    from apps.maps.census import normalize as normalize_farmer_name, latest_completed_period, quarter_end
+
+    barangay_by_id = {b.id: b for b in barangays}
+    latest_raiser_survey = {}
+    for s in HogSurvey.objects.filter(survey_date__isnull=False).only(
+        "id", "barangay_id", "farmer_name", "contact_number", "survey_date", "total_pigs"
+    ):
+        q = (s.survey_date.month - 1) // 3 + 1
+        period_key = (s.survey_date.year, q)
+        identity = normalize_farmer_name(s.farmer_name) or ("unnamed", s.pk)
+        rec_key = (period_key, s.barangay_id, identity)
+        prev = latest_raiser_survey.get(rec_key)
+        if prev is None or (s.survey_date, s.pk) > (prev.survey_date, prev.pk):
+            latest_raiser_survey[rec_key] = s
+
+    quarter_stock = {}
+    quarter_farmers = {}
+    for (period_key, bg_id, _), s in latest_raiser_survey.items():
+        if s.total_pigs <= 0:
+            continue
+        quarter_stock.setdefault(period_key, {})
+        quarter_stock[period_key][bg_id] = quarter_stock[period_key].get(bg_id, 0) + int(s.total_pigs)
+        if s.farmer_name:
+            quarter_farmers.setdefault((period_key, bg_id), []).append(
+                (s.farmer_name.strip(), (s.contact_number or "").strip())
+            )
+
+    sorted_survey_periods = sorted(quarter_stock.keys())
+    released_outflows = {}  # (period_key, bg_id) -> cumulative RELEASED pigs
+
+    def _resolve_stock_period(year, quarter):
+        target = (year, quarter)
+        if target in quarter_stock:
+            return target
+        prior = [p for p in sorted_survey_periods if p <= target]
+        if prior:
+            return prior[-1]
+        return sorted_survey_periods[-1] if sorted_survey_periods else None
+
+    def _pick_correlated_barangay(year, quarter, exclude_ids=None):
+        exclude_ids = exclude_ids or set()
+        stock_period = _resolve_stock_period(year, quarter)
+        stock_map = quarter_stock.get(stock_period, {}) if stock_period else {}
+        period_key = (year, quarter)
+
+        eligible_bgs = []
+        eligible_weights = []
+        fallback_bgs = []
+        fallback_weights = []
+
+        for bg_id, stock in stock_map.items():
+            if bg_id in exclude_ids or bg_id not in barangay_by_id or stock <= 0:
+                continue
+            bg_obj = barangay_by_id[bg_id]
+            cap = max(6, int(stock * 0.42))
+            used = released_outflows.get((period_key, bg_id), 0)
+            remaining = cap - used
+            fallback_bgs.append(bg_obj)
+            fallback_weights.append(stock)
+            if remaining > 0:
+                eligible_bgs.append(bg_obj)
+                eligible_weights.append(remaining)
+
+        if eligible_bgs:
+            return random.choices(eligible_bgs, weights=eligible_weights, k=1)[0]
+        if fallback_bgs:
+            return random.choices(fallback_bgs, weights=fallback_weights, k=1)[0]
+        remaining_all = [b for b in barangays if b.id not in exclude_ids]
+        return random.choice(remaining_all or barangays)
+
     with transaction.atomic():
         for idx, created_at in enumerate(timestamps):
             farmer = random.choice(farmers)
@@ -603,19 +717,32 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                         file=doc_filename
                     )
 
-                # 2. Transport Origins & Breakdown
-                origin_bg = farmer.barangay or random.choice(barangays)
+                # 2. Transport Origins & Breakdown (correlated with quarterly HogSurvey stock)
+                t_quarter = (transport_date.month - 1) // 3 + 1
+                t_period = (transport_date.year, t_quarter)
+                stock_period = _resolve_stock_period(transport_date.year, t_quarter)
+                stock_map = quarter_stock.get(stock_period, {}) if stock_period else {}
+
+                origin_bg = _pick_correlated_barangay(transport_date.year, t_quarter)
                 num_origins = 1 if random.random() < 0.85 else 2
                 chosen_bgs = [origin_bg]
                 if num_origins > 1:
-                    other_bg = random.choice([b for b in barangays if b.id != origin_bg.id])
-                    chosen_bgs.append(other_bg)
+                    other_bg = _pick_correlated_barangay(
+                        transport_date.year, t_quarter, exclude_ids={origin_bg.id}
+                    )
+                    if other_bg.id != origin_bg.id:
+                        chosen_bgs.append(other_bg)
 
                 origins = []
                 total_swine_in_app = 0
 
                 for bg_item in chosen_bgs:
-                    batch_total = random.randint(4, 18)
+                    bg_stock = stock_map.get(bg_item.id, 0)
+                    bg_cap = max(6, int(bg_stock * 0.42)) if bg_stock > 0 else 12
+                    used_outflow = released_outflows.get((t_period, bg_item.id), 0)
+                    remaining_cap = max(4, bg_cap - used_outflow)
+
+                    batch_total = min(random.randint(4, 18), remaining_cap)
                     fattener_count = int(batch_total * random.uniform(0.60, 0.90))
                     grower_count = batch_total - fattener_count
                     bulaw_count = random.randint(0, 2) if random.random() < 0.2 else 0
@@ -628,13 +755,25 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                         fattener_count = batch_total
                         total_origin_pigs = batch_total
 
+                    if status == 'RELEASED':
+                        released_outflows[(t_period, bg_item.id)] = used_outflow + total_origin_pigs
+
                     total_swine_in_app += total_origin_pigs
+
+                    survey_raisers = quarter_farmers.get((stock_period, bg_item.id), []) if stock_period else []
+                    if survey_raisers:
+                        src_name, src_phone = random.choice(survey_raisers)
+                        source_farmer_name = src_name
+                        source_phone_no = src_phone or farmer.phone_no
+                    else:
+                        source_farmer_name = f"{farmer.get_full_name()} ({bg_item.name} Farm)"
+                        source_phone_no = farmer.phone_no
 
                     origin = TransportOrigin(
                         application=app,
                         barangay=bg_item,
-                        source_farmer_name=f"{farmer.get_full_name()} ({bg_item.name} Farm)",
-                        source_phone_no=farmer.phone_no,
+                        source_farmer_name=source_farmer_name,
+                        source_phone_no=source_phone_no,
                         number_of_pigs=total_origin_pigs,
                         fattener=fattener_count,
                         grower=grower_count,
@@ -988,6 +1127,79 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
             )
 
             apps_created += 1
+
+        # Seed 2 intentional reconciliation discrepancy cases in the latest completed quarter
+        # so MAO discrepancy alerts ("Exceeds census" & "Unreported origin") are demonstrable.
+        demo_period = latest_completed_period(HogSurvey.objects.all(), today=options.as_of)
+        if demo_period and demo_period in quarter_stock:
+            demo_year, demo_quarter = demo_period
+            demo_date = quarter_end(demo_year, demo_quarter) - timedelta(days=5)
+            demo_dt = timezone.make_aware(datetime.datetime.combine(demo_date, datetime.time(10, 0)))
+            demo_stock_map = quarter_stock[demo_period]
+
+            # Case 1: Low-stock barangay whose RELEASED outflows exceed surveyed stock
+            low_stock_candidates = sorted(
+                ((bg_id, stk) for bg_id, stk in demo_stock_map.items() if 0 < stk <= 150 and bg_id in barangay_by_id),
+                key=lambda pair: pair[1],
+            )
+            if low_stock_candidates:
+                ex_bg_id, ex_stock = low_stock_candidates[0]
+                already_shipped = released_outflows.get((demo_period, ex_bg_id), 0)
+                needed_pigs = max(10, (ex_stock + 15) - already_shipped)
+                ex_bg = barangay_by_id[ex_bg_id]
+                demo_farmer = farmers[0]
+                ex_app = PermitApplication.objects.create(
+                    farmer=demo_farmer,
+                    status=PermitApplication.Status.RELEASED,
+                    destination=DESTINATION_CATALOG[0]['name'],
+                    transport_date=demo_date,
+                    purpose="Commercial slaughter delivery (reconciliation demo: exceeds surveyed stock).",
+                    is_issued=True,
+                    is_checked=False,
+                )
+                ex_raisers = quarter_farmers.get((demo_period, ex_bg_id), [])
+                ex_src_name, ex_src_phone = ex_raisers[0] if ex_raisers else (demo_farmer.get_full_name(), demo_farmer.phone_no)
+                ex_origin = TransportOrigin(
+                    application=ex_app,
+                    barangay=ex_bg,
+                    source_farmer_name=ex_src_name,
+                    source_phone_no=ex_src_phone or demo_farmer.phone_no,
+                    number_of_pigs=needed_pigs,
+                    fattener=needed_pigs,
+                )
+                ex_origin.save_base(raw=True)
+                PermitApplication.objects.filter(pk=ex_app.pk).update(
+                    created_at=demo_dt, updated_at=demo_dt, submitted_at=demo_dt
+                )
+                apps_created += 1
+
+            # Case 2: Unreported barangay (no survey observations in demo_period) with a RELEASED permit
+            unreported_bgs = [b for b in barangays if b.id not in demo_stock_map]
+            if unreported_bgs:
+                unrep_bg = unreported_bgs[0]
+                demo_farmer = farmers[min(1, len(farmers) - 1)]
+                unrep_app = PermitApplication.objects.create(
+                    farmer=demo_farmer,
+                    status=PermitApplication.Status.RELEASED,
+                    destination=DESTINATION_CATALOG[1]['name'],
+                    transport_date=demo_date,
+                    purpose="Commercial trade delivery (reconciliation demo: unreported barangay origin).",
+                    is_issued=True,
+                    is_checked=False,
+                )
+                unrep_origin = TransportOrigin(
+                    application=unrep_app,
+                    barangay=unrep_bg,
+                    source_farmer_name=f"{demo_farmer.get_full_name()} ({unrep_bg.name} Farm)",
+                    source_phone_no=demo_farmer.phone_no,
+                    number_of_pigs=12,
+                    fattener=12,
+                )
+                unrep_origin.save_base(raw=True)
+                PermitApplication.objects.filter(pk=unrep_app.pk).update(
+                    created_at=demo_dt, updated_at=demo_dt, submitted_at=demo_dt
+                )
+                apps_created += 1
 
     # The completion marker commits with the entire seed, never after a partial failure.
     AuditTrail.objects.create(

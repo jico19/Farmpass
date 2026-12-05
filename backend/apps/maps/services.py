@@ -17,13 +17,9 @@ class HogSurveyService:
         Calculates the total number of pigs being transported out of each barangay
         based on active/released permits.
         """
-        # We only count origins of permits that have been issued and released
-        # (PAYMENT_PENDING == issued but unpaid; RELEASED == fully cleared).
+        # Count only RELEASED permits so confirmed outflows match actual stock deductions.
         active_origins = TransportOrigin.objects.filter(
-            application__status__in=[
-                PermitApplication.Status.PAYMENT_PENDING,
-                PermitApplication.Status.RELEASED,
-            ]
+            application__status=PermitApplication.Status.RELEASED
         )
         if year is not None and quarter is not None:
             active_origins = active_origins.filter(

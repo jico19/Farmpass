@@ -6,11 +6,11 @@ from datetime import timedelta
 from . import serializers
 from . import models
 from .services import HogSurveyService
-from rest_framework.exceptions import ValidationError, PermissionDenied
+from rest_framework.exceptions import ValidationError, PermissionDenied, NotAuthenticated
 import csv
 from django.http import HttpResponse
 from django.utils import timezone
-from apps.api.models import AuditTrail
+from apps.api.models import AuditTrail, User
 from apps.api.base import BaseModelViewSet
 
 
@@ -44,6 +44,111 @@ class BarangayViewSet(viewsets.ReadOnlyModelViewSet):
             raise ValidationError("Provide a valid census year and quarter together.") from None
         volume_payload = HogSurveyService.calculate_transport_volume(year, quarter)
         return Response(volume_payload)
+
+    @action(detail=True, methods=["get"])
+    def directory(self, request, pk=None):
+        """
+        Returns assigned Barangay staff (hog survey / CIS officials),
+        surveyed hog raisers for the selected census period, and registered
+        FarmPass farmers in this barangay. Restricted to Admin, Agri, and
+        Barangay staff (own barangay only) under DPA 2012.
+        """
+        user = request.user
+        if not user or not user.is_authenticated:
+            raise NotAuthenticated("Authentication is required to view barangay directory.")
+        if user.role not in ["Admin", "Agri", "Barangay"]:
+            raise PermissionDenied("Only authorized agricultural or barangay staff can view this directory.")
+
+        barangay = self.get_object()
+        if user.role == "Barangay" and user.barangay_id != barangay.pk:
+            raise PermissionDenied("You can only view the directory for your assigned barangay.")
+
+        year = request.query_params.get("year")
+        quarter = request.query_params.get("quarter")
+        try:
+            year = int(year) if year not in [None, ""] else None
+            quarter = int(quarter) if quarter not in [None, ""] else None
+            if (year is None) != (quarter is None):
+                raise ValueError
+            if year is not None and (not 1 <= year <= 9999 or not 1 <= quarter <= 4):
+                raise ValueError
+        except (TypeError, ValueError):
+            raise ValidationError("Provide a valid census year and quarter together.") from None
+
+        from .census import latest_completed_period, normalize
+
+        if year is not None and quarter is not None:
+            period = (year, quarter)
+        else:
+            period = latest_completed_period()
+
+        barangay_staff_qs = User.objects.filter(
+            role="Barangay", barangay=barangay, is_active=True
+        ).order_by("last_name", "first_name", "username")
+        barangay_staff = [
+            {
+                "id": staff.id,
+                "full_name": staff.get_full_name().strip() or staff.username,
+                "username": staff.username,
+                "phone_no": staff.phone_no or "",
+                "email": staff.email or "",
+            }
+            for staff in barangay_staff_qs
+        ]
+
+        surveyed_raisers = []
+        if period:
+            p_year, p_quarter = period
+            observations = models.HogSurvey.objects.filter(
+                barangay=barangay,
+                survey_date__isnull=False,
+                survey_date__year=p_year,
+                survey_date__quarter=p_quarter,
+            ).order_by("survey_date", "pk")
+            latest_by_raiser = {}
+            for s in observations:
+                identity = normalize(s.farmer_name) or ("unnamed", s.pk)
+                prev = latest_by_raiser.get(identity)
+                if prev is None or (s.survey_date, s.pk) > (prev.survey_date, prev.pk):
+                    latest_by_raiser[identity] = s
+
+            for s in latest_by_raiser.values():
+                total = sum(getattr(s, f) for f in models.HogSurvey.PIG_FIELDS)
+                surveyed_raisers.append(
+                    {
+                        "id": s.pk,
+                        "farmer_name": (s.farmer_name or "").strip() or "Unnamed raiser",
+                        "contact_number": (s.contact_number or "").strip(),
+                        "total_pigs": total,
+                        "survey_date": s.survey_date.isoformat() if s.survey_date else None,
+                    }
+                )
+            surveyed_raisers.sort(
+                key=lambda row: (-row["total_pigs"], normalize(row["farmer_name"]))
+            )
+
+        registered_farmers_qs = User.objects.filter(
+            role="Farmer", barangay=barangay, is_active=True
+        ).order_by("last_name", "first_name", "username")
+        registered_farmers = [
+            {
+                "id": farmer.id,
+                "full_name": farmer.get_full_name().strip() or farmer.username,
+                "phone_no": farmer.phone_no or "",
+                "verification_status": farmer.verification_status,
+            }
+            for farmer in registered_farmers_qs
+        ]
+
+        return Response(
+            {
+                "barangay": {"id": barangay.id, "name": barangay.name},
+                "period": {"year": period[0], "quarter": period[1]} if period else None,
+                "barangay_staff": barangay_staff,
+                "surveyed_raisers": surveyed_raisers,
+                "registered_farmers": registered_farmers,
+            }
+        )
 
 
 

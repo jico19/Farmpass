@@ -3,10 +3,12 @@ import { Map, MapControls, useMap } from '../../../../components/ui/map';
 import MapDataHandler from './MapDataHandler';
 import { getMunicipalBounds } from './mapBounds';
 import { LAYER_LABELS, LAYER_TIERS } from './mapTiers';
-import { RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
+import { RotateCcw, ChevronDown, ChevronUp, Box } from 'lucide-react';
 import { mapMotionOptions } from '../../../../lib/mapMotion';
 
 const CENTER = [121.5239, 13.9630];
+const VIEW_3D = { pitch: 52, bearing: -18 };
+const VIEW_2D = { pitch: 0, bearing: 0 };
 
 function ResizeMap() {
     const { map } = useMap();
@@ -29,14 +31,25 @@ const MainMap = forwardRef(function MainMap({
 }, ref) {
     const municipalBounds = useMemo(() => getMunicipalBounds(mapData || []), [mapData]);
     const [legendOpen, setLegendOpen] = useState(true);
+    const [is3D, setIs3D] = useState(true);
     const activeTiers = LAYER_TIERS[activeMapLayer] || LAYER_TIERS.density;
     const activeLayerLabel = LAYER_LABELS[activeMapLayer] || 'Legend';
 
+    const handleToggle3D = () => {
+        const next3D = !is3D;
+        setIs3D(next3D);
+        ref.current?.easeTo({
+            ...(next3D ? VIEW_3D : VIEW_2D),
+            ...mapMotionOptions(),
+        });
+    };
+
     const handleResetBounds = () => {
+        const viewAngle = is3D ? VIEW_3D : VIEW_2D;
         if (municipalBounds && ref.current?.fitBounds) {
-            ref.current.fitBounds(municipalBounds, { padding: 36, ...mapMotionOptions() });
+            ref.current.fitBounds(municipalBounds, { padding: 36, ...viewAngle, ...mapMotionOptions() });
         } else {
-            ref.current?.jumpTo({ center: CENTER, zoom: 12 });
+            ref.current?.easeTo({ center: CENTER, zoom: 12, ...viewAngle, ...mapMotionOptions() });
         }
         setSelectedBarangay(null);
     };
@@ -44,9 +57,18 @@ const MainMap = forwardRef(function MainMap({
     return (
         <div className="relative flex min-h-0 flex-1 flex-col">
             <div className="relative min-h-0 flex-1 overflow-hidden">
-                <Map ref={ref} center={CENTER} zoom={12} theme="light" style="https://tiles.openfreemap.org/styles/bright">
+                <Map
+                    ref={ref}
+                    center={CENTER}
+                    zoom={12}
+                    pitch={VIEW_3D.pitch}
+                    bearing={VIEW_3D.bearing}
+                    maxPitch={70}
+                    theme="light"
+                    style="https://tiles.openfreemap.org/styles/bright"
+                >
                     <ResizeMap />
-                    <MapControls position="top-right" />
+                    <MapControls position="top-right" showCompass />
                     <MapDataHandler
                         {...props}
                         mapData={mapData}
@@ -54,6 +76,7 @@ const MainMap = forwardRef(function MainMap({
                         activeMapLayer={activeMapLayer}
                         activeFilters={activeFilters}
                         setSelectedBarangay={setSelectedBarangay}
+                        is3D={is3D}
                     />
                 </Map>
 
@@ -63,15 +86,32 @@ const MainMap = forwardRef(function MainMap({
                     </div>
                 )}
 
-                <button
-                    type="button"
-                    onClick={handleResetBounds}
-                    aria-label="Reset Bounds"
-                    className="absolute bottom-9 left-3 z-10 inline-flex min-h-11 md:min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-semibold text-stone-700 shadow-sm transition-colors hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-green-700"
-                >
-                    <RotateCcw size={14} aria-hidden="true" />
-                    <span className="sr-only sm:not-sr-only">Reset Bounds</span>
-                </button>
+                <div className="absolute bottom-9 left-3 z-10 flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={handleToggle3D}
+                        aria-pressed={is3D}
+                        aria-label={is3D ? 'Switch to 2D view' : 'Switch to 3D view'}
+                        className={`inline-flex min-h-11 md:min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
+                            is3D
+                                ? 'border-green-700 bg-green-700 text-white hover:bg-green-600'
+                                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                        }`}
+                    >
+                        <Box size={14} aria-hidden="true" />
+                        <span>{is3D ? '3D' : '2D'}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleResetBounds}
+                        aria-label="Reset Bounds"
+                        className="inline-flex min-h-11 md:min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-semibold text-stone-700 shadow-sm transition-colors hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-green-700"
+                    >
+                        <RotateCcw size={14} aria-hidden="true" />
+                        <span className="sr-only sm:not-sr-only">Reset Bounds</span>
+                    </button>
+                </div>
 
                 {/* Always-visible collapsible Choropleth Legend dock */}
                 <section

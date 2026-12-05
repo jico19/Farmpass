@@ -338,6 +338,50 @@ class TestPermitWorkflow:
         assert survey.barako == 50  # Unchanged
         assert survey.total_pigs == 270
 
+    def test_hog_survey_deduction_matches_transport_date_quarter(self, farmer_user, barangay):
+        from datetime import date
+        from apps.maps.models import HogSurvey
+        from apps.permits.models import TransportOrigin
+        from apps.permits.services.permit import deduct_hog_survey_for_application
+
+        q1_survey = HogSurvey.objects.create(
+            barangay=barangay,
+            farmer_name="Mang Tomas",
+            survey_date=date(2025, 2, 15),
+            fattener=80,
+            total_pigs=80,
+        )
+        q2_survey = HogSurvey.objects.create(
+            barangay=barangay,
+            farmer_name="Mang Tomas",
+            survey_date=date(2025, 5, 15),
+            fattener=120,
+            total_pigs=120,
+        )
+
+        app = PermitApplication.objects.create(
+            farmer=farmer_user,
+            status=PermitApplication.Status.RELEASED,
+            destination='Lucena',
+            transport_date=date(2025, 3, 10),
+            purpose='Slaughter',
+        )
+        TransportOrigin.objects.create(
+            application=app,
+            barangay=barangay,
+            source_farmer_name="Mang Tomas",
+            fattener=25,
+        )
+
+        deduct_hog_survey_for_application(app)
+
+        q1_survey.refresh_from_db()
+        q2_survey.refresh_from_db()
+        assert q1_survey.fattener == 55
+        assert q1_survey.total_pigs == 55
+        assert q2_survey.fattener == 120
+        assert q2_survey.total_pigs == 120
+
     def test_checkpoint_scan_source_farmer_notification(self, farmer_user, agri_user, barangay):
         from apps.permits.models import IssuedPermit, TransportOrigin
         from apps.permits.services.permit import verify_permit
