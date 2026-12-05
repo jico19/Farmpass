@@ -37,6 +37,7 @@ export default function Hero() {
                 bgColor="#f5a623"
                 textColor="#0a2a1a"
                 baseColor="#f5a623"
+                style={{ height: "100%" }}
                 onClick={() => {
                   navigate("/register");
                 }}
@@ -44,7 +45,7 @@ export default function Hero() {
             </div>
             <button
               type="button"
-              className="inline-flex items-center justify-center bg-transparent border border-white/30 text-white font-jakarta text-[14px] font-semibold px-6 py-2.5 h-[46px] rounded-md cursor-pointer transition-[color,background-color,border-color,opacity,transform] duration-150 ease-smooth motion-reduce:transition-none motion-safe:active:scale-[0.97] hover-only:hover:bg-white/10 hover-only:hover:border-white"
+              className="inline-flex items-center justify-center bg-transparent border border-white/30 text-white font-jakarta text-[14px] font-semibold w-[180px] h-[46px] px-4 rounded-md cursor-pointer transition-[color,background-color,border-color,opacity,transform] duration-150 ease-smooth motion-reduce:transition-none motion-safe:active:scale-[0.97] hover-only:hover:bg-white/10 hover-only:hover:border-white"
               onClick={() => {
                 navigate("/requirements");
               }}

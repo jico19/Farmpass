@@ -9,6 +9,7 @@ import { useGetOPVDashboard, useGetDashboardInsights } from '../../../hooks/useD
 import KPICard from "../../../components/ui/KPICard";
 import BarChartComponent from '../../../components/charts/BarChart';
 import ChartTakeaway from '../../../components/ui/ChartTakeaway';
+import ScrollToTopButton from '../../../components/ui/ScrollToTopButton';
 
 
 /**
@@ -176,6 +177,7 @@ const OpvDashboard = () => {
                 </div>
             </div>
         </div>
+        <ScrollToTopButton />
         </LoadingLayout>
     );
 };

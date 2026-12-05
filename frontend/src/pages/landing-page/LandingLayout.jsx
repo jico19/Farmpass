@@ -1,5 +1,6 @@
 import LandingNavbar from '../../components/ui/LandingNavbar';
 import LandingFooter from '../../components/ui/LandingFooter';
+import ScrollToTopButton from '../../components/ui/ScrollToTopButton';
 import { Outlet, useLocation } from "react-router-dom";
 import { useLayoutEffect } from "react";
 
@@ -31,6 +32,7 @@ const LandingLayout = () => {
                 <Outlet />
             </main>
             <LandingFooter />
+            <ScrollToTopButton />
         </div>
     );
 };
