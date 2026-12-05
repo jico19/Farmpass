@@ -18,10 +18,12 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
     });
     const [activeAction, setActiveAction] = useState(null);
     const [hasEmptyOther, setHasEmptyOther] = useState(false);
+    const [selectedTone, setSelectedTone] = useState(null);
     const isProcessing = activeAction !== null;
 
     const handleRemarksChange = (value, meta) => {
         setHasEmptyOther(meta.hasEmptyOther);
+        setSelectedTone(meta.selectedTone ?? null);
         setValue("remarks", value, { shouldDirty: true });
         if (meta.hasEmptyOther) {
             setError("remarks", {
@@ -33,7 +35,7 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
         }
     };
 
-    const validateRemarks = () => {
+    const validateRemarks = (action) => {
         const val = getValues('remarks');
         if (hasEmptyOther) {
             setError('remarks', {
@@ -46,6 +48,20 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
             setError('remarks', {
                 type: 'manual',
                 message: "Please select at least one remark before taking action.",
+            });
+            return false;
+        }
+        if (action === 'approve' && selectedTone === 'issue') {
+            setError('remarks', {
+                type: 'manual',
+                message: "Cannot confirm health validation while issue/rejection remarks are selected.",
+            });
+            return false;
+        }
+        if ((action === 'reject' || action === 'resubmit') && selectedTone === 'positive') {
+            setError('remarks', {
+                type: 'manual',
+                message: "Please select a return or rejection reason instead of an approval note.",
             });
             return false;
         }
@@ -68,7 +84,7 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
 
     const handleRejectClick = async () => {
         if (isProcessing) return;
-        const isRemarksValid = validateRemarks();
+        const isRemarksValid = validateRemarks('reject');
         if (isRemarksValid) {
             setActiveAction('reject');
             try {
@@ -83,7 +99,7 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
 
     const handleResubmitClick = async () => {
         if (isProcessing) return;
-        const isRemarksValid = validateRemarks();
+        const isRemarksValid = validateRemarks('resubmit');
         if (isRemarksValid) {
             setActiveAction('resubmit');
             try {
@@ -99,7 +115,7 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
     const handleApproveClick = async () => {
         if (isProcessing) return;
         // 1. Validate Remarks
-        const isRemarksValid = validateRemarks();
+        const isRemarksValid = validateRemarks('approve');
 
         // 2. Validate AIC Verification
         const isAicVerified = getValues('aic_verified');
@@ -281,8 +297,13 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
             <div className="flex flex-col-reverse sm:flex-row justify-end gap-4 pt-8 border-t border-stone-200">
                 <button
                     type="button"
-                    disabled={isProcessing}
+                    disabled={isProcessing || selectedTone === 'positive'}
                     onClick={handleRejectClick}
+                    title={
+                        selectedTone === 'positive'
+                            ? "Select a return or rejection reason instead of an approval note"
+                            : undefined
+                    }
                     className="w-full sm:w-auto border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-5 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                 >
                     {activeAction === 'reject' ? (
@@ -295,8 +316,13 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
 
                 <button
                     type="button"
-                    disabled={isProcessing}
+                    disabled={isProcessing || selectedTone === 'positive'}
                     onClick={handleResubmitClick}
+                    title={
+                        selectedTone === 'positive'
+                            ? "Select a return or rejection reason instead of an approval note"
+                            : undefined
+                    }
                     className="w-full sm:w-auto border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 px-5 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                 >
                     {activeAction === 'resubmit' ? (
@@ -309,8 +335,13 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
 
                 <button
                     type="button"
-                    disabled={isProcessing}
+                    disabled={isProcessing || selectedTone === 'issue'}
                     onClick={handleApproveClick}
+                    title={
+                        selectedTone === 'issue'
+                            ? "Clear issue/rejection remarks to confirm health validation"
+                            : undefined
+                    }
                     className="w-full sm:w-auto bg-green-700 hover:bg-green-600 text-white px-7 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                 >
                     {activeAction === 'approve' ? (

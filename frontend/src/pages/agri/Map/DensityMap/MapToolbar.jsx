@@ -3,7 +3,7 @@ import { Search, X, Upload, SlidersHorizontal, RotateCcw, ArrowLeftRight, Layers
 import { LAYER_LABELS, LAYER_TIERS } from './mapTiers';
 
 const PERIODS = ['Jan–Mar', 'Apr–Jun', 'Jul–Sep', 'Oct–Dec'];
-const control = 'min-h-11 rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-800 transition-colors focus:border-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700';
+const control = 'min-h-11 md:min-h-9 rounded-lg border border-stone-200 bg-white px-2.5 text-sm md:text-xs text-stone-800 transition-colors focus:border-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700';
 
 export default function MapToolbar({ map = [], survey = [], filters, filteredTotals, onOpenUpload }) {
     const [query, setQuery] = useState('');
@@ -69,10 +69,10 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
     ];
 
     return (
-        <header className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h1 className="text-xl md:text-2xl font-black uppercase tracking-tight text-stone-800">
+        <header className="shrink-0 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <h1 className="text-lg md:text-xl font-black uppercase tracking-tight text-stone-800">
                         Pig Population Map
                     </h1>
                     <span className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2 py-0.5 text-xs font-medium text-stone-600">
@@ -83,27 +83,27 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
                 <button
                     type="button"
                     onClick={onOpenUpload}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-green-700 px-4 text-xs font-black uppercase tracking-widest text-white shadow-xs transition-colors hover:bg-green-600 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
+                    className="inline-flex min-h-11 md:min-h-9 items-center gap-2 rounded-lg bg-green-700 px-3.5 text-xs font-black uppercase tracking-widest text-white shadow-xs transition-colors hover:bg-green-600 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
                 >
-                    <Upload size={15} aria-hidden="true" /> Upload Survey
+                    <Upload size={14} aria-hidden="true" /> Upload Survey
                 </button>
             </div>
 
-            <div className="rounded-xl border border-stone-200 bg-white p-2.5 shadow-xs space-y-2.5">
-                <div className="flex flex-wrap items-end gap-2.5">
+            <div className="rounded-xl border border-stone-200 bg-white p-2 shadow-xs space-y-2">
+                <div className="flex flex-wrap items-end gap-2">
                     {/* Layer Switcher */}
                     <div className="flex flex-col gap-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                        <span className="text-[10px] leading-none font-semibold uppercase tracking-wider text-stone-500">
                             Map layer
                         </span>
-                        <div className="inline-flex min-h-11 flex-wrap items-center gap-1 rounded-lg bg-stone-100 p-1" role="group" aria-label="Map layer">
+                        <div className="inline-flex min-h-11 md:min-h-9 flex-wrap items-center gap-1 rounded-lg bg-stone-100 p-1 md:p-0.5" role="group" aria-label="Map layer">
                             {layers.map(([layer, label]) => (
                                 <button
                                     key={layer}
                                     type="button"
                                     aria-pressed={filters.activeMapLayer === layer}
                                     onClick={() => filters.setActiveMapLayer(layer)}
-                                    className={`min-h-9 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
+                                    className={`min-h-9 md:min-h-8 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
                                         filters.activeMapLayer === layer
                                             ? 'bg-white text-green-700 shadow-xs'
                                             : 'text-stone-600 hover:text-stone-800'
@@ -117,7 +117,7 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
 
                     {/* Barangay Search */}
                     <div
-                        className="relative min-w-0 flex-1 basis-52"
+                        className="relative min-w-0 flex-1 basis-44"
                         onBlur={event => {
                             if (!event.currentTarget.contains(event.relatedTarget)) {
                                 setSearchOpen(false);
@@ -125,11 +125,11 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
                             }
                         }}
                     >
-                        <label htmlFor="barangay-search" className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                        <label htmlFor="barangay-search" className="mb-1 block text-[10px] leading-none font-semibold uppercase tracking-wider text-stone-500">
                             Barangay
                         </label>
                         <div className="relative">
-                            <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 text-stone-400" />
+                            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
                             <input
                                 ref={inputRef}
                                 id="barangay-search"
@@ -192,7 +192,7 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
                                         setActiveIndex(-1);
                                         inputRef.current?.focus();
                                     }}
-                                    className="absolute right-0 top-0 flex size-11 items-center justify-center rounded-r-lg text-stone-500 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-green-700"
+                                    className="absolute right-0 top-0 flex size-11 md:size-9 items-center justify-center rounded-r-lg text-stone-500 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-green-700"
                                 >
                                     <X size={16} aria-hidden="true" />
                                 </button>
@@ -258,9 +258,9 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
                     </button>
 
                     {/* Period, Compare & Tier Filters */}
-                    <div id="map-period-filters" className={`${filtersOpen ? 'flex' : 'hidden'} w-full flex-wrap items-end gap-2.5 pt-1 md:flex md:w-auto md:pt-0`}>
+                    <div id="map-period-filters" className={`${filtersOpen ? 'flex' : 'hidden'} w-full flex-wrap items-end gap-2 pt-1 md:flex md:w-auto md:pt-0`}>
                         {filters.isCompareMode && (
-                            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-green-700">
+                            <label className="flex flex-col gap-1 text-[10px] leading-none font-semibold uppercase tracking-wider text-green-700">
                                 Baseline
                                 <select
                                     aria-label="Baseline year"
@@ -272,14 +272,14 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
                                 </select>
                             </label>
                         )}
-                        <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                        <label className="flex flex-col gap-1 text-[10px] leading-none font-semibold uppercase tracking-wider text-stone-500">
                             {filters.isCompareMode ? 'Target year' : 'Year'}
                             <select value={filters.selectedYear} onChange={event => filters.setSelectedYear(event.target.value)} className={`${control} font-medium`}>
                                 {!filters.years.length && <option value="">No periods</option>}
                                 {filters.years.map(year => <option key={year}>{year}</option>)}
                             </select>
                         </label>
-                        <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                        <label className="flex flex-col gap-1 text-[10px] leading-none font-semibold uppercase tracking-wider text-stone-500">
                             Quarter
                             <select value={filters.selectedQuarter || ''} onChange={event => filters.setSelectedQuarter(event.target.value)} className={`${control} font-medium`}>
                                 {!filters.selectedQuarter && <option value="">No periods</option>}
@@ -293,7 +293,7 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
 
                         {/* Tier Filter Popover */}
                         <div className="relative" ref={tierMenuRef}>
-                            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                            <span className="mb-1 block text-[10px] leading-none font-semibold uppercase tracking-wider text-stone-500">
                                 Tiers
                             </span>
                             <button
@@ -384,7 +384,7 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
 
                 {/* Active Filter Chips & Live Matching Count */}
                 {filters.hasActiveFilters && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                             {filters.activeMapLayer !== 'density' && (
                                 <button

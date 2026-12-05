@@ -1,7 +1,7 @@
 import Skeleton from 'react-loading-skeleton';
 import { withAnimatedDialog } from '../../../lib/withAnimatedDialog';
 import { useEffect, useRef, useState } from 'react';
-import { X, AlertCircle, ExternalLink, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
+import { AlertCircle, ExternalLink, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
 import { useDocument } from '../../../hooks/useApplications';
 import { useWheelZoom } from '../../../hooks/useWheelZoom';
 import { useSpacePan } from '../../../hooks/useSpacePan';
@@ -81,9 +81,6 @@ const OCRModal = ({ doc_id, onClose, onSubmit, isSubmitting }) => {
                             {isLoading ? <Skeleton width="20ch" /> : doc.document_type_display}
                         </h3>
                     </div>
-                    <button onClick={onClose} className="p-2 text-stone-400 hover:text-stone-900 rounded-lg transition-colors">
-                        <X size={20} strokeWidth={2.5} />
-                    </button>
                 </div>
 
                 {/* Main Content: Split View */}

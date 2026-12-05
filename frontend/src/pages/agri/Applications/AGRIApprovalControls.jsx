@@ -17,10 +17,12 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
     });
     const [activeAction, setActiveAction] = useState(null);
     const [hasEmptyOther, setHasEmptyOther] = useState(false);
+    const [selectedTone, setSelectedTone] = useState(null);
     const isProcessing = activeAction !== null;
 
     const handleRemarksChange = (value, meta) => {
         setHasEmptyOther(meta.hasEmptyOther);
+        setSelectedTone(meta.selectedTone ?? null);
         setValue("remarks", value, { shouldDirty: true });
         if (meta.hasEmptyOther) {
             setError("remarks", {
@@ -32,7 +34,7 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
         }
     };
 
-    const validateRemarksBeforeSubmit = (data) => {
+    const validateRemarksBeforeSubmit = (data, action) => {
         if (hasEmptyOther) {
             setError("remarks", {
                 type: "manual",
@@ -47,12 +49,26 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
             });
             return false;
         }
+        if (action === 'approve' && selectedTone === 'issue') {
+            setError("remarks", {
+                type: "manual",
+                message: "Cannot approve while issue/return remarks are selected.",
+            });
+            return false;
+        }
+        if (action === 'reject' && selectedTone === 'positive') {
+            setError("remarks", {
+                type: "manual",
+                message: "Please select an issue reason instead of an approval note to return this request.",
+            });
+            return false;
+        }
         clearErrors("remarks");
         return true;
     };
 
     const handleReject = async (data) => {
-        if (!validateRemarksBeforeSubmit(data)) return;
+        if (!validateRemarksBeforeSubmit(data, 'reject')) return;
         setActiveAction('reject');
         try {
             await onReject(data);
@@ -64,7 +80,7 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
     };
 
     const handleApprove = async (data) => {
-        if (!validateRemarksBeforeSubmit(data)) return;
+        if (!validateRemarksBeforeSubmit(data, 'approve')) return;
         setActiveAction('approve');
         try {
             await onApprove(data);
@@ -108,8 +124,13 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
             <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t border-stone-200">
                 <button
                     type="button"
-                    disabled={isProcessing}
+                    disabled={isProcessing || selectedTone === 'positive'}
                     onClick={handleSubmit(handleReject)}
+                    title={
+                        selectedTone === 'positive'
+                            ? "Select an issue reason instead of an approval note to return this request"
+                            : undefined
+                    }
                     className="w-full sm:w-auto border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-6 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                 >
                     {activeAction === 'reject' ? (
@@ -122,12 +143,14 @@ const ApprovalControls = ({ onApprove, onReject, isAllDocsViewed = true, unviewe
 
                 <button
                     type="button"
-                    disabled={isProcessing || !isAllDocsViewed}
+                    disabled={isProcessing || !isAllDocsViewed || selectedTone === 'issue'}
                     onClick={handleSubmit(handleApprove)}
                     title={
                         !isAllDocsViewed
                             ? "Please view all attached documents above first"
-                            : undefined
+                            : selectedTone === 'issue'
+                                ? "Clear issue remarks to approve this request"
+                                : undefined
                     }
                     className="w-full sm:w-auto bg-green-700 hover:bg-green-600 text-white px-8 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]"
                 >

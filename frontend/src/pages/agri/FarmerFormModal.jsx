@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { withAnimatedDialog } from '../../lib/withAnimatedDialog';
-import { Users, X, Check } from 'lucide-react';
+import { Users, Check } from 'lucide-react';
 
 /**
  * Reusable Farmer Form Modal for Registration & Edit Details
@@ -52,15 +52,6 @@ const FarmerFormModal = ({ user, onClose, onSubmit, isSubmitting, barangays }) =
                             {isEdit ? "Update Farmer Profile" : "Register Swine Owner"}
                         </h3>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={isSubmitting}
-                        aria-label="Close modal"
-                        className="text-stone-500 hover:text-stone-800 p-1.5 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer"
-                    >
-                        <X size={18} />
-                    </button>
                 </div>
 
                 {/* Form Body */}

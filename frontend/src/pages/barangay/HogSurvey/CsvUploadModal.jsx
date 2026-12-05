@@ -1,4 +1,4 @@
-import { X, Info, AlertCircle, UploadCloud } from 'lucide-react';
+import { Info, AlertCircle, UploadCloud } from 'lucide-react';
 import { withAnimatedDialog } from '../../../lib/withAnimatedDialog';
 
 /**
@@ -17,15 +17,6 @@ const CsvUploadModal = ({ file, onFileChange, errors, onClose, isPending, onSubm
                     <h3 className="text-xs font-black text-stone-800 uppercase tracking-widest">
                         Upload Survey Records
                     </h3>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={isPending}
-                        aria-label="Close upload modal"
-                        className="text-stone-500 hover:text-stone-800 p-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                        <X size={20} />
-                    </button>
                 </div>
 
                 <form onSubmit={onSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">

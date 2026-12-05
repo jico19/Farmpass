@@ -313,18 +313,6 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
                         </div>
                     </div>
                 </div>
-
-                {/* Footer */}
-                <div className="px-6 py-3.5 border-t border-stone-200 bg-white flex justify-end">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="btn-tactile bg-emerald-700 hover:bg-emerald-600 text-white px-7 py-2 text-xs font-semibold rounded-lg shadow-xs transition-all"
-                    >
-                        Close
-                    </button>
-                </div>
-
             </div>
         </div>
     );

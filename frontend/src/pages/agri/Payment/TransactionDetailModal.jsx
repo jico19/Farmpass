@@ -253,20 +253,13 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
         </div>
 
         {/* Modal Footer */}
-        <div className="bg-stone-50 border-t border-stone-200 px-6 py-4 flex items-center justify-between gap-3">
+        <div className="bg-stone-50 border-t border-stone-200 px-6 py-4 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={handlePrint}
             className="btn-tactile px-4 py-2 bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 text-xs font-semibold rounded-lg shadow-2xs transition-colors flex items-center gap-1.5"
           >
             <Printer size={14} /> Print Audit Slip
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-tactile px-5 py-2 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg shadow-xs transition-colors"
-          >
-            Close
           </button>
         </div>
       </div>

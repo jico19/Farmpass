@@ -627,7 +627,7 @@ const BatchSurveyEncoder = ({
                     <button
                         type="button"
                         onClick={handleAdd}
-                        className="h-11 px-4 bg-white border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs"
+                        className="hidden md:flex h-11 px-4 bg-white border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors items-center gap-1.5 shadow-2xs"
                     >
                         <Plus size={14} /> Add Row
                     </button>

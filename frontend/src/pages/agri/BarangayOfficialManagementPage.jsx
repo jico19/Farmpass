@@ -10,7 +10,6 @@ import {
     UserPlus, 
     Edit, 
     Check, 
-    X, 
     UserCheck,
     UserX,
     MapPin,
@@ -444,15 +443,6 @@ const OfficialFormContent = ({ user, onClose, onSubmit, isSubmitting, barangays 
                             {isEdit ? "Update Official Profile" : "Register Barangay Official"}
                         </h3>
                     </div>
-                    <button 
-                        type="button"
-                        onClick={onClose} 
-                        disabled={isSubmitting}
-                        aria-label="Close modal"
-                        className="btn-tactile text-stone-500 hover:text-stone-800 p-1.5 rounded-lg transition-colors cursor-pointer"
-                    >
-                        <X size={18} />
-                    </button>
                 </div>
 
                 {/* Form Body */}

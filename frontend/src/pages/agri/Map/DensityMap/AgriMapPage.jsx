@@ -148,7 +148,7 @@ const AgriMapPage = () => {
     const showUpdatingPill = isMapDataUpdating || periodsLoading || surveyLoading || (filters.activeMapLayer === 'transport' && transportFetching) || (filters.activeMapLayer === 'growth' && comparisonLoading);
 
     return (
-        <div className="flex-1 min-w-0 p-3 md:p-4 lg:p-5 space-y-3 bg-stone-100 min-h-full font-sans">
+        <div className="flex h-[calc(100dvh-65px)] lg:h-dvh min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto md:overflow-hidden bg-stone-100 p-2.5 md:p-3 lg:p-3.5 font-sans">
             {/* Page actions and unified filters */}
             <MapToolbar
                 map={map}
@@ -159,11 +159,11 @@ const AgriMapPage = () => {
             />
 
             {/* Map-first workspace */}
-            <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-                <div className="flex min-w-0 flex-col bg-white rounded-xl border border-stone-200 relative h-[max(460px,68dvh)] xl:h-[max(540px,calc(100dvh-200px))] overflow-hidden shadow-xs">
-                    {(showUpdatingPill || !wideScreen) && (
+            <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-3 md:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_360px]">
+                <div className="relative flex min-h-[300px] md:min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
+                    {(showUpdatingPill || (!wideScreen && !(filters.selectedBarangay && !detailsOpen))) && (
                         <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
-                            {!wideScreen && (
+                            {!wideScreen && !(filters.selectedBarangay && !detailsOpen) && (
                                 <button
                                     type="button"
                                     onClick={() => setDetailsOpen(true)}
@@ -233,7 +233,7 @@ const AgriMapPage = () => {
                 </div>
 
                 {wideScreen && (
-                    <aside aria-label="Census details" className="min-w-0 overflow-y-auto rounded-xl border border-stone-200 bg-white shadow-xs xl:h-[max(540px,calc(100dvh-200px))]">
+                    <aside aria-label="Census details" className="min-h-0 min-w-0 overflow-y-auto rounded-xl border border-stone-200 bg-white shadow-xs">
                         {details}
                     </aside>
                 )}

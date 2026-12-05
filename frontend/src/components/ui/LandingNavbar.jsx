@@ -169,16 +169,6 @@ export default function LandingNavbar({ activePage }) {
           </button>
         ))}
         <div className="pt-2 mt-2 border-t border-stone-200 flex flex-col gap-2">
-          <button
-            type="button"
-            className="w-full text-center py-2.5 text-[15px] font-medium text-[#0a2a1a] bg-[#f8faf8] border border-stone-200 rounded-md cursor-pointer font-jakarta transition-[color,background-color,opacity] duration-150 ease-smooth motion-reduce:transition-none hover-only:hover:text-[#1b6b3a]"
-            onClick={() => {
-              navigate("/login");
-              setMenuOpen(false);
-            }}
-          >
-            Sign In
-          </button>
           <LandingButton
             label="Sign Up"
             bgColor="#1b6b3a"

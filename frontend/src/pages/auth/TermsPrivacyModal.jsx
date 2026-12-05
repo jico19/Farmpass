@@ -116,13 +116,6 @@ function TermsPrivacyModal({ isOpen, onClose, onAccept }) {
                 <div className="border-t border-stone-200 px-6 py-4 flex items-center justify-end gap-2.5 bg-stone-50/50">
                     <button
                         type="button"
-                        onClick={onClose}
-                        className="border border-stone-200 bg-white text-stone-700 font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg hover:bg-stone-50 shadow-2xs transition-colors cursor-pointer"
-                    >
-                        Close
-                    </button>
-                    <button
-                        type="button"
                         onClick={() => {
                             if (onAccept) onAccept();
                             onClose();

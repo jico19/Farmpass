@@ -13,12 +13,8 @@ export const AGRI_PERMIT_REMARKS = [
         tone: "positive",
         options: [
             {
-                value: "All submitted documents are valid and verified.",
-                label: "All documents valid & verified",
-            },
-            {
-                value: "Application details and barangay endorsement confirmed.",
-                label: "Application & endorsement confirmed",
+                value: "All submitted documents and application details are valid and verified.",
+                label: "All documents & details verified",
             },
         ],
     },
@@ -29,27 +25,23 @@ export const AGRI_PERMIT_REMARKS = [
         options: [
             {
                 value: "One or more uploaded documents are expired.",
-                label: "Expired documents",
+                label: "Expired document(s)",
             },
             {
                 value: "Livestock Handler's License details do not match the applicant.",
                 label: "Handler's License mismatch",
             },
             {
-                value: "Transport carrier accreditation or plate number details are invalid.",
-                label: "Carrier accreditation / plate invalid",
+                value: "Transport carrier accreditation or plate number is invalid or mismatched.",
+                label: "Carrier / plate invalid",
             },
             {
-                value: "Certificate of Immediate Slaughter (CIS) is missing or illegible.",
-                label: "CIS missing or illegible",
+                value: "One or more required supporting documents (e.g., CIS or Barangay Endorsement) are missing.",
+                label: "Missing required document(s)",
             },
             {
-                value: "Barangay Endorsement Certificate is missing or illegible.",
-                label: "Barangay Endorsement missing or illegible",
-            },
-            {
-                value: "Uploaded documents are incomplete, blurry, or low resolution.",
-                label: "Incomplete or blurry documents",
+                value: "One or more uploaded document images are blurry, cropped, or unreadable.",
+                label: "Blurry or unreadable upload",
             },
             {
                 value: "Origin or swine headcount details do not match supporting documents.",
@@ -66,12 +58,8 @@ export const OPV_PERMIT_REMARKS = [
         tone: "positive",
         options: [
             {
-                value: "All health documents and Municipal AIC are verified and cleared.",
-                label: "Health docs & AIC verified",
-            },
-            {
-                value: "Veterinary Health Certificate and Transportation Pass verified.",
-                label: "Health Certificate & Transport Pass verified",
+                value: "Municipal AIC verified; Veterinary Health Certificate and Transportation Pass cleared.",
+                label: "Health clearance & AIC verified",
             },
         ],
     },
@@ -86,27 +74,27 @@ export const OPV_PERMIT_REMARKS = [
             },
             {
                 value: "One or more uploaded documents are expired.",
-                label: "Expired documents",
-            },
-            {
-                value: "Certificate of Immediate Slaughter (CIS) is missing or illegible.",
-                label: "CIS missing or illegible",
+                label: "Expired document(s)",
             },
             {
                 value: "Livestock Handler's License or Transport Carrier details do not match.",
                 label: "Handler / Carrier details mismatch",
             },
             {
-                value: "Uploaded documents are incomplete, blurry, or low resolution.",
-                label: "Incomplete or blurry documents",
+                value: "One or more required supporting documents (e.g., CIS) are missing.",
+                label: "Missing required document(s)",
             },
             {
-                value: "Biosecurity or ASF quarantine restriction applies to the origin area.",
-                label: "Biosecurity / ASF restriction",
+                value: "One or more uploaded document images are blurry, cropped, or unreadable.",
+                label: "Blurry or unreadable upload",
             },
             {
-                value: "Swine health clearance requirements are not met.",
-                label: "Health clearance not met",
+                value: "Origin area is under ASF quarantine or biosecurity movement restriction.",
+                label: "ASF / biosecurity area restriction",
+            },
+            {
+                value: "Swine did not pass veterinary health clearance requirements.",
+                label: "Livestock health clearance failed",
             },
         ],
     },
@@ -249,4 +237,17 @@ export function parseRemarks(rawValue, groups) {
         includeOther: customParts.length > 0,
         otherText,
     };
+}
+
+/**
+ * Returns the active tone ("positive" | "issue" | null) of the selected preset values.
+ */
+export function getSelectedTone(selectedPresets, groups) {
+    if (!selectedPresets?.length || !groups?.length) return null;
+    for (const group of groups) {
+        if (group.options.some((opt) => selectedPresets.includes(opt.value))) {
+            return group.tone || null;
+        }
+    }
+    return null;
 }

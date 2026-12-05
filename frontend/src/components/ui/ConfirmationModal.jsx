@@ -1,6 +1,6 @@
 import React from 'react';
 import { withAnimatedDialog } from '../../lib/withAnimatedDialog';
-import { AlertCircle, HelpCircle, X, Trash2, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertCircle, HelpCircle, Trash2, CheckCircle2, RefreshCw } from 'lucide-react';
 
 /**
  * Reusable Confirmation Modal
@@ -106,15 +106,6 @@ const ConfirmationModal = ({
                         {getIcon()}
                         <h3 className="text-xs font-black text-stone-800 uppercase tracking-widest leading-none">{title}</h3>
                     </div>
-                    <button 
-                        type="button"
-                        onClick={onClose} 
-                        disabled={activeIsSubmitting}
-                        aria-label="Close dialog"
-                        className="ui-ghost text-stone-500 hover-only:hover:text-stone-800 transition-[color,opacity] disabled:opacity-50 p-1 rounded-md"
-                    >
-                        <X size={20} aria-hidden="true" />
-                    </button>
                 </div>
 
                 {/* Body */}

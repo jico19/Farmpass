@@ -181,17 +181,6 @@ const AuditDetailModal = ({ isOpen, onClose, log, categoryInfo }) => {
                         </button>
                     </div>
                 </div>
-
-                {/* Footer */}
-                <div className="px-6 py-4 bg-stone-50/50 border-t border-stone-200 flex justify-end">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-4 py-2 border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-bold uppercase tracking-wider rounded-lg shadow-2xs btn-tactile cursor-pointer"
-                    >
-                        Dismiss
-                    </button>
-                </div>
             </div>
         </div>
     );
