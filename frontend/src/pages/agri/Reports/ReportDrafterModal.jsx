@@ -5,7 +5,6 @@ import { api } from "../../../lib/api";
 import { downloadBlob } from "../../../lib/utils";
 import { toast } from "sonner";
 import {
-  X,
   FileText,
   RotateCcw,
   Download,
@@ -275,16 +274,6 @@ const ReportDrafterModal = ({ isOpen, onClose, report, startDate, endDate }) => 
                 <Eye size={12} /> Live Sheet
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={requestClose}
-              disabled={generating}
-              aria-label="Close drafter studio"
-              className="btn-tactile min-h-10 min-w-10 flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition-colors disabled:opacity-50"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
           </div>
         </div>
 

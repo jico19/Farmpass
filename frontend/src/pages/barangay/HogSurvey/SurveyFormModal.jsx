@@ -3,7 +3,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { withAnimatedDialog } from '../../../lib/withAnimatedDialog';
 import { getTodayPHDate } from '../../../lib/utils';
 import { toast } from 'sonner';
-import { Activity, User, Phone, X, Check, PlusCircle, Calendar, Minus, Plus, CheckCircle2 } from 'lucide-react';
+import { Activity, User, Phone, Check, PlusCircle, Calendar, Minus, Plus, CheckCircle2 } from 'lucide-react';
 
 const SWINE_FIELDS = [
     { key: 'inahin', label: 'Inahin (Sow)', desc: 'Breeding female' },
@@ -210,15 +210,6 @@ const SurveyFormModal = ({ survey, roster = [], onClose, onSubmit, isSubmitting 
                             </span>
                         </div>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={isSubmitting}
-                        className="w-9 h-9 flex items-center justify-center text-stone-500 hover:text-stone-800 hover:bg-stone-200/50 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
-                        aria-label="Close dialog"
-                    >
-                        <X size={18} />
-                    </button>
                 </div>
 
                 {/* Form wraps scrollable body + pinned footer */}

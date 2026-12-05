@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
-import { composeRemarks, parseRemarks } from "../../constants/remarksPresets";
+import { composeRemarks, getSelectedTone, parseRemarks } from "../../constants/remarksPresets";
 
 /**
  * Reusable multi-select preset remarks picker with an opt-in "Others" text box.
@@ -27,17 +27,27 @@ const RemarksSelector = ({
             nextState.otherText
         );
         const hasEmptyOther = nextState.includeOther && !nextState.otherText.trim();
+        const selectedTone = getSelectedTone(nextState.selected, groups);
         onChange?.(composed, {
             ...nextState,
             hasEmptyOther,
+            selectedTone,
         });
     };
 
-    const toggleOption = (value) => {
+    const toggleOption = (value, groupTone) => {
         if (disabled) return;
-        const nextSelected = selected.includes(value)
-            ? selected.filter((item) => item !== value)
-            : [...selected, value];
+        let nextSelected;
+        if (selected.includes(value)) {
+            nextSelected = selected.filter((item) => item !== value);
+        } else {
+            const sameToneValues = new Set(
+                groups
+                    .filter((g) => g.tone === groupTone)
+                    .flatMap((g) => g.options.map((o) => o.value))
+            );
+            nextSelected = [...selected.filter((item) => sameToneValues.has(item)), value];
+        }
         const nextState = { ...state, selected: nextSelected };
         setState(nextState);
         emitChange(nextState);
@@ -63,13 +73,18 @@ const RemarksSelector = ({
 
     const composedPreview = composeRemarks(selected, includeOther, otherText);
     const selectedCount = selected.length + (includeOther && otherText.trim() ? 1 : 0);
+    const selectedTone = getSelectedTone(selected, groups);
 
     return (
         <div className={compact ? "space-y-3" : "space-y-4"}>
             {groups.map((group) => {
                 const isPositive = group.tone === "positive";
+                const isInactiveTone = Boolean(selectedTone && group.tone && group.tone !== selectedTone);
                 return (
-                    <div key={group.id} className="space-y-2">
+                    <div
+                        key={group.id}
+                        className={`space-y-2 transition-opacity ${isInactiveTone ? "opacity-60 hover:opacity-100" : ""}`}
+                    >
                         <p
                             className={`text-[10px] font-black uppercase tracking-widest ${
                                 isPositive ? "text-green-800" : "text-stone-500"
@@ -93,7 +108,7 @@ const RemarksSelector = ({
                                         role="checkbox"
                                         aria-checked={isChecked}
                                         disabled={disabled}
-                                        onClick={() => toggleOption(opt.value)}
+                                        onClick={() => toggleOption(opt.value, group.tone)}
                                         className={`inline-flex items-center gap-2 text-left border rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-green-700/30 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                                             compact
                                                 ? "px-3 py-2 text-xs font-semibold"
@@ -182,6 +197,13 @@ const RemarksSelector = ({
                         <span className="text-[10px] font-black uppercase tracking-widest text-stone-500">
                             Selected Remarks ({selectedCount})
                         </span>
+                        {selectedTone && (
+                            <span className={`text-[10px] font-bold ${selectedTone === "positive" ? "text-green-700" : "text-amber-700"}`}>
+                                {selectedTone === "positive"
+                                    ? "Approval note — picking an issue switches mode"
+                                    : "Issue reason — picking an approval note switches mode"}
+                            </span>
+                        )}
                     </div>
                     <p className="text-xs font-medium text-stone-800 leading-relaxed">
                         {composedPreview}

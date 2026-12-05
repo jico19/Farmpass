@@ -343,14 +343,6 @@ const HogSurveyUploadModal = ({ isOpen, onClose }) => {
                                     </ul>
                                 </div>
                             )}
-
-                            <button
-                                type="button"
-                                onClick={handleClose}
-                                className="mt-6 min-h-11 w-full rounded-lg border border-stone-200 bg-white py-3 text-[10px] font-black uppercase tracking-widest text-stone-600 shadow-2xs hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-green-700"
-                            >
-                                Close
-                            </button>
                         </div>
                     )}
                 </div>

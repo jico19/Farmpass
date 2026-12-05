@@ -450,15 +450,8 @@ const PaymentCheckout = () => {
                                 <div className="p-6 bg-stone-50/30 flex gap-2">
                                     <button
                                         type="button"
-                                        onClick={() => setShowSandbox(false)}
-                                        className="w-1/3 border border-stone-300 hover:bg-stone-100 text-stone-700 py-3 font-black text-[10px] uppercase tracking-widest transition-colors rounded-lg cursor-pointer"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="button"
                                         onClick={handleSandboxSubmitStep1}
-                                        className="w-2/3 bg-green-700 hover:bg-green-600 text-white py-3 font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-colors rounded-lg cursor-pointer"
+                                        className="w-full bg-green-700 hover:bg-green-600 text-white py-3 font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-colors rounded-lg cursor-pointer"
                                     >
                                         Proceed to OTP Challenge <ChevronRight size={14} />
                                     </button>

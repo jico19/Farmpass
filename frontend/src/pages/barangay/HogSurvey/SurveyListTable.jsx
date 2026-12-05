@@ -257,13 +257,6 @@ const SurveyListTable = ({
                             Viewing surveys for: <strong>{filterFarmer}</strong> ({count} {count === 1 ? 'record' : 'records'})
                         </span>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClearFilters}
-                        className="text-[10px] font-black uppercase tracking-wider text-sky-700 hover:text-red-600 flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                        <X size={13} /> Clear
-                    </button>
                 </div>
             )}
 

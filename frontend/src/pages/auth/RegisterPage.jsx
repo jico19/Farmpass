@@ -787,16 +787,6 @@ const RegisterPage = () => {
                                     <p className="text-[10px] font-black uppercase tracking-widest text-stone-600">Code Sent To Mobile</p>
                                     <p className="font-mono font-bold text-stone-800 mt-0.5">{getValues("phone")}</p>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setCurrentStep(1);
-                                        setOtpError(null);
-                                    }}
-                                    className="text-[10px] font-black uppercase tracking-widest text-green-700 hover:text-green-600 underline cursor-pointer"
-                                >
-                                    Change Number
-                                </button>
                             </div>
 
                             {/* 6 Digit Input Boxes */}
@@ -864,7 +854,10 @@ const RegisterPage = () => {
                             <div className="flex gap-2.5 pt-1">
                                 <button
                                     type="button"
-                                    onClick={() => setCurrentStep(1)}
+                                    onClick={() => {
+                                        setCurrentStep(1);
+                                        setOtpError(null);
+                                    }}
                                     className="border border-stone-200 bg-white text-stone-600 font-medium text-sm px-4 py-2.5 rounded-lg shadow-2xs hover:bg-stone-50 transition-colors duration-100 ease-out cursor-pointer"
                                 >
                                     Back

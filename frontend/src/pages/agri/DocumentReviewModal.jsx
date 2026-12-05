@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import FileViewerModal from '../../components/ui/FileViewerModal';
 import ConfirmationModal from '../../components/ui/ConfirmationModal';
 import RemarksSelector from '../../components/ui/RemarksSelector';
-import { KYC_DOCUMENT_REMARKS } from '../../constants/remarksPresets';
+import { KYC_DOCUMENT_REMARKS, getSelectedTone, parseRemarks } from '../../constants/remarksPresets';
 
 const REQUIRED_DOC_TYPES = ['handlers_license', 'transport_carrier_reg'];
 
@@ -22,6 +22,9 @@ const STATUS_LABELS = {
 const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmitting }) => {
     const [remarks, setRemarks] = useState(farmer.verification_remarks || "");
     const [hasEmptyOther, setHasEmptyOther] = useState(false);
+    const [selectedTone, setSelectedTone] = useState(() =>
+        getSelectedTone(parseRemarks(farmer.verification_remarks || "", KYC_DOCUMENT_REMARKS).selected, KYC_DOCUMENT_REMARKS)
+    );
     const [remarksError, setRemarksError] = useState("");
     const [previewDoc, setPreviewDoc] = useState(null);
     const [viewedTypes, setViewedTypes] = useState([]);
@@ -53,6 +56,9 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
         setPrevFarmerId(farmer.id);
         setRemarks(farmer.verification_remarks || "");
         setHasEmptyOther(false);
+        setSelectedTone(
+            getSelectedTone(parseRemarks(farmer.verification_remarks || "", KYC_DOCUMENT_REMARKS).selected, KYC_DOCUMENT_REMARKS)
+        );
         setRemarksError("");
         setViewedTypes([]);
         setPendingAction(null);
@@ -77,6 +83,7 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
     const handleRemarksChange = (value, meta) => {
         setRemarks(value);
         setHasEmptyOther(meta.hasEmptyOther);
+        setSelectedTone(meta.selectedTone ?? null);
         if (!meta.hasEmptyOther && value.trim()) {
             setRemarksError("");
         } else if (!meta.hasEmptyOther) {
@@ -91,6 +98,12 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
             toast.error('Custom Remark Required', { description: msg });
             return;
         }
+        if (selectedTone === 'issue') {
+            const msg = 'Cannot approve while not-approved issue remarks are selected.';
+            setRemarksError(msg);
+            toast.error('Conflicting Remarks', { description: msg });
+            return;
+        }
         setRemarksError("");
         setPendingAction('approve');
     };
@@ -100,6 +113,12 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
             const msg = "Please specify your custom remark for 'Others'.";
             setRemarksError(msg);
             toast.error('Custom Remark Required', { description: msg });
+            return;
+        }
+        if (selectedTone === 'positive') {
+            const msg = 'Please select a not-approved reason instead of an approval note.';
+            setRemarksError(msg);
+            toast.error('Conflicting Remarks', { description: msg });
             return;
         }
         if (!remarks.trim()) {
@@ -283,18 +302,10 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
                 <div className="flex flex-col sm:flex-row justify-end gap-3 pt-3 border-t border-stone-200/80">
                     <button
                         type="button"
-                        onClick={onClose}
-                        disabled={isSubmitting}
-                        className="btn-tactile px-4 py-2 border border-stone-200 text-stone-700 text-xs font-semibold hover:bg-stone-50 rounded-lg shadow-xs transition-colors disabled:opacity-50"
-                    >
-                        Close
-                    </button>
-
-                    <button
-                        type="button"
                         onClick={handleRequestReject}
-                        disabled={isSubmitting}
-                        className="btn-tactile px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        disabled={isSubmitting || selectedTone === 'positive'}
+                        title={selectedTone === 'positive' ? "Select a not-approved reason instead of an approval note" : undefined}
+                        className="btn-tactile px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         {isSubmitting && pendingAction === 'reject' ? (
                             <><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Processing...</>
@@ -306,8 +317,16 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
                     <button
                         type="button"
                         onClick={handleRequestApprove}
-                        disabled={isSubmitting || !hasAllRequiredDocs || unviewedCount > 0}
-                        title={!hasAllRequiredDocs ? "Both documents must be uploaded" : unviewedCount > 0 ? "View all attached documents first" : undefined}
+                        disabled={isSubmitting || !hasAllRequiredDocs || unviewedCount > 0 || selectedTone === 'issue'}
+                        title={
+                            !hasAllRequiredDocs
+                                ? "Both documents must be uploaded"
+                                : unviewedCount > 0
+                                    ? "View all attached documents first"
+                                    : selectedTone === 'issue'
+                                        ? "Clear issue remarks to approve verification"
+                                        : undefined
+                        }
                         className="btn-tactile px-5 py-2 bg-green-700 hover:bg-green-600 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                         {isSubmitting && pendingAction === 'approve' ? (
