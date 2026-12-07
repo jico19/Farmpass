@@ -389,11 +389,12 @@ def draft_inspector_report(start_date, end_date, requesting_user=None):
     for c in inspector_counts:
         first = c.get("inspector__first_name") or ""
         last = c.get("inspector__last_name") or ""
-        full = f"{first} {last}".strip() or c["inspector__username"]
+        username = c.get("inspector__username") or "FORMER INSPECTOR"
+        full = f"{first} {last}".strip() or username
         share = f"{round((c['count'] / total_verifications * 100), 1)}%" if total_verifications > 0 else "0.0%"
         evidence_rows.append({
             "col1": full.upper(),
-            "col2": c["inspector__username"].upper(),
+            "col2": username.upper(),
             "col3": f"{c['count']:,} verifications",
             "col4": share,
         })

@@ -90,7 +90,7 @@ def send_via_status(application_id, attempt=1, target_status=None):
                 retry_kwargs = {"attempt": attempt + 1}
                 if target_status is not None:
                     retry_kwargs["target_status"] = target_status
-                send_via_status.using(run_after=timedelta(seconds=wait_time)).enqueue(
+                send_via_status.using(run_after=timezone.now() + timedelta(seconds=wait_time)).enqueue(
                     application_id,
                     **retry_kwargs
                 )

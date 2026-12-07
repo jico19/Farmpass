@@ -107,9 +107,11 @@ class TestSendViaStatus(TestCase):
         mock_task_instance = MagicMock()
         mock_using.return_value = mock_task_instance
 
-        # Attempt 1 fails -> should enqueue attempt 2
+        # Attempt 1 fails -> should enqueue attempt 2 with an aware datetime run_after
         send_via_status.func(self.application.id, attempt=1)
         mock_using.assert_called_once()
+        _, using_kwargs = mock_using.call_args
+        assert timezone.is_aware(using_kwargs['run_after'])
         mock_task_instance.enqueue.assert_called_once_with(self.application.id, attempt=2)
 
         # Attempt 3 fails -> should not retry
