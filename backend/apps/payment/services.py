@@ -420,7 +420,7 @@ def verify_session(application_pk: int, user):
             # B. Update the Issued Permit state
             issued_permit.is_paid = True
             issued_permit.payment_method = 'ONLINE'
-            issued_permit.valid_until = timezone.now().date() + timedelta(days=3)
+            issued_permit.valid_until = timezone.localdate() + timedelta(days=3)
 
             # Generate unique numbers using the atomic helpers
             ensure_aic_number(issued_permit)
@@ -541,7 +541,7 @@ def process_xendit_webhook(event_type, data):
 
         issued_permit.is_paid = True
         issued_permit.payment_method = 'ONLINE'
-        issued_permit.valid_until = timezone.now().date() + timedelta(days=3)
+        issued_permit.valid_until = timezone.localdate() + timedelta(days=3)
 
         ensure_aic_number(issued_permit)
         ensure_mao_cert_number(issued_permit)

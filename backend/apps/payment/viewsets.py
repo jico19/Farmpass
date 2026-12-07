@@ -349,7 +349,7 @@ class PaymentViewSet(BaseModelViewSet):
 
             issued_permit.is_paid = True
             issued_permit.payment_method = 'ONLINE'
-            issued_permit.valid_until = timezone.now().date() + timedelta(days=3)
+            issued_permit.valid_until = timezone.localdate() + timedelta(days=3)
 
             services.ensure_aic_number(issued_permit)
             issued_permit.save()

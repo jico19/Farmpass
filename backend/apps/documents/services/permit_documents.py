@@ -879,7 +879,9 @@ def generate_aic_pdf(permit_application_id, current_attempt=1, issued_by_user_id
             # Issuance Text
             p.setFillColor(TEXT_MAIN)
             p.setFont("Helvetica-Bold", 9)
-            issue_date = application.aic_issued_at or (issued_permit.date_issued if issued_permit else timezone.now())
+            issue_date = application.aic_issued_at or (issued_permit.date_issued if issued_permit else timezone.localtime())
+            if hasattr(issue_date, "tzinfo") and issue_date.tzinfo is not None:
+                issue_date = timezone.localtime(issue_date)
             date_str = issue_date.strftime("%B %d, %Y")
             p.drawString(1.5 * cm, current_y, f"Issued this {date_str}, as transport requirement in the Province of Quezon and valid within 48 hours.")
             current_y -= 1.0 * cm
@@ -1026,9 +1028,9 @@ def generate_mao_certificate_pdf(permit_application_id, current_attempt=1, issue
             origins = list(application.origins.all())
             barangay_names = []
             for o in origins:
-                b_name = o.barangay.name if o.barangay else ""
+                b_name = (o.barangay.name or "").strip().upper() if o.barangay else ""
                 if b_name and b_name not in barangay_names:
-                    barangay_names.append(b_name.upper())
+                    barangay_names.append(b_name)
 
             if not barangay_names:
                 barangays_display = "BRGY. LUTUAN BATA"
@@ -1056,7 +1058,7 @@ def generate_mao_certificate_pdf(permit_application_id, current_attempt=1, issue
                     processed_by = name.upper()
 
             # 4. Dates
-            issue_date = application.mao_cert_issued_at or timezone.now()
+            issue_date = timezone.localtime(application.mao_cert_issued_at) if application.mao_cert_issued_at else timezone.localtime()
             day_ordinal = get_ordinal_day(issue_date.day)
             month_name = issue_date.strftime("%B")
             year_str = issue_date.strftime("%Y")

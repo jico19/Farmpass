@@ -212,13 +212,15 @@ class PermitApplicationViewSet(BaseModelViewSet):
         """
         application_instance = self.get_object()
 
-        # Construct payload for serializer
-        data = {
-            "destination": request.data.get("destination"),
-            "transport_date": request.data.get("transport_date"),
-            "purpose": request.data.get("purpose"),
-            "origins": self._parse_bracket_data(request.data),
-        }
+        # Construct payload for serializer — only include fields supplied in the request
+        # so partial resubmits never overwrite fields with None or wipe existing origins.
+        data = {}
+        for field in ("destination", "transport_date", "purpose"):
+            if field in request.data:
+                data[field] = request.data.get(field)
+        parsed_origins = self._parse_bracket_data(request.data)
+        if parsed_origins:
+            data["origins"] = parsed_origins
 
         services.resubmit_application(
             application=application_instance,
