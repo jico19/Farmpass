@@ -286,7 +286,7 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                 'vet_health_cert_fee': Decimal("50.00"),
                 'transport_pass_fee': Decimal("50.00"),
                 'local_transport_permit_fee': Decimal("50.00"),
-                'validity_days': 3,
+                'validity_days': 2,
                 'oic_name': "AMALITA C. AMORES",
                 'oic_title': "OIC - Municipal Agriculturist"
             }
@@ -930,9 +930,9 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
 
                         pay_method = (
                             IssuedPermit.PaymentMethodChoices.ONLINE
-                            if random.random() < 0.60
-                            else IssuedPermit.PaymentMethodChoices.OFFLINE
-                        ) if is_paid else ""
+                            if is_paid
+                            else ""
+                        )
 
                         aic_number = f"AIC-{issued_time.strftime('%m%d')}-{random.randint(100, 999):03d}-{issued_time.strftime('%y')}"
 
@@ -955,7 +955,7 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                             aic_number=aic_number if is_paid else "",
                             aic_pdf=aic_pdf_path if is_paid else None,
                             date_issued=issued_time.date(),
-                            valid_until=issued_time.date() + timedelta(days=3)
+                            valid_until=issued_time.date() + timedelta(days=2)
                         )
 
                         # Synchronize PermitApplication AIC and issuance fields
@@ -980,12 +980,8 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                         payment_time = issued_time + timedelta(minutes=random.randint(15, 120))
                         pay_status = PaymentHistory.Status.SUCCESS if is_paid else PaymentHistory.Status.PENDING
 
-                        if pay_method == IssuedPermit.PaymentMethodChoices.ONLINE:
-                            pay_channel = random.choice(['gcash', 'paymaya', 'card', 'qrph'])
-                            confirming_officer = None
-                        else:
-                            pay_channel = 'gcash'
-                            confirming_officer = random.choice(agri_officers) if is_paid else None
+                        pay_channel = random.choice(['gcash', 'paymaya', 'card', 'qrph'])
+                        confirming_officer = None
 
                         pay_history = PaymentHistory.objects.create(
                             issued_permit=issued_permit,

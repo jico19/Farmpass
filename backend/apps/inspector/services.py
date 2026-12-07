@@ -26,6 +26,15 @@ def create_inspector_log(user, request_data):
         application.is_checked = True
         application.save(update_fields=["is_checked"])
 
+        from apps.dashboard.services import invalidate_dashboard_caches
+        invalidate_dashboard_caches(
+            farmer_id=application.farmer_id,
+            inspector_id=user.id,
+            include_agri=False,
+            include_opv=False,
+            include_all_inspectors=True,
+        )
+
         Notification.objects.create(
             recipient=log_instance.application.farmer,
             type=Notification.Type.INFO,

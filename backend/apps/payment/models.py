@@ -15,7 +15,7 @@ def generate_or_number():
 class PaymentHistory(models.Model):
     class Method(models.TextChoices):
         PAYMAYA = 'paymaya', 'Paymaya'
-        OFFLINE = 'gcash', 'Gcash'
+        GCASH = 'gcash', 'Gcash'
         CARD = 'card', 'Card'
         QRPH = 'qrph', 'QR Ph (Over-the-Counter / Retail Merchant)'
         ONLINE = 'ONLINE', 'Online'
@@ -46,6 +46,9 @@ class PaymentHistory(models.Model):
                 name='unique_payment_or_number',
                 condition=models.Q(or_number__isnull=False) & ~models.Q(or_number=""),
             )
+        ]
+        indexes = [
+            models.Index(fields=['status', 'confirmed_at'], name='payment_hist_status_cnf_idx'),
         ]
 
     def save(self, *args, **kwargs):

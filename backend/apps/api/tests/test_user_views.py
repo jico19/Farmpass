@@ -126,6 +126,22 @@ class UserTokenRefreshTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertIn(response.data.get('code'), ['token_not_valid', 'not_authenticated'])
 
+    def test_disabled_account_login_returns_specific_message(self):
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        url = reverse('token_obtain_pair')
+
+        # Correct password on disabled account -> specific deactivated message
+        res = self.client.post(url, {'username': 'temp_user', 'password': 'password123'})
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(res.data.get('code'), 'account_disabled')
+        self.assertIn('deactivated', res.data.get('error', '').lower())
+
+        # Wrong password on disabled account -> generic invalid credentials message
+        res_wrong = self.client.post(url, {'username': 'temp_user', 'password': 'wrongpassword'})
+        self.assertEqual(res_wrong.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(res_wrong.data.get('code'), 'not_authenticated')
+
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from apps.api.models import FarmerDocument

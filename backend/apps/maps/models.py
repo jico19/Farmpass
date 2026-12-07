@@ -53,6 +53,9 @@ class HogSurvey(models.Model):
 
     class Meta:
         ordering = ["-survey_date"]
+        indexes = [
+            models.Index(fields=["barangay", "-survey_date"], name="maps_survey_brgy_date_idx"),
+        ]
 
 
     def __str__(self):

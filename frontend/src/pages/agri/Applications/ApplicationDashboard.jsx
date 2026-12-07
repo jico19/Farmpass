@@ -4,8 +4,8 @@ import { Eye, Inbox, AlertCircle, Clock, CheckCircle, Search, Filter } from "luc
 import DateFormatter from "../../../components/ui/DateFormatter";
 import ActionGroup from '../../../components/ui/ActionButton';
 import StatusBadge from "../../../components/ui/StatusBadge";
-import { useApplication } from '../../../hooks/useApplications';
-import { useState, useMemo, useEffect } from "react";
+import { useApplication, useApplicationSummary } from '../../../hooks/useApplications';
+import { useState, useEffect } from "react";
 import DataTable from "../../../components/ui/DataTable";
 import KPICard, { KPIGrid } from "../../../components/ui/KPICard";
 
@@ -50,7 +50,7 @@ const ApplicationDashboard = () => {
 
     const FILTER_STATUS_MAP = {
         NEEDS_REVIEW: 'SUBMITTED,MANUAL,OCR_VALIDATED',
-        OPV_REVIEW: 'FORWARDED_TO_OPV,OPV_REJECTED',
+        OPV_REVIEW: 'FORWARDED_TO_OPV',
         OPV_APPROVED: 'OPV_VALIDATED',
         READY: 'RELEASED',
     };
@@ -62,7 +62,7 @@ const ApplicationDashboard = () => {
     const { data, isLoading, isError, isFetching, refetch } = useApplication(limit, offset, apiStatusParam, searchQuery, {
         refetchInterval: 15000 // Automatically refresh review queue every 15s
     });
-    const { data: unfilteredData } = useApplication(1000, 0, undefined, undefined, {
+    const { data: summaryData } = useApplicationSummary({
         refetchInterval: 30000
     });
     const navigate = useNavigate();
@@ -75,16 +75,13 @@ const ApplicationDashboard = () => {
     const applications = data?.results || [];
     const count = data?.count ?? applications.length;
 
-    // Workflow Summary logic
-    const summary = useMemo(() => {
-        const allApps = unfilteredData?.results || [];
-        return {
-            needsReview: allApps.filter(app => ['SUBMITTED', 'MANUAL', 'OCR_VALIDATED'].includes(app.status)).length,
-            atHealthOffice: allApps.filter(app => ['FORWARDED_TO_OPV', 'OPV_REJECTED'].includes(app.status)).length,
-            opvApproved: allApps.filter(app => ['OPV_VALIDATED'].includes(app.status)).length,
-            readyForPermit: allApps.filter(app => ['RELEASED'].includes(app.status)).length
-        };
-    }, [unfilteredData]);
+    // Server-side workflow summary counts
+    const summary = {
+        needsReview: summaryData?.needs_review ?? 0,
+        atHealthOffice: summaryData?.at_opv ?? 0,
+        opvApproved: summaryData?.opv_approved ?? 0,
+        readyForPermit: summaryData?.ready_for_permit ?? 0,
+    };
 
     const isOverdue = (createdAt, status) => {
         if (!['SUBMITTED', 'MANUAL', 'OCR_VALIDATED'].includes(status)) return false;

@@ -54,6 +54,118 @@ class TestOPVIntelligence:
         assert data['charts']['top_barangays'][0]['count'] == 10
         assert data['charts']['top_destinations'][0]['name'] == 'Manila'
 
+    def test_opv_revalidation_updates_validated_at_and_validated_today(self):
+        from django.core.cache import cache
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.permits.services.opv import create_approve_opv_validation, create_reject_opv_validation
+
+        cache.clear()
+        opv = User.objects.create_user(username='opv_reval', role='Opv', password='password', phone_no='09999999991')
+        farmer = User.objects.create_user(username='farmer_reval', role='Farmer', phone_no='09888888881')
+        b1 = Barangay.objects.create(name='Barangay Reval')
+        app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.FORWARDED_TO_OPV,
+            destination='Batangas',
+            transport_date=timezone.localdate(),
+        )
+        TransportOrigin.objects.create(application=app, barangay=b1, number_of_pigs=15)
+
+        # Reject 5 days ago
+        val = create_reject_opv_validation(app.pk, {'remarks': 'Missing docs'}, opv)
+        old_time = timezone.now() - timedelta(days=5)
+        OPVValidation.objects.filter(pk=val.pk).update(validated_at=old_time)
+
+        # Re-approve today
+        files = {
+            'veterinary_health_certificate': SimpleUploadedFile('vhc.pdf', b'%PDF-1.4\n', content_type='application/pdf'),
+            'transportation_pass': SimpleUploadedFile('pass.pdf', b'%PDF-1.4\n', content_type='application/pdf'),
+        }
+        create_approve_opv_validation(app.pk, files, opv, {'aic_verified': True, 'remarks': 'OK'})
+        val.refresh_from_db()
+        assert timezone.localtime(val.validated_at).date() == timezone.localdate()
+
+        client = APIClient()
+        client.force_authenticate(user=opv)
+        res = client.get('/dashboard/opv-metrics/')
+        assert res.status_code == 200
+        assert res.data['kpis']['validated_today'] == 1
+        assert res.data['kpis']['pass_rate'] == 100.0
+        assert res.data['kpis']['total_volume'] == 15
+
+    def test_opv_total_volume_uses_validated_at_not_created_at(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        opv = User.objects.create_user(username='opv_oldapp', role='Opv', password='password', phone_no='09999999992')
+        farmer = User.objects.create_user(username='farmer_oldapp', role='Farmer', phone_no='09888888882')
+        b1 = Barangay.objects.create(name='Barangay OldApp')
+        app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.OPV_VALIDATED,
+            destination='Laguna',
+            transport_date=timezone.localdate(),
+        )
+        # Backdate application creation >30 days ago, but validate today
+        PermitApplication.objects.filter(pk=app.pk).update(created_at=timezone.now() - timedelta(days=45))
+        TransportOrigin.objects.create(application=app, barangay=b1, number_of_pigs=22)
+        OPVValidation.objects.create(
+            application=app,
+            opv_staff=opv,
+            status=OPVValidation.Status.VALIDATED,
+            validated_at=timezone.now(),
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=opv)
+        res = client.get('/dashboard/opv-metrics/')
+        assert res.status_code == 200
+        assert res.data['kpis']['total_volume'] == 22
+        assert res.data['charts']['top_barangays'][0]['name'] == 'Barangay OldApp'
+        assert res.data['charts']['top_destinations'][0]['name'] == 'Laguna'
+
+    def test_active_permits_exclude_expired_and_checked_for_farmer_and_inspector(self):
+        import uuid
+        from django.core.cache import cache
+        from apps.permits.models import IssuedPermit
+
+        cache.clear()
+        farmer = User.objects.create_user(username='farmer_act', role='Farmer', phone_no='09888888883')
+        inspector = User.objects.create_user(username='insp_act', role='Inspector', phone_no='09888888884')
+        today = timezone.localdate()
+
+        def make_released(is_checked, valid_until, is_paid=True):
+            a = PermitApplication.objects.create(
+                farmer=farmer,
+                status=PermitApplication.Status.RELEASED,
+                is_checked=is_checked,
+                destination='Manila',
+                transport_date=today,
+            )
+            IssuedPermit.objects.create(
+                permit_number=uuid.uuid4().hex[:13].upper(),
+                application=a,
+                qr_token=str(uuid.uuid4()),
+                is_paid=is_paid,
+                valid_until=valid_until,
+            )
+            return a
+
+        make_released(is_checked=False, valid_until=today + timedelta(days=2))  # Active
+        make_released(is_checked=False, valid_until=today - timedelta(days=1))  # Expired
+        make_released(is_checked=True, valid_until=today + timedelta(days=2))   # Already checked
+
+        client = APIClient()
+        client.force_authenticate(user=farmer)
+        farmer_res = client.get('/dashboard/farmer-metrics/')
+        assert farmer_res.status_code == 200
+        assert farmer_res.data['kpis']['active_permits'] == 1
+
+        client.force_authenticate(user=inspector)
+        insp_res = client.get('/dashboard/inspector-metrics/')
+        assert insp_res.status_code == 200
+        assert insp_res.data['kpis']['total_active_permits_in_system'] == 1
+
 
 @pytest.mark.django_db
 class TestDashboardSmartInsights:

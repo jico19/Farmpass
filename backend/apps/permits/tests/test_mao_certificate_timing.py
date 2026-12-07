@@ -407,8 +407,9 @@ def test_worker_skips_premature_jobs(case, status, opv_status, missing):
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("worker_stage", ["OPV_VALIDATED", "PAYMENT_PENDING", "RELEASED"])
 def test_real_worker_creates_mao_only_after_confirmation(case, settings, worker_stage):
+    from django.test import override_settings
     from django_tasks_db.models import DBTaskResult
-    from apps.payment.services import confirm_offline_payment
+    from apps.payment.services import farmer_simulate_payment
     from apps.permits.services.permit import issue_permit
 
     app, users, client = case
@@ -442,7 +443,8 @@ def test_real_worker_creates_mao_only_after_confirmation(case, settings, worker_
         issue_permit(app, users["Agri"])
         app.refresh_from_db()
     if worker_stage == "RELEASED":
-        confirm_offline_payment(app.pk, users["Agri"], "OR-MAO-TIMING")
+        with override_settings(DEBUG=True):
+            farmer_simulate_payment(app.pk, users["Farmer"], "gcash")
         app.refresh_from_db()
 
     call_command("db_worker", queue_name="mao-timing-test", batch=True,
@@ -510,8 +512,9 @@ def test_concurrent_opv_approvals_issue_one_certificate(case):
 
 @pytest.mark.django_db
 def test_issued_permit_detail_reports_generating_when_mao_pdf_pending(case):
+    from django.test import override_settings
     from apps.permits.services import issue_permit
-    from apps.payment.services import confirm_offline_payment
+    from apps.payment.services import farmer_simulate_payment
     from apps.documents.services import generate_aic_pdf, generate_permit_pdf, generate_mao_certificate_pdf
 
     app, users, client = case
@@ -521,7 +524,8 @@ def test_issued_permit_detail_reports_generating_when_mao_pdf_pending(case):
     with mock.patch("apps.documents.services.generate_mao_certificate_pdf"):
         confirm_mao_certificate(app, users["Agri"], confirmed=True, reference="Official review 123")
     issue_permit(app, users["Agri"])
-    confirm_offline_payment(app.pk, users["Agri"], "OR-MAO-TIMING-GEN")
+    with override_settings(DEBUG=True):
+        farmer_simulate_payment(app.pk, users["Farmer"], "gcash")
     app.refresh_from_db()
 
     generate_aic_pdf.func(app.pk)

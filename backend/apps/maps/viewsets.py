@@ -234,7 +234,9 @@ class HogSurveyViewSet(BaseModelViewSet):
             if barangay != user.barangay:
                 raise ValidationError({"barangay": "You can only submit surveys for your own barangay."})
         survey = serializer.save()
-        
+        from .survey_import import invalidate_surveys
+        invalidate_surveys()
+
         # Audit Log
         AuditTrail.objects.create(
             who_performed=user,
@@ -251,7 +253,9 @@ class HogSurveyViewSet(BaseModelViewSet):
             if barangay and barangay != user.barangay:
                 raise ValidationError({"barangay": "You cannot change the barangay to another barangay."})
         survey = serializer.save()
-        
+        from .survey_import import invalidate_surveys
+        invalidate_surveys()
+
         # Audit Log
         AuditTrail.objects.create(
             who_performed=user,
@@ -269,7 +273,9 @@ class HogSurveyViewSet(BaseModelViewSet):
         barangay_name = instance.barangay.name
         total_pigs = instance.total_pigs
         instance.delete()
-        
+        from .survey_import import invalidate_surveys
+        invalidate_surveys()
+
         # Audit Log
         AuditTrail.objects.create(
             who_performed=user,

@@ -61,25 +61,6 @@ def agri_user(db):
 
 @pytest.mark.django_db
 class TestPaymentWorkflowCharacterization:
-    def test_offline_confirm_releases_application_and_audits(self, farmer_user, agri_user):
-        application, issued_permit = make_releasable_application(agri_user, farmer_user)
-        fee = int(issued_permit.permit_fee)
-
-        payment_history = services.confirm_offline_payment(application.pk, agri_user, "OR123")
-
-        payment_history.refresh_from_db()
-        assert payment_history.status == payment_models.PaymentHistory.Status.SUCCESS
-        assert payment_history.amount == fee
-        assert payment_history.or_number == "OR123"
-        assert payment_history.confirmed_by == agri_user
-
-        application.refresh_from_db()
-        assert application.status == PermitApplication.Status.RELEASED
-        issued_permit.refresh_from_db()
-        assert issued_permit.is_paid is True
-
-        assert AuditTrail.objects.filter(what_performed__contains="OR123").exists()
-
     def test_checkout_uses_issued_permit_fee_in_gateway_payload(
         self, farmer_user, agri_user
     ):
@@ -115,7 +96,7 @@ class TestPaymentWorkflowCharacterization:
         payment_models.PaymentHistory.objects.create(
             issued_permit=issued_permit,
             status=payment_models.PaymentHistory.Status.SUCCESS,
-            method=payment_models.PaymentHistory.Method.OFFLINE,
+            method=payment_models.PaymentHistory.Method.GCASH,
             amount=int(issued_permit.permit_fee),
             or_number="OR-ABC-111",
         )
@@ -322,13 +303,14 @@ class TestPaymentWorkflowCharacterization:
 
 @pytest.mark.django_db(transaction=True)
 class TestReleasePdfQueuingTiming:
-    def test_offline_release_queues_pdfs_only_after_commit(self, farmer_user, agri_user):
+    def test_online_release_queues_pdfs_only_after_commit(self, farmer_user, agri_user):
         application, issued_permit = make_releasable_application(agri_user, farmer_user)
 
         with mock.patch("apps.payment.services.generate_permit_pdf") as permit_task, \
                 mock.patch("apps.payment.services.generate_aic_pdf") as aic_task, \
-                mock.patch("apps.payment.services.generate_mao_certificate_pdf") as mao_task:
-            services.confirm_offline_payment(application.pk, agri_user, "OR-TIMING1")
+                mock.patch("apps.payment.services.generate_mao_certificate_pdf") as mao_task, \
+                override_settings(DEBUG=True):
+            services.farmer_simulate_payment(application.pk, farmer_user, "gcash")
 
             permit_task.enqueue.assert_called_once_with(permit_application_id=application.pk)
             aic_task.enqueue.assert_called_once_with(permit_application_id=application.pk)
@@ -343,9 +325,10 @@ class TestReleasePdfQueuingTiming:
                 mock.patch(
                     "apps.permits.services.permit.deduct_hog_survey_for_application",
                     side_effect=RuntimeError("survey crash"),
-                ):
+                ), \
+                override_settings(DEBUG=True):
             with pytest.raises(RuntimeError):
-                services.confirm_offline_payment(application.pk, agri_user, "OR-TIMING2")
+                services.farmer_simulate_payment(application.pk, farmer_user, "gcash")
 
         application.refresh_from_db()
         assert application.status != PermitApplication.Status.RELEASED
@@ -358,7 +341,7 @@ class TestReleasePdfQueuingTiming:
 
 @pytest.mark.django_db
 class TestReleaseIdempotency:
-    def test_confirm_offline_payment_double_call_releases_once(self, farmer_user, agri_user):
+    def test_online_payment_double_call_deducts_survey_once(self, farmer_user, agri_user):
         from apps.maps.models import Barangay, HogSurvey
         from apps.permits.models import TransportOrigin
 
@@ -385,17 +368,17 @@ class TestReleaseIdempotency:
             fattener=2,
         )
 
-        services.confirm_offline_payment(application.pk, agri_user, "OR-LOCK1")
+        with override_settings(DEBUG=True):
+            services.farmer_simulate_payment(application.pk, farmer_user, "gcash")
+
+            survey.refresh_from_db()
+            assert survey.fattener == 8
+
+            with pytest.raises(ValidationError):
+                services.farmer_simulate_payment(application.pk, farmer_user, "gcash")
 
         survey.refresh_from_db()
         assert survey.fattener == 8
-
-        with pytest.raises(ValidationError):
-            services.confirm_offline_payment(application.pk, agri_user, "OR-LOCK1")
-
-        survey.refresh_from_db()
-        assert survey.fattener == 8
-        assert AuditTrail.objects.filter(what_performed__contains="OR-LOCK1").count() == 1
         application.refresh_from_db()
         assert application.status == PermitApplication.Status.RELEASED
         issued_permit.refresh_from_db()

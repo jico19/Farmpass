@@ -5,7 +5,7 @@ import FarmerInfo from "./FarmerInfo";
 import UploadDocument from "./UploadDocument";
 import ReviewApplication from "./ReviewApplication";
 import { Check, AlertCircle } from "lucide-react";
-import { useApplicationDetail, useResubmitApplication } from '../../../hooks/useApplications';
+import { useApplicationDetail, useResubmitApplication, useEditApplication } from '../../../hooks/useApplications';
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { getFileObject, isFile } from '../../../lib/utils';
@@ -24,7 +24,8 @@ const STANDARD_PURPOSES = ['Slaughter', 'Breeding', 'Fattening', 'Market / Sale'
  * Reuses the minimalist flow from CreateApplication with pre-filled data and document retention.
  * Follows the FarmPass Design System 2.0 guidelines.
  */
-const ResubmitApplication = () => {
+const ResubmitApplication = ({ mode = "resubmit" }) => {
+    const isEditMode = mode === "edit";
     const { id } = useParams();
     const [step, setStep] = useState(1);
     const [validationAttempt, setValidationAttempt] = useState(0);
@@ -33,7 +34,9 @@ const ResubmitApplication = () => {
     const navigate = useNavigate();
     
     const { data: application, isLoading, isError } = useApplicationDetail(id);
-    const { mutate: resubmit, isPending: isSubmitting } = useResubmitApplication();
+    const { mutate: resubmit, isPending: isResubmitting } = useResubmitApplication();
+    const { mutate: editApp, isPending: isEditing } = useEditApplication();
+    const isSubmitting = isEditMode ? isEditing : isResubmitting;
 
     const {
         register,
@@ -139,21 +142,30 @@ const ResubmitApplication = () => {
     };
 
 
-    if (isError || (application && !["RESUBMISSION", "OPV_REJECTED"].includes(application.status))) {
+    const allowedStatuses = isEditMode
+        ? ["DRAFT", "SUBMITTED", "MANUAL", "OCR_VALIDATED"]
+        : ["RESUBMISSION", "OPV_REJECTED"];
+    const isStatusAllowed = application
+        ? allowedStatuses.includes(application.status) && (!isEditMode || !application.is_checked)
+        : true;
+
+    if (isError || (application && !isStatusAllowed)) {
         return (
             <div className="max-w-3xl mx-auto p-4 sm:p-12 bg-white">
                 <div className="bg-red-50 border border-red-200 rounded-xl shadow-xs p-10 flex flex-col items-center text-center space-y-4">
                     <AlertCircle className="text-red-600" size={32} />
                     <h2 className="text-lg font-bold text-red-700 uppercase tracking-tight">Access Denied</h2>
                     <p className="text-xs font-bold text-stone-600 uppercase tracking-widest leading-relaxed">
-                        This application is not available for resubmission.
+                        {isEditMode
+                            ? "This application can no longer be edited because it has already been endorsed or processed."
+                            : "This application is not available for resubmission."}
                     </p>
                     <button 
                         type="button"
-                        onClick={() => navigate('/farmer/')} 
+                        onClick={() => navigate(isEditMode ? `/farmer/application/detail/${id}` : '/farmer/')} 
                         className="bg-stone-800 hover:bg-stone-700 text-white px-8 py-3 text-[10px] font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors cursor-pointer"
                     >
-                        Return Home
+                        {isEditMode ? "Back to Application" : "Return Home"}
                     </button>
                 </div>
             </div>
@@ -209,7 +221,8 @@ const ResubmitApplication = () => {
             });
         });
 
-        resubmit({ id, formData }, {
+        const submitMutation = isEditMode ? editApp : resubmit;
+        submitMutation({ id, formData }, {
             onSuccess: () => {
                 setPendingSubmitData(null);
                 navigate(`/farmer/application/detail/${id}`);
@@ -252,11 +265,17 @@ const ResubmitApplication = () => {
         <div className="flex-1 max-w-3xl mx-auto p-3 sm:p-6 md:p-10 space-y-6 sm:space-y-8 bg-white min-h-full">
             <div className="space-y-4">
                 <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-700 mb-1">Corrective Action</p>
-                    <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-stone-800 tracking-tight uppercase leading-none">Resubmit Request</h1>
+                    <p className={`text-[10px] font-black uppercase tracking-[0.2em] mb-1 ${isEditMode ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {isEditMode ? "Update Request" : "Corrective Action"}
+                    </p>
+                    <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-stone-800 tracking-tight uppercase leading-none">
+                        {isEditMode ? "Edit Request" : "Resubmit Request"}
+                    </h1>
                 </div>
                 <p className="text-stone-500 font-medium text-xs sm:text-sm md:text-base max-w-xl">
-                    Update the necessary fields or documents to comply with the requirements. Previously uploaded documents are pre-filled so you don't need to upload them again unless you want to replace them.
+                    {isEditMode
+                        ? "Update your travel details, pig counts, or attached documents before MAO endorses your request. Saving changes will automatically re-run OCR verification on all attached documents."
+                        : "Update the necessary fields or documents to comply with the requirements. Previously uploaded documents are pre-filled so you don't need to upload them again unless you want to replace them."}
                 </p>
 
                 {/* Progress Tracker */}
@@ -328,7 +347,7 @@ const ResubmitApplication = () => {
                 </div>
             </div>
 
-            {step === 1 && (application?.remarks || application?.opv_validation?.remarks) && (
+            {!isEditMode && step === 1 && (application?.remarks || application?.opv_validation?.remarks) && (
                 <div className="bg-amber-50 border border-amber-200 p-5 flex gap-4 items-start">
                     <div className="bg-white p-2 border border-amber-200 text-amber-700 shrink-0">
                         <AlertCircle size={16} />
@@ -427,9 +446,11 @@ const ResubmitApplication = () => {
                 isOpen={Boolean(pendingSubmitData)}
                 onClose={() => !isSubmitting && setPendingSubmitData(null)}
                 onYes={() => pendingSubmitData && executeResubmit(pendingSubmitData)}
-                title="Resubmit Permit Request?"
-                message="Are you sure you want to send these updated details and documents back for review?"
-                yesText="Yes, Send Request"
+                title={isEditMode ? "Save Changes & Re-Run OCR?" : "Resubmit Permit Request?"}
+                message={isEditMode
+                    ? "Saving your changes will reset this application to Submitted and automatically re-run OCR verification on all attached documents. Continue?"
+                    : "Are you sure you want to send these updated details and documents back for review?"}
+                yesText={isEditMode ? "Yes, Save Changes" : "Yes, Send Request"}
                 yesVariant="success"
                 isSubmitting={isSubmitting}
                 type="help"

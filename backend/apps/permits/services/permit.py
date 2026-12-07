@@ -136,16 +136,16 @@ def create_permit(files, application, user):
 
     transaction.on_commit(lambda: _complete_submitted_application(application.id))
 
-def resubmit_permit(files, application, user):
+def replace_application_documents(files, application):
     """
-    Handles the logic for resubmitting an application.
-    Updates existing documents linked to origins.
+    Updates or attaches replacement documents linked to an application's origins.
+    Returns the list of updated/created SubmittedDocument IDs.
     """
     document_ids = []
     origins = list(application.origins.order_by('id'))
 
     if not origins:
-        raise ValidationError("Application has no transport origins. Cannot resubmit documents.")
+        raise ValidationError("Application has no transport origins. Cannot update documents.")
 
     for key, file in files.items():
         if key.startswith('origin_idx_'):
@@ -162,7 +162,8 @@ def resubmit_permit(files, application, user):
             origin = origins[origin_index]
         elif key.startswith('origin_'):
             parts = key.split('_')
-            if len(parts) < 3: continue
+            if len(parts) < 3:
+                continue
             origin_id = parts[1]
             doc_type = '_'.join(parts[2:])
             origin = get_object_or_404(models.TransportOrigin, id=origin_id, application=application)
@@ -170,10 +171,9 @@ def resubmit_permit(files, application, user):
             # Common documents linked to the first origin
             doc_type = key
             origin = origins[0]
-        
-        # Check if document already exists
+
         existing_doc = models.SubmittedDocument.objects.filter(origin=origin, document_type=doc_type).first()
-        
+
         if existing_doc:
             serializer = serializers.SubmittedDocumentWriteSerializer(existing_doc, data={
                 'origin': origin.id,
@@ -186,7 +186,7 @@ def resubmit_permit(files, application, user):
                 'document_type': doc_type,
                 'file': file
             })
-            
+
         serializer.is_valid(raise_exception=True)
         doc = serializer.save()
         document_ids.append(doc.id)
@@ -200,6 +200,16 @@ def resubmit_permit(files, application, user):
 
         # Clear OCR results for updated documents
         models.OCRValidationResult.objects.filter(document=doc).delete()
+
+    return document_ids
+
+
+def resubmit_permit(files, application, user):
+    """
+    Handles the logic for resubmitting an application.
+    Updates existing documents linked to origins.
+    """
+    document_ids = replace_application_documents(files=files, application=application)
 
     for d_id in document_ids:
         transaction.on_commit(lambda d_id=d_id: extract_document_info.enqueue(d_id))

@@ -29,6 +29,7 @@ def create_approve_opv_validation(application_id: int, files, staff, data):
                 "opv_staff": staff,
                 "status": models.OPVValidation.Status.VALIDATED,
                 "remarks": data.get('remarks', ''),
+                "validated_at": timezone.now(),
                 "aic_verified": is_aic_verified,
                 "aic_verified_at": timezone.now(),
                 "veterinary_health_certificate": vhc,
@@ -48,6 +49,7 @@ def create_reject_opv_validation(application_id: int, data: dict, staff):
                 "opv_staff": staff,
                 "status": models.OPVValidation.Status.REJECTED,
                 "remarks": data.get('remarks', ''),
+                "validated_at": timezone.now(),
                 "veterinary_health_certificate": None,
                 "transportation_pass": None,
             }

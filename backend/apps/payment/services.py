@@ -417,10 +417,20 @@ def verify_session(application_pk: int, user):
             payment_history.confirmed_at = timezone.now()
             payment_history.save()
 
+            from apps.dashboard.services import invalidate_dashboard_caches
+            invalidate_dashboard_caches(
+                farmer_id=application.farmer_id,
+                include_agri=True,
+                include_opv=False,
+                include_all_inspectors=True,
+            )
+
             # B. Update the Issued Permit state
             issued_permit.is_paid = True
             issued_permit.payment_method = 'ONLINE'
-            issued_permit.valid_until = timezone.localdate() + timedelta(days=3)
+            config = permits.MunicipalConfig.objects.first()
+            validity_days = config.validity_days if config else 2
+            issued_permit.valid_until = timezone.localdate() + timedelta(days=validity_days)
 
             # Generate unique numbers using the atomic helpers
             ensure_aic_number(issued_permit)
@@ -539,9 +549,19 @@ def process_xendit_webhook(event_type, data):
         history.confirmed_at = timezone.now()
         history.save()
 
+        from apps.dashboard.services import invalidate_dashboard_caches
+        invalidate_dashboard_caches(
+            farmer_id=application.farmer_id,
+            include_agri=True,
+            include_opv=False,
+            include_all_inspectors=True,
+        )
+
         issued_permit.is_paid = True
         issued_permit.payment_method = 'ONLINE'
-        issued_permit.valid_until = timezone.localdate() + timedelta(days=3)
+        config = permits.MunicipalConfig.objects.first()
+        validity_days = config.validity_days if config else 2
+        issued_permit.valid_until = timezone.localdate() + timedelta(days=validity_days)
 
         ensure_aic_number(issued_permit)
         ensure_mao_cert_number(issued_permit)
@@ -652,6 +672,14 @@ def farmer_simulate_payment(application_pk: int, user, payment_method: str):
         issued_permit.is_paid = True
         issued_permit.payment_method = permits.IssuedPermit.PaymentMethodChoices.ONLINE
 
+        from apps.dashboard.services import invalidate_dashboard_caches
+        invalidate_dashboard_caches(
+            farmer_id=application.farmer_id,
+            include_agri=True,
+            include_opv=False,
+            include_all_inspectors=True,
+        )
+
         # Assign AIC and MAO Certificate numbers atomically (if not already set)
         ensure_aic_number(issued_permit)
         ensure_mao_cert_number(issued_permit)
@@ -678,109 +706,6 @@ def farmer_simulate_payment(application_pk: int, user, payment_method: str):
 def uuid_hex() -> str:
     """Returns a short random hex string for simulated IDs."""
     return uuid.uuid4().hex[:12]
-
-
-def confirm_offline_payment(application_pk: int, user, or_number: str):
-    """
-    Agri officer confirms a walk-in (offline/cash) payment for an issued permit.
-
-    - Sets PaymentHistory to SUCCESS with method=OFFLINE
-    - Records the OR number and who confirmed it
-    - Marks IssuedPermit as paid
-    - Generates AIC number (atomic, no duplicates)
-    - Advances application to RELEASED
-    - Queues PDF generation
-
-    Args:
-        application_pk: PK of the PermitApplication
-        user: The requesting user (must be Agri role)
-        or_number: Official Receipt number from the cashier
-    """
-    if user.role != 'Agri':
-        raise PermissionDenied("Only Agri officers can confirm offline payments.")
-
-    if not or_number or not or_number.strip():
-        raise ValidationError("Official Receipt (OR) number is required.")
-
-    cleaned_or = or_number.strip()
-    if len(cleaned_or) > 20:
-        raise ValidationError("Official Receipt (OR) number must be 20 characters or fewer.")
-
-    application = get_object_or_404(permits.PermitApplication, pk=application_pk)
-
-    if application.status != permits.PermitApplication.Status.PAYMENT_PENDING:
-        raise ValidationError(
-            f"Application is not awaiting payment. Current status: {application.status}"
-        )
-
-    try:
-        issued_permit = application.issued_permit
-    except permits.IssuedPermit.DoesNotExist:
-        raise ValidationError("No permit has been issued for this application.")
-
-    if issued_permit.is_paid:
-        raise ValidationError("This permit has already been paid.")
-
-    with transaction.atomic():
-        # Lock rows in verify-path order (PaymentHistory -> IssuedPermit -> PermitApplication)
-        # and re-check guards so concurrent release attempts serialize at the DB level.
-        payment_history = models.PaymentHistory.objects.select_for_update().filter(
-            issued_permit=issued_permit
-        ).first()
-        issued_permit = permits.IssuedPermit.objects.select_for_update().get(pk=issued_permit.pk)
-        application = permits.PermitApplication.objects.select_for_update().get(pk=application.pk)
-
-        from apps.permits.services.mao import require_mao_confirmation
-        require_mao_confirmation(application)
-
-        if issued_permit.is_paid:
-            raise ValidationError("This permit has already been paid.")
-        if application.status != permits.PermitApplication.Status.PAYMENT_PENDING:
-            raise ValidationError(
-                f"Application is not awaiting payment. Current status: {application.status}"
-            )
-        if payment_history is not None and payment_history.status == models.PaymentHistory.Status.SUCCESS:
-            raise ValidationError("This permit has already been paid.")
-        if models.PaymentHistory.objects.filter(or_number=cleaned_or).exclude(issued_permit=issued_permit).exists():
-            raise ValidationError("This Official Receipt (OR) number has already been used for another payment.")
-
-        # Create or update a PaymentHistory record for the offline payment
-        payment_history, _ = models.PaymentHistory.objects.update_or_create(
-            issued_permit=issued_permit,
-            defaults={
-                'status': models.PaymentHistory.Status.SUCCESS,
-                'method': models.PaymentHistory.Method.OFFLINE,
-                'amount': int(issued_permit.permit_fee),
-                'or_number': cleaned_or,
-                'confirmed_by': user,
-                'confirmed_at': timezone.now(),
-            }
-        )
-
-        # Mark the issued permit as paid (OFFLINE method)
-        issued_permit.is_paid = True
-        issued_permit.payment_method = permits.IssuedPermit.PaymentMethodChoices.OFFLINE
-
-        # Assign AIC and MAO Certificate numbers atomically (if not already set)
-        ensure_aic_number(issued_permit)
-        ensure_mao_cert_number(issued_permit)
-
-        issued_permit.save()
-
-        # Advance application to RELEASED (triggers SMS + notification)
-        _release_permit_and_queue_pdfs(application)
-
-        AuditTrail.objects.create(
-            who_performed=user,
-            what_performed=(
-                f"[OFFLINE PAYMENT CONFIRMED] - OR#{or_number.strip()} recorded for "
-                f"Permit {issued_permit.permit_number} / "
-                f"Application #{application.application_id} by {user.get_full_name() or user.username}."
-            ),
-            when_performed=timezone.now(),
-        )
-
-    return payment_history
 
 
 def generate_collection_report(user, start_date_str, end_date_str):

@@ -73,7 +73,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
     }
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-stone-100 text-stone-800 border border-stone-200 rounded-md">
-        <Receipt size={13} className="text-stone-500" /> {method || "Direct / Cash"}
+        <Receipt size={13} className="text-stone-500" /> {method || "Online Gateway"}
       </span>
     );
   };
