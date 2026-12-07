@@ -135,3 +135,20 @@ def send_source_farmer_scan_sms(phone_number, application_id, source_farmer_name
     message = f"[FarmPass | Sariaya MAO] Swine from your farm{farmer_label} under Permit #{application_id} was verified at a checkpoint on {timestamp_str}."
     send_sms(phone_number=phone_number.strip(), message=message)
 
+
+@task()
+def send_kyc_status_sms(phone_number, status_label, message):
+    """
+    Sends a farmer KYC verification status SMS (approved or rejected) in the background
+    and records successful delivery in SMSLog.
+    """
+    if not phone_number or not message:
+        return
+    cleaned_phone = phone_number.strip()
+    if send_sms(phone_number=cleaned_phone, message=message):
+        SMSLog.objects.create(
+            phone_number=cleaned_phone,
+            message_type=SMSLog.Type.NOTIFICATION,
+            status_captured=status_label,
+        )
+

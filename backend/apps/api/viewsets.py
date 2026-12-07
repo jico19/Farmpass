@@ -306,6 +306,20 @@ class UserViewSet(BaseModelViewSet):
                 message="Your required licenses have been submitted and are now under review by the Municipal Agriculture Office.",
             )
 
+            farmer_display = user.get_full_name().strip() or user.username
+            agri_notifs = [
+                models.Notification(
+                    recipient=staff,
+                    type=models.Notification.Type.INFO,
+                    section=models.Notification.Section.FARMERS,
+                    title="Farmer Verification Submitted",
+                    message=f"Farmer {farmer_display} submitted KYC credentials for MAO review.",
+                )
+                for staff in models.User.objects.filter(role="Agri")
+            ]
+            if agri_notifs:
+                models.Notification.objects.bulk_create(agri_notifs)
+
             models.AuditTrail.objects.create(
                 who_performed=user,
                 what_performed=f"Farmer {user.username} submitted required licenses for KYC verification.",
@@ -390,13 +404,14 @@ class UserViewSet(BaseModelViewSet):
 
             if target_user.receive_sms and target_user.phone_no:
                 try:
-                    from apps.sms.services import send_sms
-                    send_sms(
-                        target_user.phone_no,
-                        "[FarmPass | Sariaya MAO] Your account documents have been verified by MAO. You may now submit permit applications.",
+                    from apps.sms.task import send_kyc_status_sms
+                    sms_phone = target_user.phone_no
+                    sms_msg = "[FarmPass | Sariaya MAO] Your account documents have been verified by MAO. You may now submit permit applications."
+                    transaction.on_commit(
+                        lambda p=sms_phone, m=sms_msg: send_kyc_status_sms.enqueue(p, "KYC_VERIFIED", m)
                     )
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning("Failed to enqueue KYC approval SMS for user %s: %s", target_user.pk, e)
 
             models.AuditTrail.objects.create(
                 who_performed=request.user,
@@ -423,6 +438,18 @@ class UserViewSet(BaseModelViewSet):
                 title="Document Verification Needs Attention",
                 message=f"Your documents were not approved: {target_user.verification_remarks}. Please re-upload updated copies.",
             )
+
+            if target_user.receive_sms and target_user.phone_no:
+                try:
+                    from apps.sms.task import send_kyc_status_sms
+                    sms_phone = target_user.phone_no
+                    short_remark = (target_user.verification_remarks or "")[:70]
+                    sms_msg = f"[FarmPass | Sariaya MAO] Your KYC docs were not approved: {short_remark}. Please re-upload on your portal."
+                    transaction.on_commit(
+                        lambda p=sms_phone, m=sms_msg: send_kyc_status_sms.enqueue(p, "KYC_REJECTED", m)
+                    )
+                except Exception as e:
+                    logger.warning("Failed to enqueue KYC rejection SMS for user %s: %s", target_user.pk, e)
 
             models.AuditTrail.objects.create(
                 who_performed=request.user,

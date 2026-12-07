@@ -256,11 +256,41 @@ class KYCVerificationTests(APITestCase):
         self.assertTrue(all(d.is_verified for d in self.farmer.farmer_documents.all()))
 
         # Agri officer can reject if needed
-        res = self.client.post(verify_url, {"action": "reject", "remarks": "Trader pass expired."})
+        with patch("apps.sms.task.send_kyc_status_sms") as mock_kyc_sms:
+            with self.captureOnCommitCallbacks(execute=True):
+                res = self.client.post(verify_url, {"action": "reject", "remarks": "Trader pass expired."})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.farmer.refresh_from_db()
         self.assertEqual(self.farmer.verification_status, User.VerificationStatus.REJECTED)
         self.assertEqual(self.farmer.verification_remarks, "Trader pass expired.")
+        mock_kyc_sms.enqueue.assert_called_once()
+        args, _ = mock_kyc_sms.enqueue.call_args
+        self.assertEqual(args[0], self.farmer.phone_no)
+        self.assertEqual(args[1], "KYC_REJECTED")
+        self.assertIn("Trader pass expired.", args[2])
+
+    def test_farmer_kyc_upload_notifies_agri_staff(self):
+        from apps.api.models import Notification
+        self.client.force_authenticate(user=self.farmer)
+        jpeg_bytes = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9"
+        response = self.client.post(
+            reverse("user-documents"),
+            {
+                "handlers_license": SimpleUploadedFile("license.jpg", jpeg_bytes, content_type="image/jpeg"),
+                "handlers_license_expiry": "2027-01-01",
+                "transport_carrier_reg": SimpleUploadedFile("transport.jpg", jpeg_bytes, content_type="image/jpeg"),
+                "transport_carrier_reg_expiry": "2027-02-01",
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.agri,
+                section=Notification.Section.FARMERS,
+                title="Farmer Verification Submitted",
+            ).exists()
+        )
 
     def test_agri_can_approve_documents_with_document_updates(self):
         doc = FarmerDocument.objects.create(

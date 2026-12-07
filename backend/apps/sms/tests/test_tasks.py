@@ -181,3 +181,21 @@ class TestSendViaStatus(TestCase):
         send_via_status.func(self.application.id)
 
         mock_send_sms.assert_called_once()
+
+    @patch('apps.sms.task.send_sms')
+    def test_send_kyc_status_sms_logs_on_success(self, mock_send_sms):
+        from apps.sms.task import send_kyc_status_sms
+        mock_send_sms.return_value = True
+
+        send_kyc_status_sms.func("09123456789", "KYC_REJECTED", "Test KYC message")
+
+        mock_send_sms.assert_called_once_with(
+            phone_number="09123456789",
+            message="Test KYC message",
+        )
+        log = SMSLog.objects.filter(
+            phone_number="09123456789",
+            status_captured="KYC_REJECTED",
+        ).first()
+        assert log is not None
+        assert log.message_type == SMSLog.Type.NOTIFICATION
