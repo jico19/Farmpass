@@ -43,7 +43,7 @@ function TermsPrivacyModal({ isOpen, onClose, onAccept }) {
                     <div className="bg-green-50/80 border border-green-600/30 rounded-lg p-3.5 flex items-start gap-2.5 text-stone-800">
                         <CheckCircle2 size={16} className="text-green-700 shrink-0 mt-0.5" />
                         <p className="text-xs">
-                            By creating an account, you consent to submitting your personal and farm data to FarmPass <strong>solely for official municipal and provincial livestock regulation</strong>.
+                            By creating an account, you agree to share your personal and farm details with FarmPass <strong>only for official municipal and provincial livestock permitting</strong>.
                         </p>
                     </div>
 
@@ -54,7 +54,7 @@ function TermsPrivacyModal({ isOpen, onClose, onAccept }) {
                             1. Legal Basis & Data Privacy Act Compliance
                         </h3>
                         <p>
-                            The Municipal Agriculture Office (MAO) of Sariaya, Quezon processes your personal information in strict adherence to the <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>. We implement physical, technical, and administrative safeguards to protect your records from unauthorized access, alteration, or disclosure.
+                            The Municipal Agriculture Office (MAO) of Sariaya, Quezon handles your personal information under the <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>. We use technical and office safeguards to protect your records from unauthorized access or changes.
                         </p>
                     </div>
 
@@ -65,7 +65,7 @@ function TermsPrivacyModal({ isOpen, onClose, onAccept }) {
                             2. Sole Operational Purpose of Collected Data
                         </h3>
                         <p>
-                            Any information you submit—including your legal name, mobile phone number, farm address, livestock herd numbers, and scanned government credentials—is collected and used <strong>solely and exclusively for municipal operations</strong>:
+                            Any details you submit, including your legal name, mobile number, farm address, pig counts, and uploaded IDs or licenses, are collected and used <strong>only for official municipal operations</strong>:
                         </p>
                         <ul className="list-disc pl-5 space-y-1 text-stone-700">
                             <li>Evaluating and issuing official Livestock Transport Permits and Animal Inspection Certificates (AIC).</li>
@@ -74,7 +74,7 @@ function TermsPrivacyModal({ isOpen, onClose, onAccept }) {
                             <li>Sending essential SMS verification codes (OTP) and permit status alerts.</li>
                         </ul>
                         <p className="font-semibold text-stone-800">
-                            Your information will never be sold, leased, or shared with commercial entities or unauthorized third parties.
+                            Your information will never be sold, rented, or shared with outside companies or unauthorized people.
                         </p>
                     </div>
 
@@ -85,7 +85,7 @@ function TermsPrivacyModal({ isOpen, onClose, onAccept }) {
                             3. Data Security & Storage
                         </h3>
                         <p>
-                            Sensitive citizen fields (such as contact numbers, farm identities, and license credentials) are encrypted at rest using strong AES cryptography. Access is strictly restricted to designated MAO and Provincial Veterinary Office (OPV) personnel through role-based access control.
+                            Sensitive details (such as contact numbers, farm locations, and license files) are encrypted and stored safely. Only authorized MAO and Provincial Veterinary Office (OPV) staff can view them.
                         </p>
                     </div>
 
@@ -96,7 +96,7 @@ function TermsPrivacyModal({ isOpen, onClose, onAccept }) {
                             4. Citizen Data Rights & Portability
                         </h3>
                         <p>
-                            Under RA 10173, you retain the right to access your stored data, rectify inaccurate records, and request an official machine-readable export of your personal information dossier directly through your account settings.
+                            Under RA 10173, you have the right to view your stored data, fix wrong details, and download a copy of your personal data from your account settings.
                         </p>
                     </div>
 
@@ -107,7 +107,7 @@ function TermsPrivacyModal({ isOpen, onClose, onAccept }) {
                             5. User Responsibility
                         </h3>
                         <p>
-                            You certify that all credentials, documentation, and shipment figures submitted are true and correct. Submission of fraudulent documents or unauthorized livestock movements is subject to administrative permit revocation and sanctions under municipal livestock ordinances.
+                            You confirm that all documents and livestock counts you submit are true and accurate. Submitting fake documents or moving livestock without a permit may lead to permit cancellation and penalties under municipal rules.
                         </p>
                     </div>
                 </div>

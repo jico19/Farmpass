@@ -19,7 +19,7 @@ from .services import (
 logger = logging.getLogger(__name__)
 
 
-def _fmt_delta(delta_obj, label="vs prior 30d"):
+def _fmt_delta(delta_obj, label="vs last 30d"):
     """Format a compute_delta dict into a concise parenthetical clause."""
     if not isinstance(delta_obj, dict):
         return ""
@@ -211,7 +211,7 @@ class DeterministicTakeawayBuilder:
             "summary": "No role-specific metrics available.",
             "chart_insights": {},
             "trends": [{"text": "No activity recorded.", "severity": "neutral"}],
-            "actions": ["Record operational activity to populate descriptive metrics."],
+            "actions": ["Log permit activity to show dashboard metrics."],
         }
 
     @classmethod
@@ -261,11 +261,11 @@ class DeterministicTakeawayBuilder:
                 else f"All {tot_b} barangays reported for the current census quarter."
             )
         else:
-            density_title = "No Census Observations Recorded"
+            density_title = "No Hog Survey Data Yet"
             density_insight = (
                 f"0 registered pigs recorded across {obs_b}/{tot_b} barangays for the latest completed quarter."
             )
-            density_action = "Upload or encode barangay hog survey records to populate municipal density."
+            density_action = "Upload or enter barangay hog survey records to show pig density."
 
         # 2. Status / pipeline bottleneck takeaway
         if bottleneck:
@@ -274,24 +274,24 @@ class DeterministicTakeawayBuilder:
                 if bottleneck.get("oldest_hours") is not None
                 else ""
             )
-            status_title = f"Bottleneck: {bottleneck['label']} ({bottleneck['count']})"
+            status_title = f"Slowest Stage: {bottleneck['label']} ({bottleneck['count']})"
             status_insight = (
                 f"{bottleneck['label']} holds the largest active queue with {bottleneck['count']} "
                 f"application(s){age_str}. Breakdown: {pending_agri} at Agri, {at_opv} at OPV, "
                 f"{awaiting_pay} awaiting payment."
             )
             status_action = (
-                f"Clear the {pending_agri} Agri review item(s) first to unblock OPV forwarding."
+                f"Review the {pending_agri} Agri item(s) first so they can move to OPV."
                 if pending_agri > 0
                 else f"Monitor {at_opv} OPV-queued and {awaiting_pay} payment-pending applications."
             )
         else:
-            status_title = "No Active Pipeline Backlog"
+            status_title = "No Pending Applications"
             status_insight = (
                 f"0 applications waiting in Agri review, OPV review, or payment. "
                 f"{rel_30} permit(s) released from {sub_30} submission(s) in the last 30 days."
             )
-            status_action = "Pipeline queues are clear; no backlog intervention needed."
+            status_action = "All review queues are clear."
 
         # 3. Trade Flow (Local vs Inter-Municipal) takeaway
         ship_delta_str = _fmt_delta(deltas.get("swine_shipped"))
@@ -299,30 +299,30 @@ class DeterministicTakeawayBuilder:
         ext_30 = facts.get("external_shipped_30d", 0)
         ext_pct = facts.get("external_share_30d_pct", 0.0)
         if shipped_30 > 0:
-            sub_title = f"{ext_pct}% Inter-Municipal Outflow ({shipped_30:,} Heads)"
+            sub_title = f"{ext_pct}% Outside Sariaya ({shipped_30:,} Heads)"
             sub_insight = (
-                f"{ext_30:,} heads moved outside Sariaya vs. {local_30:,} intra-municipal "
+                f"{ext_30:,} heads moved outside Sariaya vs. {local_30:,} inside Sariaya "
                 f"across {rel_30} released permit(s){ship_delta_str}."
             )
             if top_outflow and (top_outflow.get("outflow_pct") or 0) >= 50:
                 sub_action = (
-                    f"Reconcile {top_outflow['name']}'s {top_outflow['outflow_pct']}% 30-day stock drawdown "
+                    f"Check {top_outflow['name']}'s {top_outflow['outflow_pct']}% 30-day stock decrease "
                     f"against its latest hog survey."
                 )
             else:
                 sub_action = (
                     f"Monitor {top_outflow['name']} ({top_outflow['shipped']:,} heads) as the highest 30-day source."
                     if top_outflow
-                    else "Continue monitoring inter-municipal vs. local shipment balance."
+                    else "Continue monitoring local vs. outside Sariaya shipments."
                 )
         else:
             pri_ship = (deltas.get("swine_shipped") or {}).get("prior", 0)
             sub_title = "0 Heads Shipped in 30 Days"
-            sub_insight = f"No released swine shipments in the last 30 days (prior 30d: {pri_ship:,} heads)."
+            sub_insight = f"No released swine shipments in the last 30 days (last 30d: {pri_ship:,} heads)."
             sub_action = (
-                f"Release pending cleared applications ({awaiting_pay} awaiting payment) to restore transit flow."
+                f"Release pending cleared applications ({awaiting_pay} awaiting payment) so permits can be used."
                 if awaiting_pay > 0
-                else "No released shipments to reconcile for this 30-day window."
+                else "No released shipments to check for this 30-day window."
             )
 
         # 4. Revenue trend takeaway
@@ -331,20 +331,20 @@ class DeterministicTakeawayBuilder:
             rev_title = f"PHP {rev_30:,.2f} Collected (30d)"
             rev_insight = (
                 f"PHP {rev_30:,.2f} cleared across {total_tx} transaction(s){rev_delta_str}. "
-                f"Digital channels represent {digital_share}% ({digital_tx}/{total_tx}); "
-                f"OTC/other accounts for PHP {otc_rev:,.2f}."
+                f"Online payments make up {digital_share}% ({digital_tx}/{total_tx}); "
+                f"cash/other payments total PHP {otc_rev:,.2f}."
             )
             rev_action = (
-                f"Reconcile PHP {otc_rev:,.2f} in non-digital collections with the Municipal Treasurer."
+                f"Check PHP {otc_rev:,.2f} in non-digital payments with the Municipal Treasurer."
                 if otc_rev > 0
-                else f"100% of 30-day collections ({total_tx} tx) settled digitally."
+                else f"100% of 30-day collections ({total_tx} tx) paid online."
             )
         else:
             pri_rev = (deltas.get("revenue_php") or {}).get("prior", 0)
             rev_title = "PHP 0.00 Collected (30d)"
-            rev_insight = f"No cleared permit payments in the last 30 days (prior 30d: PHP {pri_rev:,.2f})."
+            rev_insight = f"No cleared permit payments in the last 30 days (last 30d: PHP {pri_rev:,.2f})."
             rev_action = (
-                f"Follow up on {awaiting_pay} payment-pending permit(s) awaiting settlement."
+                f"Follow up on {awaiting_pay} permit(s) waiting for payment."
                 if awaiting_pay > 0
                 else "No pending permit fees to collect."
             )
@@ -372,25 +372,25 @@ class DeterministicTakeawayBuilder:
             "actions": actions,
             "chart_insights": {
                 "density_trend": {
-                    "category": "CENSUS CONCENTRATION",
+                    "category": "PIG SURVEY SHARE",
                     "title": density_title,
                     "insight": density_insight,
                     "action": density_action,
                 },
                 "status_distribution": {
-                    "category": "PIPELINE BOTTLENECK",
+                    "category": "REVIEW QUEUE",
                     "title": status_title,
                     "insight": status_insight,
                     "action": status_action,
                 },
                 "submission_trend": {
-                    "category": "30-DAY OUTFLOW",
+                    "category": "LOCAL VS OUTSIDE",
                     "title": sub_title,
                     "insight": sub_insight,
                     "action": sub_action,
                 },
                 "revenue_trend": {
-                    "category": "REVENUE MIX",
+                    "category": "PAYMENT METHODS",
                     "title": rev_title,
                     "insight": rev_insight,
                     "action": rev_action,
@@ -425,22 +425,22 @@ class DeterministicTakeawayBuilder:
         # 1. Validation history
         if processed > 0:
             turn_clause = (
-                f" Average turnaround: {_fmt_hours(turnaround)}."
+                f" Average review time: {_fmt_hours(turnaround)}."
                 if turnaround is not None
                 else ""
             )
-            vh_title = f"{processed} Validations Processed (30d)"
+            vh_title = f"{processed} Reviews Completed (30d)"
             vh_insight = (
                 f"Processed {processed} application(s){val_delta} at a {pass_rate}% pass rate{pass_delta}.{turn_clause}"
             )
             vh_action = (
                 f"Review {waiting} waiting application(s) (oldest waiting {_fmt_hours(oldest_wait)})."
                 if waiting > 0
-                else "Validation queue is currently empty."
+                else "No applications waiting for review."
             )
         else:
-            vh_title = "0 Validations Processed (30d)"
-            vh_insight = f"No OPV validations logged in the last 30 days; {waiting} item(s) currently waiting."
+            vh_title = "0 Reviews Completed (30d)"
+            vh_insight = f"No OPV reviews logged in the last 30 days; {waiting} item(s) currently waiting."
             vh_action = (
                 f"Process the {waiting} queued application(s) awaiting OPV review."
                 if waiting > 0
@@ -455,12 +455,12 @@ class DeterministicTakeawayBuilder:
                 f"'{top_rej['reason']}' caused {top_rej['count']} of {rejected} holds."
             )
             rr_action = (
-                f"Flag '{top_rej['reason']}' during Agri pre-screening to cut OPV rework."
+                f"Check '{top_rej['reason']}' during Agri review to cut repeat work."
             )
         else:
             rr_title = "0 Rejections Recorded (30d)"
-            rr_insight = f"All {processed} processed validation(s) passed without rejection in the last 30 days."
-            rr_action = "No recurring document rejection pattern detected this period."
+            rr_insight = f"All {processed} reviewed application(s) passed without rejection in the last 30 days."
+            rr_action = "No repeat rejection issues this period."
 
         # 3. Top origin barangays
         if top_origin and volume > 0:
@@ -469,11 +469,11 @@ class DeterministicTakeawayBuilder:
                 f"{top_origin['name']} originated {top_origin['count']:,} of {volume:,} validated swine heads "
                 f"over the last 30 days."
             )
-            ob_action = f"Focus routine health certificate audits on shipments from {top_origin['name']}."
+            ob_action = f"Double-check health certificates for shipments from {top_origin['name']}."
         else:
             ob_title = "No Validated Origins (30d)"
             ob_insight = "No validated swine headcount recorded by origin barangay in the last 30 days."
-            ob_action = "Approve pending OPV applications to populate origin volume distribution."
+            ob_action = "Approve pending OPV applications to show origin pig counts."
 
         # 4. Top destination markets
         if top_dest and volume > 0:
@@ -482,30 +482,30 @@ class DeterministicTakeawayBuilder:
                 f"{top_dest['name']} received {top_dest['count']:,} of {volume:,} validated swine heads "
                 f"in the last 30 days."
             )
-            dm_action = f"Confirm receiving accreditation remains current for {top_dest['name']}."
+            dm_action = f"Check that buyer accreditation is active for {top_dest['name']}."
         else:
             dm_title = "No Validated Destinations (30d)"
             dm_insight = "No validated shipment destinations recorded in the last 30 days."
-            dm_action = "Destination rankings will populate once OPV validations are approved."
+            dm_action = "Destination rankings will appear once OPV reviews are approved."
 
         # 5. SLA Turnaround buckets takeaway
         sla_pct = facts.get("within_24h_sla_pct")
         over_24h = facts.get("over_24h_count", 0)
         if sla_pct is not None:
-            sla_title = f"{sla_pct}% Cleared Within 24h SLA"
+            sla_title = f"{sla_pct}% Reviewed Within 24h"
             sla_insight = (
-                f"{sla_pct}% of validated permits cleared within 24 hours; "
-                f"{over_24h} exceeded 24 hours (average {_fmt_hours(turnaround)})."
+                f"{sla_pct}% of reviewed permits cleared within 24 hours; "
+                f"{over_24h} took over 24 hours (average {_fmt_hours(turnaround)})."
             )
             sla_action = (
-                f"Audit the {over_24h} validation(s) exceeding 24 hours to remove handoff delays."
+                f"Check the {over_24h} review(s) over 24 hours to reduce delays."
                 if over_24h > 0
-                else "All sampled 30-day validations met the 24-hour SLA target."
+                else "All reviews in the last 30 days finished within 24 hours."
             )
         else:
-            sla_title = "No SLA Samples (30d)"
-            sla_insight = "No completed validations in the last 30 days to measure SLA buckets."
-            sla_action = "Process queued OPV applications to populate turnaround buckets."
+            sla_title = "No Reviews Yet (30d)"
+            sla_insight = "No completed reviews in the last 30 days to measure review speed."
+            sla_action = "Review queued OPV applications to show review speed."
 
         # 6. Top Origin -> Destination corridor takeaway
         top_corr = facts.get("top_corridor")
@@ -516,11 +516,11 @@ class DeterministicTakeawayBuilder:
                 f"{top_corr['corridor']} carried {top_corr['count']:,} heads ({corr_share}% of "
                 f"validated 30-day volume)."
             )
-            corr_action = f"Prioritize veterinary spot-checks along {top_corr['corridor']}."
+            corr_action = f"Focus vet spot-checks along {top_corr['corridor']}."
         else:
-            corr_title = "No Active Corridors (30d)"
-            corr_insight = "No validated origin-to-destination corridors recorded in the last 30 days."
-            corr_action = "Corridor rankings populate once OPV validations are approved."
+            corr_title = "No Active Routes (30d)"
+            corr_insight = "No validated origin-to-destination routes recorded in the last 30 days."
+            corr_action = "Route rankings appear once OPV reviews are approved."
 
         trends = [
             {
@@ -545,37 +545,37 @@ class DeterministicTakeawayBuilder:
             "actions": actions,
             "chart_insights": {
                 "validation_history": {
-                    "category": "THROUGHPUT & QUEUE",
+                    "category": "REVIEWS & QUEUE",
                     "title": vh_title,
                     "insight": vh_insight,
                     "action": vh_action,
                 },
                 "rejection_reasons": {
-                    "category": "REJECTION DRIVER",
+                    "category": "REJECTION REASONS",
                     "title": rr_title,
                     "insight": rr_insight,
                     "action": rr_action,
                 },
                 "top_barangays": {
-                    "category": "ORIGIN CONCENTRATION",
+                    "category": "TOP ORIGINS",
                     "title": ob_title,
                     "insight": ob_insight,
                     "action": ob_action,
                 },
                 "top_destinations": {
-                    "category": "DESTINATION CORRIDOR",
+                    "category": "TOP DESTINATIONS",
                     "title": dm_title,
                     "insight": dm_insight,
                     "action": dm_action,
                 },
                 "turnaround_buckets": {
-                    "category": "SLA COMPLIANCE",
+                    "category": "REVIEW SPEED",
                     "title": sla_title,
                     "insight": sla_insight,
                     "action": sla_action,
                 },
                 "top_corridors": {
-                    "category": "ORIGIN-DESTINATION ROUTE",
+                    "category": "TOP ROUTES",
                     "title": corr_title,
                     "insight": corr_insight,
                     "action": corr_action,
@@ -614,11 +614,11 @@ class DeterministicTakeawayBuilder:
         # 1. Transport volume takeaway
         if shipped_30 > 0:
             dest_clause = (
-                f" Primary destination: {top_dest['name']} ({top_dest['pigs']:,} heads)."
+                f" Top destination: {top_dest['name']} ({top_dest['pigs']:,} heads)."
                 if top_dest
                 else ""
             )
-            avg_clause = f" Average batch: {avg_pigs} heads/permit." if avg_pigs else ""
+            avg_clause = f" Average trip: {avg_pigs} heads/permit." if avg_pigs else ""
             vol_title = f"{shipped_30:,} Heads Shipped (30d)"
             vol_insight = (
                 f"Shipped {shipped_30:,} pigs in the last 30 days{ship_delta}.{avg_clause}{dest_clause}"
@@ -632,10 +632,10 @@ class DeterministicTakeawayBuilder:
             pri_ship = (deltas.get("swine_shipped") or {}).get("prior", 0)
             vol_title = "0 Heads Shipped (30d)"
             vol_insight = (
-                f"No released shipments in the last 30 days (prior 30d: {pri_ship:,} heads)."
+                f"No released shipments in the last 30 days (last 30d: {pri_ship:,} heads)."
             )
             vol_action = (
-                f"Settle {pending_pay} pending payment(s) to release your queued permit(s)."
+                f"Pay {pending_pay} pending fee(s) to release your queued permit(s)."
                 if pending_pay > 0
                 else "No pending shipments in queue."
             )
@@ -650,17 +650,17 @@ class DeterministicTakeawayBuilder:
             note = f" Latest remark: \"{remarks[0][:80]}\"." if remarks else ""
             st_title = f"{rejected_30} Hold(s) in Last 30 Days"
             st_insight = (
-                f"{approved_30} of {decided_30} decided application(s) cleared on first pass "
+                f"{approved_30} of {decided_30} decided application(s) approved on the first try "
                 f"({first_pass}%).{turn_clause}{note}"
             )
             st_action = "Fix the flagged requirement in your rejected application and resubmit."
         elif decided_30 > 0:
-            st_title = f"{first_pass}% First-Pass Approval (30d)"
+            st_title = f"{first_pass}% Approved First Try (30d)"
             st_insight = (
                 f"{approved_30} of {decided_30} decided application(s) cleared with 0 rejections.{turn_clause}"
             )
             st_action = (
-                f"Settle {pending_pay} pending payment(s) to release your QR code."
+                f"Pay {pending_pay} pending fee(s) to release your QR code."
                 if pending_pay > 0
                 else f"{active} approved permit(s) are ready for transport."
             )
@@ -670,7 +670,7 @@ class DeterministicTakeawayBuilder:
                 f"No completed approval decisions in the last 30 days.{turn_clause}"
             )
             st_action = (
-                f"Settle {pending_pay} pending payment(s) to release your permit."
+                f"Pay {pending_pay} pending fee(s) to release your permit."
                 if pending_pay > 0
                 else "Submit a permit request when your next batch is ready."
             )
@@ -681,10 +681,10 @@ class DeterministicTakeawayBuilder:
             td_insight = (
                 f"{top_dest['name']} received {top_dest['pigs']:,} of your shipped pigs in the last 30 days."
             )
-            td_action = f"Confirm receiving schedule with {top_dest['name']} before filing your next batch."
+            td_action = f"Check delivery hours with {top_dest['name']} before your next application."
         else:
-            td_title = "No Buyer Markets Logged (30d)"
-            td_insight = "No released shipments to rank buyer destinations in the last 30 days."
+            td_title = "No Destinations Yet (30d)"
+            td_insight = "No released permits to rank destinations in the last 30 days."
             td_action = "Destination rankings update automatically once permits are released."
 
         trends = []
@@ -737,13 +737,13 @@ class DeterministicTakeawayBuilder:
                     "action": vol_action,
                 },
                 "status_distribution": {
-                    "category": "APPROVAL FUNNEL",
+                    "category": "APPLICATION STATUS",
                     "title": st_title,
                     "insight": st_insight,
                     "action": st_action,
                 },
                 "top_destinations": {
-                    "category": "BUYER MARKETS",
+                    "category": "TOP DESTINATIONS",
                     "title": td_title,
                     "insight": td_insight,
                     "action": td_action,
@@ -773,30 +773,30 @@ class DeterministicTakeawayBuilder:
         outflow_pct = kpis.get("outflow_to_stock_pct")
         raiser_count = census.get("raiser_count", 0)
         qoq_delta = deltas.get("total_pigs_qoq")
-        qoq_str = _fmt_delta(qoq_delta, label="vs prior quarter")
+        qoq_str = _fmt_delta(qoq_delta, label="vs last quarter")
 
         if has_obs is False or total_pigs is None:
             return {
-                "summary": f"No census observations recorded for {b_name} in the latest completed quarter.",
+                "summary": f"No hog survey records for {b_name} in the latest quarter.",
                 "trends": [
                     {
-                        "text": f"0 census observations for {b_name} in the latest quarter.",
+                        "text": f"0 hog survey records for {b_name} in the latest quarter.",
                         "severity": "warning",
                     }
                 ],
-                "actions": [f"Encode hog survey entries for {b_name} to establish current quarter stock."],
+                "actions": [f"Enter hog survey entries for {b_name} to record current quarter stock."],
                 "chart_insights": {
                     "density_trend": {
-                        "category": "CENSUS GAP",
+                        "category": "MISSING SURVEY",
                         "title": f"No Quarter Data for {b_name}",
-                        "insight": f"{b_name} has no recorded hog survey observations in the latest completed quarter ({permits_30} originating permits in last 30 days).",
-                        "action": "Submit current-quarter raiser counts so stock and outflow rates can be tracked.",
+                        "insight": f"{b_name} has no recorded hog survey entries in the latest completed quarter ({permits_30} originating permits in last 30 days).",
+                        "action": "Submit current-quarter raiser counts so stock and shipped pigs can be tracked.",
                     },
                     "survey_velocity": {
-                        "category": "OUTFLOW TRACKING",
+                        "category": "PIGS SHIPPED",
                         "title": f"{permits_30} Originating Permit(s) (30d)",
                         "insight": f"{shipped_30:,} pigs shipped out over {permits_30} permit(s) in the last 30 days, with no baseline quarter stock to compare against.",
-                        "action": "Record a baseline hog survey before evaluating herd growth or drawdown.",
+                        "action": "Record a baseline hog survey before comparing herd growth or drops.",
                     },
                 },
             }
@@ -810,14 +810,14 @@ class DeterministicTakeawayBuilder:
                 f"grow-out stock: {grow_out:,}."
             )
             st_action = (
-                f"Breeding share is below 10% ({breeder_share}%); monitor local farrowing replenishment."
+                f"Breeding share is below 10% ({breeder_share}%); watch local piglet supply."
                 if (breeder_share or 0) < 10
                 else f"Breeding herd stands at {breeder_share}% ({breeder_count:,} heads) supporting local stock."
             )
         else:
             st_title = f"{total_pigs:,} Pigs Registered"
             st_insight = f"{b_name} recorded {total_pigs:,} pigs across {raiser_count} raiser(s){qoq_str}."
-            st_action = "Verify raiser counts on the next quarterly enumeration."
+            st_action = "Check raiser counts in the next quarterly hog survey."
 
         # 2. Quarterly trend & outflow takeaway
         perm_delta = _fmt_delta(deltas.get("permits_originating"))
@@ -835,7 +835,7 @@ class DeterministicTakeawayBuilder:
             )
         else:
             vel_action = (
-                f"Outflow remains within registered stock ({outflow_pct}% drawdown in 30 days)."
+                f"Outflow remains within registered stock ({outflow_pct}% used in 30 days)."
                 if outflow_pct is not None
                 else "Keep quarterly surveys updated as shipments increase."
             )
@@ -850,14 +850,14 @@ class DeterministicTakeawayBuilder:
                 f"({top_raiser_pct}% of {b_name}'s census herd)."
             )
             tr_action = (
-                f"Single-farm concentration exceeds 40% ({top_raiser_pct}%); prioritize biosecurity check-ins with {top_raiser['name']}."
+                f"Single-farm concentration exceeds 40% ({top_raiser_pct}%); schedule a farm health check with {top_raiser['name']}."
                 if top_raiser_pct >= 40
                 else f"Herd ownership is distributed across {raiser_count} raiser(s) in {b_name}."
             )
         else:
-            tr_title = "No Raiser Breakdown Available"
+            tr_title = "No Raiser List Yet"
             tr_insight = f"No individual raiser counts recorded for {b_name} in the latest quarter."
-            tr_action = "Include farmer names when encoding surveys to track herd concentration."
+            tr_action = "Include farmer names in surveys to see top raisers."
 
         trends = [
             {
@@ -881,19 +881,19 @@ class DeterministicTakeawayBuilder:
             "actions": [st_action, vel_action],
             "chart_insights": {
                 "density_trend": {
-                    "category": "HERD COMPOSITION",
+                    "category": "PIG TYPES",
                     "title": st_title,
                     "insight": st_insight,
                     "action": st_action,
                 },
                 "survey_velocity": {
-                    "category": "STOCK VS OUTFLOW",
+                    "category": "PIGS VS SHIPPED",
                     "title": vel_title,
                     "insight": vel_insight,
                     "action": vel_action,
                 },
                 "top_raisers": {
-                    "category": "HERD CONCENTRATION",
+                    "category": "TOP RAISERS",
                     "title": tr_title,
                     "insight": tr_insight,
                     "action": tr_action,
@@ -922,12 +922,12 @@ class DeterministicTakeawayBuilder:
         rel_14d = facts.get("released_permits_14d", 0)
         chk_14d = facts.get("checked_released_14d", 0)
 
-        scan_delta = _fmt_delta(deltas.get("scans_14d"), label="vs prior 14d")
+        scan_delta = _fmt_delta(deltas.get("scans_14d"), label="vs last 14d")
 
         # 1. Activity trend takeaway
         if scans_14d > 0:
             cov_clause = (
-                f" System checkpoint coverage: {coverage}% ({chk_14d}/{rel_14d} released permits checked)."
+                f" Permits checked: {coverage}% ({chk_14d}/{rel_14d} released permits checked)."
                 if coverage is not None
                 else ""
             )
@@ -945,7 +945,7 @@ class DeterministicTakeawayBuilder:
             pri_scans = (deltas.get("scans_14d") or {}).get("prior", 0)
             act_title = "0 Scans Logged (14d)"
             act_insight = (
-                f"No checkpoint scans recorded in the last 14 days (prior 14d: {pri_scans}). "
+                f"No checkpoint scans recorded in the last 14 days (last 14d: {pri_scans}). "
                 f"{active_road} active permit(s) currently on the road."
             )
             act_action = (
@@ -966,11 +966,11 @@ class DeterministicTakeawayBuilder:
             pk_insight = (
                 f"Top checkpoint hours are {peak_str}, accounting for {peak_share}% of your scans.{dest_clause}"
             )
-            pk_action = f"Prioritize checkpoint presence during {peak_str} when traffic peaks."
+            pk_action = f"Focus checkpoint checks during {peak_str} when traffic peaks."
         else:
-            pk_title = "No Hourly Traffic Pattern Yet"
-            pk_insight = "No scan timestamps recorded yet to compute peak checkpoint hours."
-            pk_action = "Log QR checkpoint scans to identify peak livestock transit hours."
+            pk_title = "No Scan Hours Yet"
+            pk_insight = "No scans yet to show busiest checkpoint hours."
+            pk_action = "Scan QR codes at checkpoints to find the busiest shipping hours."
 
         # 3. Top inspected corridor takeaway for Inspector
         insp_corr = facts.get("top_corridor")
@@ -980,11 +980,11 @@ class DeterministicTakeawayBuilder:
                 f"{insp_corr['corridor']} accounted for {insp_corr['count']:,} inspected swine heads "
                 f"over the last 14 days."
             )
-            ic_action = f"Maintain active checkpoint verification along {insp_corr['corridor']}."
+            ic_action = f"Keep checking permits along {insp_corr['corridor']}."
         else:
-            ic_title = "No Inspected Corridors (14d)"
-            ic_insight = "No scanned permit corridors recorded in the last 14 days."
-            ic_action = "Scan incoming permits to map active livestock transit routes."
+            ic_title = "No Inspected Routes (14d)"
+            ic_insight = "No scanned permit routes recorded in the last 14 days."
+            ic_action = "Scan permits at checkpoints to track active routes."
 
         trends = [
             {
@@ -1006,19 +1006,19 @@ class DeterministicTakeawayBuilder:
             "actions": [act_action, pk_action],
             "chart_insights": {
                 "activity_trend": {
-                    "category": "ENFORCEMENT COVERAGE",
+                    "category": "CHECKPOINT SCANS",
                     "title": act_title,
                     "insight": act_insight,
                     "action": act_action,
                 },
                 "peak_activity": {
-                    "category": "TRAFFIC WINDOW",
+                    "category": "BUSIEST HOURS",
                     "title": pk_title,
                     "insight": pk_insight,
                     "action": pk_action,
                 },
                 "top_corridors": {
-                    "category": "TRANSIT CORRIDORS",
+                    "category": "TOP ROUTES",
                     "title": ic_title,
                     "insight": ic_insight,
                     "action": ic_action,
@@ -1064,8 +1064,9 @@ class GeminiInsightsClient:
             "1. Only tighten and clarify the wording of the provided draft_insights.\n"
             "2. Preserve EVERY exact number, percentage, currency figure, barangay name, and destination name.\n"
             "3. NEVER add generic operational advice, filler tips, or unverified claims not present in draft_insights.\n"
-            "4. Keep the exact same JSON keys under chart_insights, each with category, title, insight, and action.\n"
-            "5. Return raw JSON only (no markdown fences) with keys: summary, chart_insights."
+            "4. Use plain, everyday words. Never use buzzwords, filler phrases, or em dashes (—).\n"
+            "5. Keep the exact same JSON keys under chart_insights, each with category, title, insight, and action.\n"
+            "6. Return raw JSON only (no markdown fences) with keys: summary, chart_insights."
         )
 
         prompt = json.dumps(

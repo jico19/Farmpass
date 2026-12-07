@@ -559,7 +559,7 @@ const CensusStatusPanel = ({
                                         {selectedBarangay ? (
                                             statusKey === 'exceeds_stock' ? (
                                                 <p className="text-xs leading-relaxed text-red-700">
-                                                    Released outflows ({shipped.toLocaleString()} pigs) exceed surveyed stock ({surveyed.toLocaleString()} pigs) by {(shipped - surveyed).toLocaleString()} — verify latest barangay survey.
+                                                    Released outflows ({shipped.toLocaleString()} pigs) exceed surveyed stock ({surveyed.toLocaleString()} pigs) by {(shipped - surveyed).toLocaleString()}. Verify latest barangay survey.
                                                 </p>
                                             ) : statusKey === 'unreported_outflow' ? (
                                                 <p className="text-xs leading-relaxed text-amber-800">

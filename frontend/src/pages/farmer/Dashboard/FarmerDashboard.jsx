@@ -239,7 +239,7 @@ const FarmerDashboard = () => {
                 </div>
                 <div>
                     <KPICard
-                        title="First-Pass Rate"
+                        title="Approved First Try"
                         value={kpis.first_pass_rate_30d != null ? kpis.first_pass_rate_30d : '—'}
                         isPercent={kpis.first_pass_rate_30d != null}
                         subtitle={`All permits: ${kpis.total_applications ?? 0}`}
@@ -264,8 +264,8 @@ const FarmerDashboard = () => {
                 {/* Transport History Chart */}
                 <div className="lg:col-span-2 bg-white border border-stone-200 rounded-xl shadow-xs p-4 sm:p-6 flex flex-col">
                     <div className="mb-4 sm:mb-6 border-l-4 border-green-700 pl-3 sm:pl-4">
-                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Swine Shipped History</h2>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">Monthly headcount of pigs transported under released permits.</p>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Pigs Shipped Over Time</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Monthly count of pigs moved under released permits.</p>
                     </div>
                     <div className="flex-1 min-h-[220px] sm:min-h-[250px] bg-white border border-stone-100 rounded-lg p-2 sm:p-4">
                         <BarChartComponent
@@ -285,8 +285,8 @@ const FarmerDashboard = () => {
                 {/* Permit Approval Funnel */}
                 <section className="bg-white border border-stone-200 rounded-xl shadow-xs p-4 sm:p-6 flex flex-col">
                     <div className="mb-4 border-l-4 border-stone-800 pl-3 sm:pl-4">
-                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Permit Approval Funnel</h2>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">Where your requests progress or encounter holds.</p>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Application Status Breakdown</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Shows where your applications are in the review process.</p>
                     </div>
                     <div className="flex-1 flex flex-col">
                         <HorizontalBarChart
@@ -309,8 +309,8 @@ const FarmerDashboard = () => {
                 {/* Top Buyer Destinations */}
                 <section className="lg:col-span-3 bg-white border border-stone-200 rounded-xl shadow-xs p-4 sm:p-6 flex flex-col">
                     <div className="mb-4 border-l-4 border-sky-600 pl-3 sm:pl-4">
-                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Top Buyer Destinations (Swine Heads)</h2>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">Markets receiving the most hogs from your released permits.</p>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Top Destinations (Pigs)</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Places receiving the most pigs from your released permits.</p>
                     </div>
                     <HorizontalBarChart
                         data={charts.top_destinations}

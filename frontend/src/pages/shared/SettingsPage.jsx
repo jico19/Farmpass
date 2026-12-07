@@ -349,7 +349,7 @@ const SettingsPage = () => {
                             </h1>
                             <p className="text-xs text-stone-600 font-normal mt-1 max-w-xl">
                                 {canAccessSystemSettings
-                                    ? "Manage personal account credentials and calibrate municipal regulatory permit configurations."
+                                    ? "Manage your account details and update municipal permit fees and validity settings."
                                     : "Manage your personal contact information, location, and alert preferences."}
                             </p>
                         </div>

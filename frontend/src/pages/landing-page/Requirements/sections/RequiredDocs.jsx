@@ -3,19 +3,19 @@ import AnimatedReveal from '../../../../components/motion/AnimatedReveal';
 
 const DOCUMENTS = [
   { number: "1", title: "Handler's License",
-    desc: "Valid license authorizing the handler/trader to transport livestock. Can be saved as a verified standing credential on your profile.",
+    desc: "Valid license allowing the handler or trader to transport livestock. Can be saved as a verified document on your profile.",
     format: "PDF or JPG/PNG", size: "10MB", extra: { label: "Profile", value: "Auto-attached if on file", accent: false } },
   { number: "2", title: "Transport Carrier Registration",
-    desc: "Official registration certificate (OR/CR) for the transport vehicle. Can be saved as a verified standing credential on your profile.",
+    desc: "Official registration certificate (OR/CR) for the transport vehicle. Can be saved as a verified document on your profile.",
     format: "PDF or JPG/PNG", size: "10MB", extra: { label: "Profile", value: "Auto-attached if on file", accent: false } },
   { number: "3", title: "Trader's Pass",
-    desc: "Official pass issued by the Office of the Provincial Veterinarian confirming the trader's authorization to conduct livestock trading.",
+    desc: "Official pass issued by the Office of the Provincial Veterinarian allowing the trader to buy, sell, or transport livestock.",
     format: "PDF or JPG/PNG", size: "10MB", extra: { label: "Validity", value: "Within Quezon Province", accent: false } },
   { number: "4", title: "Certificate of Inspection (CIS)",
-    desc: "Official swine health inspection certificate issued by the source barangay confirming herd health condition prior to transport.",
+    desc: "Official swine health inspection certificate issued by the source barangay confirming the pigs are healthy before transport.",
     format: "PDF or JPG/PNG", size: "10MB", extra: { label: "Required", value: "All swine shipments", accent: true } },
   { number: "5", title: "Barangay Endorsement (Pagpapatunay)",
-    desc: "Official clearance or Pagpapatunay along with endorsement form from the source barangay agriculture officer. Required only when transporting pigs to destinations outside Sariaya municipality.",
+    desc: "Barangay clearance (Pagpapatunay) and endorsement form from the source barangay agriculture officer. Required only when transporting pigs outside Sariaya.",
     format: "PDF or JPG/PNG", size: "10MB", extra: { label: "Required", value: "Outside Sariaya", accent: true } },
 ];
 

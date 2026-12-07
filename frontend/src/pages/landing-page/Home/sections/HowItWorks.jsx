@@ -27,7 +27,7 @@ const STEPS = [
     number: "04",
     icon: QrCode,
     title: "Receive Verified Permit",
-    desc: "Settle statutory fees online or at the Municipal Hall. Download your approved permit with an official checkpoint QR code.",
+    desc: "Pay permit fees online or at the Municipal Hall. Download your approved permit with an official checkpoint QR code.",
     deliverable: "Official QR Pass",
   },
 ];
@@ -43,7 +43,7 @@ export default function HowItWorks() {
             Application Workflow
           </h2>
           <p className="font-jakarta text-[15px] text-stone-600 leading-[1.75] max-w-[520px] mx-auto">
-            From initial registration to checkpoint clearance in four auditable steps.
+            From sign-up to checkpoint clearance in four steps.
           </p>
         </AnimatedReveal>
 

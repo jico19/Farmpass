@@ -84,7 +84,7 @@ const OpvDashboard = () => {
                     isPercent={true}
                 />
                 <KPICard
-                    title="Avg Turnaround"
+                    title="Avg Review Time"
                     value={kpis.avg_turnaround_hours != null ? kpis.avg_turnaround_hours : '—'}
                     suffix={kpis.avg_turnaround_hours != null ? 'h' : undefined}
                     delta={deltas.avg_turnaround_hours}
@@ -101,7 +101,7 @@ const OpvDashboard = () => {
                 {/* Daily Approved vs Rejected Chart */}
                 <div className="bg-stone-50 border border-stone-200 p-6 md:p-8 rounded-xl shadow-xs">
                     <div className="mb-6 border-l-4 border-green-700 pl-4 space-y-1">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Validation Outcomes (14d)</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Review Results (14d)</p>
                         <h2 className="text-xl md:text-2xl font-black text-stone-800 uppercase tracking-tighter leading-tight">Daily Approved vs. Rejected</h2>
                     </div>
                     <div className="bg-white p-5 border border-stone-100 rounded-lg">
@@ -127,8 +127,8 @@ const OpvDashboard = () => {
                     {/* SLA Turnaround Distribution */}
                     <div className="bg-stone-50 border border-stone-200 p-6 rounded-xl shadow-xs">
                         <div className="mb-6 border-l-4 border-sky-600 pl-4 space-y-1">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">SLA Compliance (30d)</p>
-                            <h3 className="text-lg font-black uppercase tracking-tighter text-stone-800">Turnaround Time Buckets</h3>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Review Speed (30d)</p>
+                            <h3 className="text-lg font-black uppercase tracking-tighter text-stone-800">Review Time Breakdown</h3>
                         </div>
                         <div className="bg-white p-5 border border-stone-100 rounded-lg">
                             <BarChartComponent
@@ -148,8 +148,8 @@ const OpvDashboard = () => {
                     {/* Rejection Root Causes (Horizontal Ranked) */}
                     <div className="bg-stone-50 border border-stone-200 p-6 rounded-xl shadow-xs">
                         <div className="mb-6 border-l-4 border-red-700 pl-4 space-y-1">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Failure Analysis (30d)</p>
-                            <h3 className="text-lg font-black uppercase tracking-tighter text-stone-800">Rejection Root Causes</h3>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Common Issues (30d)</p>
+                            <h3 className="text-lg font-black uppercase tracking-tighter text-stone-800">Top Rejection Reasons</h3>
                         </div>
                         <div className="bg-white p-5 border border-stone-100 rounded-lg">
                             <HorizontalBarChart
@@ -170,8 +170,8 @@ const OpvDashboard = () => {
                     {/* Top Origin -> Destination Corridors */}
                     <div className="bg-stone-50 border border-stone-200 p-6 rounded-xl shadow-xs lg:col-span-2">
                         <div className="mb-6 border-l-4 border-green-700 pl-4 space-y-1">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Route Traceability (30d)</p>
-                            <h3 className="text-lg font-black uppercase tracking-tighter text-stone-800">Top Origin → Destination Corridors (Swine Heads)</h3>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-stone-500 leading-none">Shipping Routes (30d)</p>
+                            <h3 className="text-lg font-black uppercase tracking-tighter text-stone-800">Top Shipping Routes (Pigs)</h3>
                         </div>
                         <div className="bg-white p-5 border border-stone-100 rounded-lg">
                             <HorizontalBarChart

@@ -73,16 +73,16 @@ def classify_rejection_remark(remark: str) -> str:
     if not r_lower.strip():
         return "Unspecified Reason"
     if any(k in r_lower for k in ("doc", "paper", "file", "license", "pass")):
-        return "Incomplete/Invalid Documents"
+        return "Missing or Invalid Documents"
     if any(k in r_lower for k in ("sign", "vet", "officer")):
         return "Missing Signatures"
     if any(k in r_lower for k in ("date", "expire", "time")):
-        return "Invalid Schedule / Expired Dates"
+        return "Expired or Wrong Dates"
     if any(k in r_lower for k in ("pig", "count", "number", "head", "weight")):
-        return "Swine Count Discrepancy"
+        return "Wrong Pig Count"
     if any(k in r_lower for k in ("origin", "dest", "location", "route", "barangay")):
-        return "Quarantine / Route Restrictions"
-    return "Other Technical Flaws"
+        return "Route or Quarantine Issue"
+    return "Other Document Issues"
 
 
 def _oldest_age_hours(queryset, field="created_at"):

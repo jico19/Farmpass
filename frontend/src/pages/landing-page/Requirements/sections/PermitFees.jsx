@@ -21,7 +21,7 @@ export default function PermitFees() {
           <h2 className="font-archivo text-2xl text-stone-900 font-bold tracking-tight">Permit Fees Schedule</h2>
         </div>
         <p className="font-jakarta text-sm text-stone-600 leading-relaxed mb-6">
-          Official regulatory fees for livestock movement clearances per Sariaya Municipal Ordinance. All fees are non-refundable.
+          Official permit fees for livestock transport under the Sariaya Municipal Ordinance. All fees are non-refundable.
         </p>
 
         {/* Table */}
@@ -41,7 +41,7 @@ export default function PermitFees() {
                 </tr>
               ))}
               <tr className="bg-stone-100/70 border-t-2 border-stone-300 font-semibold">
-                <td className="px-4 py-3 text-stone-900">Total Statutory Fee</td>
+                <td className="px-4 py-3 text-stone-900">Total Fee</td>
                 <td className="px-4 py-3 text-green-700 text-right">₱150.00</td>
               </tr>
             </tbody>
@@ -58,13 +58,13 @@ export default function PermitFees() {
           </div>
           <div className="space-y-2 text-xs text-stone-600 leading-relaxed">
             <p>
-              <strong className="text-stone-900">Online Channels:</strong> Xendit gateway integration supports GCash, Maya, and credit/debit cards upon permit approval.
+              <strong className="text-stone-900">Online Channels:</strong> Pay with GCash, Maya, or credit/debit card (via Xendit) once your permit is approved.
             </p>
             <p>
               <strong className="text-stone-900">Cash Merchant (QR Ph):</strong> Generate a QR Ph code in the portal and pay in cash at any participating local store or e-wallet merchant.
             </p>
             <p className="text-green-800 font-medium pt-1">
-              Note: Digital transport permit and QR pass are issued immediately upon automated payment verification.
+              Note: Your digital transport permit and QR pass are ready as soon as your payment is confirmed.
             </p>
           </div>
         </div>

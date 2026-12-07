@@ -125,7 +125,7 @@ const InspectorDashboard = () => {
                     colorClass="bg-green-50 text-green-700"
                 />
                 <KPICard
-                    title="Checkpoint Coverage"
+                    title="Permits Checked"
                     value={kpis.checkpoint_coverage_pct != null ? kpis.checkpoint_coverage_pct : '—'}
                     isPercent={kpis.checkpoint_coverage_pct != null}
                     subtitle="14d released permits checked"
@@ -145,8 +145,8 @@ const InspectorDashboard = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                 <div className="bg-white border border-stone-200 p-4 sm:p-6 rounded-xl shadow-xs">
                     <div className="mb-4 border-l-3 border-green-700 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Enforcement Gap (14d)</span>
-                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Daily Verified vs. Unverified Permits</h2>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Permit Checks (14d)</span>
+                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Daily Checked vs. Unchecked Permits</h2>
                     </div>
                     <div className="w-full overflow-hidden">
                         <MultiSeriesBarChart
@@ -168,8 +168,8 @@ const InspectorDashboard = () => {
 
                 <div className="bg-white border border-stone-200 p-4 sm:p-6 rounded-xl shadow-xs">
                     <div className="mb-4 border-l-3 border-sky-600 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Shift Timing</span>
-                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Peak Hauling Hours (24h)</h2>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Check Times</span>
+                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Busiest Checkpoint Hours (24h)</h2>
                     </div>
                     <div className="w-full overflow-hidden">
                         <LineChartComponent
@@ -188,8 +188,8 @@ const InspectorDashboard = () => {
 
                 <div className="bg-white border border-stone-200 p-4 sm:p-6 rounded-xl shadow-xs lg:col-span-2">
                     <div className="mb-4 border-l-3 border-amber-500 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Route Volume (14d)</span>
-                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Top Inspected Transit Corridors (Swine Heads)</h2>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Routes Checked (14d)</span>
+                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Top Checked Routes (Pigs)</h2>
                     </div>
                     <div className="w-full overflow-hidden">
                         <HorizontalBarChart
@@ -212,8 +212,8 @@ const InspectorDashboard = () => {
             <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-4 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                     <div className="border-l-3 border-green-700 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Duty Ledger</span>
-                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Recent Cargo Inspections</h2>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Recent Scans</span>
+                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Recent Checkpoint Scans</h2>
                     </div>
                     <Link
                         to="/inspector/history/"

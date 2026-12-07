@@ -96,7 +96,7 @@ const BarangayDashboard = () => {
                     colorClass="bg-green-50 text-green-700 border-green-200"
                 />
                 <KPICard
-                    title="Outflow vs Stock (30d)"
+                    title="Shipped vs. Registered Pigs (30d)"
                     value={kpis.outflow_to_stock_pct != null ? kpis.outflow_to_stock_pct : '—'}
                     isPercent={kpis.outflow_to_stock_pct != null}
                     subtitle={`Density: ${kpis.density_level || 'No data'}`}
@@ -114,8 +114,8 @@ const BarangayDashboard = () => {
                 {/* Distribution Chart */}
                 <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 flex flex-col">
                     <div className="mb-6 border-l-4 border-green-700 pl-4">
-                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Herd Lifecycle: Breeders vs. Market Stock</h2>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">Blue = breeding stock (Inahin, Barako); Green = grow-out stock in {user?.barangay_name}.</p>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Pig Types: Breeders vs. Market Pigs</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Blue = breeding pigs (Inahin, Barako); Green = market pigs in {user?.barangay_name}.</p>
                     </div>
                     <div className="flex-1 min-h-[250px] bg-white border border-stone-100 rounded-lg p-4">
                         {isPageLoading || (kpis.total_pigs || 0) > 0 ? (
@@ -144,8 +144,8 @@ const BarangayDashboard = () => {
                 {/* Quarterly Stock vs Outflow Comparison */}
                 <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 flex flex-col">
                     <div className="mb-6 border-l-4 border-amber-500 pl-4">
-                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Quarterly Stock vs. Released Outflow</h2>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">Compares census herd size against permitted outflows per quarter.</p>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Quarterly Pigs vs. Shipped Out</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Compares survey pig counts against shipped pigs each quarter.</p>
                     </div>
                     <div className="flex-1 min-h-[250px] bg-white border border-stone-100 rounded-lg p-4">
                         {isPageLoading || stockOutflowData.length > 0 ? (
@@ -156,8 +156,8 @@ const BarangayDashboard = () => {
                                     formatX={false}
                                     height={250}
                                     series={[
-                                        { key: 'stock', label: 'Registered Stock', color: '#15803d' },
-                                        { key: 'outflow', label: 'Released Outflow', color: '#f59e0b' },
+                                        { key: 'stock', label: 'Registered Pigs', color: '#15803d' },
+                                        { key: 'outflow', label: 'Pigs Shipped', color: '#f59e0b' },
                                     ]}
                                 />
                                 <ChartTakeaway
@@ -178,7 +178,7 @@ const BarangayDashboard = () => {
                 <div className="lg:col-span-2 bg-white border border-stone-200 rounded-xl shadow-xs p-6 flex flex-col">
                     <div className="mb-6 border-l-4 border-sky-600 pl-4">
                         <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Top Local Hog Raisers (Current Quarter)</h2>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">Identifies herd concentration across surveyed raisers in {user?.barangay_name}.</p>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Shows which hog raisers hold the most pigs in {user?.barangay_name}.</p>
                     </div>
                     <div className="bg-white border border-stone-100 rounded-lg p-4">
                         <HorizontalBarChart

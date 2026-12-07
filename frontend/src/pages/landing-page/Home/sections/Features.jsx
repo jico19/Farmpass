@@ -7,7 +7,7 @@ const FEATURES = [
     icon: ScanLine,
     iconColor: "text-emerald-700",
     title: "OCR Document Validation",
-    desc: "Extracts and cross-checks data from handler and transport licenses automatically to speed up compliance review.",
+    desc: "Reads and checks handler and vehicle license details automatically to speed up review.",
     bg: "bg-emerald-50",
     border: "border-emerald-200",
   },
@@ -30,8 +30,8 @@ const FEATURES = [
   {
     icon: MapPin,
     iconColor: "text-teal-700",
-    title: "Geospatial Route Tracking",
-    desc: "Monitors livestock shipping origins and transit destinations across Sariaya's 43 barangays for ASF biosecurity.",
+    title: "Route Tracking",
+    desc: "Tracks livestock shipping origins and destinations across Sariaya's 43 barangays for ASF safety.",
     bg: "bg-teal-50",
     border: "border-teal-200",
   },
@@ -53,7 +53,7 @@ export default function Features() {
             </h2>
             <p className="font-jakarta text-[15px] text-stone-600 leading-[1.75] max-w-[480px] max-[900px]:mx-auto">
               Our platform connects municipal agriculture staff, barangay inspectors, and livestock handlers
-              through verifiable digital transport credentials.
+              with digital transport permits.
             </p>
           </AnimatedReveal>
 
