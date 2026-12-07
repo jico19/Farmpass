@@ -204,6 +204,15 @@ class NotificationSerializer(serializers.ModelSerializer):
             'is_read',
             'sent_at'
         ]
+        read_only_fields = [
+            'id',
+            'recipient_name',
+            'type',
+            'section',
+            'title',
+            'message',
+            'sent_at',
+        ]
 
 class AuditTrailSerializer(serializers.ModelSerializer):
     who_performed_username = serializers.CharField(source='who_performed.username', read_only=True, default='System')

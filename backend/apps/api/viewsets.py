@@ -13,7 +13,7 @@ from . import services
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, MethodNotAllowed
 from rest_framework.fields import EmailField
 from .base import BaseModelViewSet
 from .emails import send_branded_email
@@ -490,6 +490,13 @@ class UserViewSet(BaseModelViewSet):
 class NotificationViewSet(BaseModelViewSet):
     serializer_class = serializers.NotificationSerializer
     queryset = models.Notification.objects.all()
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def create(self, request, *args, **kwargs):
+        raise MethodNotAllowed(request.method)
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed(request.method)
 
     def get_queryset(self):
         user = self.request.user
@@ -537,12 +544,14 @@ class NotificationViewSet(BaseModelViewSet):
     def mark_section_read(self, request):
         """Marks unread notifications in a specific section as read."""
         section = request.data.get("section")
-        if section:
-            models.Notification.objects.filter(
-                recipient=request.user, section=section, is_read=False
-            ).update(is_read=True)
-            return Response({"msg": f"Section {section} notifications marked read."}, status=status.HTTP_200_OK)
-        return Response({"error": "section parameter is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not section:
+            return Response({"error": "section parameter is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if section not in models.Notification.Section.values:
+            return Response({"error": "Invalid notification section."}, status=status.HTTP_400_BAD_REQUEST)
+        models.Notification.objects.filter(
+            recipient=request.user, section=section, is_read=False
+        ).update(is_read=True)
+        return Response({"msg": f"Section {section} notifications marked read."}, status=status.HTTP_200_OK)
 
 
 class AuditTrailViewSet(viewsets.ReadOnlyModelViewSet):

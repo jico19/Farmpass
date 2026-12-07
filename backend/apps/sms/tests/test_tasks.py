@@ -143,3 +143,41 @@ class TestSendViaStatus(TestCase):
             _, kwargs = mock_send_sms.call_args
             msg = kwargs['message']
             assert len(msg) <= 150, f"Message for status {st} is too long ({len(msg)} chars): '{msg}'"
+
+    @patch('apps.sms.task.send_sms')
+    def test_target_status_preserved_when_application_advances(self, mock_send_sms):
+        mock_send_sms.return_value = True
+        self.application.status = PermitApplication.Status.RELEASED
+        self.application.save()
+
+        send_via_status.func(
+            self.application.id,
+            target_status=PermitApplication.Status.OPV_VALIDATED,
+        )
+
+        mock_send_sms.assert_called_once()
+        _, kwargs = mock_send_sms.call_args
+        assert "validated by OPV" in kwargs['message']
+        log = SMSLog.objects.filter(application=self.application).first()
+        assert log.status_captured == PermitApplication.Status.OPV_VALIDATED
+
+    @patch('apps.sms.task.send_sms')
+    def test_repeat_status_sends_again_after_dedup_window(self, mock_send_sms):
+        from datetime import timedelta
+        mock_send_sms.return_value = True
+
+        old_log = SMSLog.objects.create(
+            application=self.application,
+            phone_number=self.farmer.phone_no,
+            message_type=SMSLog.Type.NOTIFICATION,
+            status_captured=PermitApplication.Status.RESUBMISSION,
+        )
+        SMSLog.objects.filter(pk=old_log.pk).update(
+            send_at=timezone.now() - timedelta(minutes=10)
+        )
+
+        self.application.status = PermitApplication.Status.RESUBMISSION
+        self.application.save()
+        send_via_status.func(self.application.id)
+
+        mock_send_sms.assert_called_once()

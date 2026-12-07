@@ -1,7 +1,7 @@
 """SMS gateway rate limiting."""
 from unittest.mock import MagicMock, patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.sms.models import SMSLog
 from apps.sms.services import send_sms
@@ -23,7 +23,13 @@ class TestSMSRateLimit(TestCase):
                 message_type=SMSLog.Type.NOTIFICATION,
             )
 
-        # 11th attempt should be blocked by rate limiter
-        sent = send_sms(phone, "Test message")
-        assert sent is False
+        # 11th attempt should be blocked by rate limiter (both local and +63 formats)
+        assert send_sms(phone, "Test message") is False
+        assert send_sms("+639123456789", "Test message") is False
+        mock_post.assert_not_called()
+
+    @override_settings(SMS_BASE_URL=None)
+    @patch('apps.sms.services.requests.post')
+    def test_unset_sms_base_url_returns_false_without_http_call(self, mock_post):
+        assert send_sms("09123456789", "Test message") is False
         mock_post.assert_not_called()
