@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError, PermissionDenied, NotAuth
 import csv
 from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from apps.api.models import AuditTrail, User
 from apps.api.base import BaseModelViewSet
 
@@ -283,12 +284,15 @@ class HogSurveyViewSet(BaseModelViewSet):
         Accepts a list of survey dictionaries for rapid multi-row batch manual encoding.
         """
         user = request.user
-        if not user.is_authenticated or user.role not in ["Agri", "Barangay"]:
+        if not user.is_authenticated or user.role not in ["Admin", "Agri", "Barangay"]:
             return Response({"error": "Unauthorized"}, status=403)
 
-        items = request.data.get("surveys")
-        if items is None and isinstance(request.data, list):
+        if isinstance(request.data, list):
             items = request.data
+        elif isinstance(request.data, dict):
+            items = request.data.get("surveys")
+        else:
+            items = None
         if not isinstance(items, list) or len(items) == 0:
             return Response({"error": "A non-empty list of survey entries is required."}, status=400)
 
@@ -297,17 +301,27 @@ class HogSurveyViewSet(BaseModelViewSet):
 
         for idx, item in enumerate(items):
             row_num = idx + 1
+            if not isinstance(item, dict):
+                return Response({"error": f"Row {row_num}: Invalid survey entry format."}, status=400)
             b_id = target_barangay.id if target_barangay else item.get("barangay")
             if not b_id:
                 return Response({"error": f"Row {row_num}: Barangay is required."}, status=400)
 
-            barangay_obj = target_barangay if target_barangay else models.Barangay.objects.filter(id=b_id).first()
+            try:
+                b_id_int = int(b_id)
+            except (ValueError, TypeError):
+                return Response({"error": f"Row {row_num}: Invalid barangay ID."}, status=400)
+
+            barangay_obj = target_barangay if target_barangay else models.Barangay.objects.filter(id=b_id_int).first()
             if not barangay_obj:
                 return Response({"error": f"Row {row_num}: Barangay not found."}, status=400)
 
-            s_date = item.get("survey_date")
-            if not s_date:
+            s_date_raw = item.get("survey_date")
+            if not s_date_raw:
                 return Response({"error": f"Row {row_num}: Survey collection date is required."}, status=400)
+            s_date = parse_date(str(s_date_raw).strip())
+            if not s_date:
+                return Response({"error": f"Row {row_num}: Survey collection date must be in YYYY-MM-DD format."}, status=400)
 
             def safe_num(v):
                 try:
@@ -544,7 +558,7 @@ class HogSurveyViewSet(BaseModelViewSet):
         if not file_obj:
             return Response({"error": "No file uploaded"}, status=400)
 
-        if not file_obj.name.endswith(".csv"):
+        if not file_obj.name.lower().endswith(".csv"):
             return Response({"error": "File is not a CSV"}, status=400)
 
         barangay_restriction = None
