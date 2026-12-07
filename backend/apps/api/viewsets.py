@@ -7,7 +7,7 @@ from django.db import transaction, IntegrityError
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework import status, filters, viewsets
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Case, When, Value, IntegerField, Max, F
 from . import serializers
 from . import models
 from . import services
@@ -41,7 +41,7 @@ def safe_parse_date(val):
 
 class UserViewSet(BaseModelViewSet):
     queryset = models.User.objects.all()
-    filter_backends = [filters.SearchFilter, LatestFirstFilterBackend]
+    filter_backends = [filters.SearchFilter]
     search_fields = ["username", "first_name", "last_name", "phone_no"]
 
     def get_permissions(self):
@@ -97,7 +97,27 @@ class UserViewSet(BaseModelViewSet):
         if verification_status_filter:
             queryset = queryset.filter(verification_status=verification_status_filter)
 
-        return queryset.select_related("barangay", "verified_by").prefetch_related("farmer_documents")
+        return (
+            queryset.select_related("barangay", "verified_by")
+            .prefetch_related("farmer_documents")
+            .annotate(
+                review_priority=Case(
+                    When(
+                        verification_status=models.User.VerificationStatus.PENDING_REVIEW,
+                        then=Value(0),
+                    ),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                ),
+                latest_doc_uploaded_at=Max("farmer_documents__uploaded_at"),
+            )
+            .order_by(
+                "review_priority",
+                F("latest_doc_uploaded_at").desc(nulls_last=True),
+                "-date_joined",
+                "-pk",
+            )
+        )
 
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def me(self, request):

@@ -41,6 +41,34 @@ class LatestFirstOrderingTests(APITestCase):
             list(reversed(usernames)),
         )
 
+    def test_farmer_list_prioritizes_pending_review_at_top(self):
+        older_pending = User.objects.create_user(
+            username="older_pending_farmer",
+            email="older_pending@example.com",
+            password="password123",
+            role="Farmer",
+            verification_status=User.VerificationStatus.PENDING_REVIEW,
+        )
+        User.objects.filter(pk=older_pending.pk).update(
+            date_joined=timezone.now() - timedelta(days=30)
+        )
+        newer_unverified = User.objects.create_user(
+            username="newer_unverified_farmer",
+            email="newer_unverified@example.com",
+            password="password123",
+            role="Farmer",
+            verification_status=User.VerificationStatus.UNVERIFIED,
+        )
+        User.objects.filter(pk=newer_unverified.pk).update(
+            date_joined=timezone.now()
+        )
+
+        response = self.client.get(reverse("user-list"), {"role": "Farmer"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        usernames = [user["username"] for user in response.data["results"]]
+        self.assertEqual(usernames[0], "older_pending_farmer")
+        self.assertEqual(usernames[1], "newer_unverified_farmer")
+
     def test_issued_permits_same_day_are_newest_first(self):
         farmer = User.objects.create_user(
             username="order_farmer",
