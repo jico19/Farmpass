@@ -140,6 +140,35 @@ class BarangayViewSet(viewsets.ReadOnlyModelViewSet):
             for farmer in registered_farmers_qs
         ]
 
+        from apps.permits.models import PermitApplication, TransportOrigin
+
+        origins_qs = TransportOrigin.objects.filter(
+            barangay=barangay,
+            application__status=PermitApplication.Status.RELEASED,
+        ).select_related("application").order_by("-application__transport_date", "-id")
+        if period:
+            p_year, p_quarter = period
+            origins_qs = origins_qs.filter(
+                application__transport_date__year=p_year,
+                application__transport_date__quarter=p_quarter,
+            )
+
+        permits_by_app = {}
+        for origin in origins_qs:
+            app = origin.application
+            existing = permits_by_app.get(app.pk)
+            if existing is None:
+                permits_by_app[app.pk] = {
+                    "id": app.pk,
+                    "application_id": app.application_id,
+                    "transport_date": app.transport_date.isoformat() if app.transport_date else None,
+                    "destination": app.destination or "",
+                    "pigs": origin.number_of_pigs,
+                }
+            else:
+                existing["pigs"] += origin.number_of_pigs
+        released_permits = list(permits_by_app.values())
+
         return Response(
             {
                 "barangay": {"id": barangay.id, "name": barangay.name},
@@ -147,6 +176,7 @@ class BarangayViewSet(viewsets.ReadOnlyModelViewSet):
                 "barangay_staff": barangay_staff,
                 "surveyed_raisers": surveyed_raisers,
                 "registered_farmers": registered_farmers,
+                "released_permits": released_permits,
             }
         )
 

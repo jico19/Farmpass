@@ -38,6 +38,7 @@ const PieChartComponent = ({
     }
 
     const total = data.reduce((sum, item) => sum + (Number(item[valueKey]) || 0), 0);
+    const isMediumOrSmall = typeof height === 'number' && height <= 280;
 
     return (
         <div className="w-full min-w-0 relative" style={{ height: height || 400 }}>
@@ -45,24 +46,24 @@ const PieChartComponent = ({
             <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 flex flex-col items-center justify-center"
-                style={{ top: '44%', transform: 'translateY(-50%)' }}
+                style={{ top: isMediumOrSmall ? '42%' : '44%', transform: 'translateY(-50%)' }}
             >
                 <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
                     {centerLabel}
                 </span>
-                <span className="text-xl sm:text-2xl font-bold tabular-nums text-stone-900 leading-tight mt-0.5">
+                <span className={`${isMediumOrSmall ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'} font-bold tabular-nums text-stone-900 leading-tight mt-0.5`}>
                     {total.toLocaleString()}
                 </span>
             </div>
 
             <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
                     <Pie
                         data={data}
                         cx="50%"
-                        cy="44%"
-                        innerRadius={66}
-                        outerRadius={96}
+                        cy={isMediumOrSmall ? '42%' : '44%'}
+                        innerRadius={isMediumOrSmall ? 54 : 66}
+                        outerRadius={isMediumOrSmall ? 80 : 96}
                         paddingAngle={3}
                         cornerRadius={4}
                         dataKey={valueKey}
@@ -85,7 +86,7 @@ const PieChartComponent = ({
                         verticalAlign="bottom"
                         align="center"
                         wrapperStyle={{
-                            paddingTop: '16px',
+                            paddingTop: isMediumOrSmall ? '4px' : '16px',
                             fontSize: '11px',
                             fontWeight: 600,
                             color: '#57534e',

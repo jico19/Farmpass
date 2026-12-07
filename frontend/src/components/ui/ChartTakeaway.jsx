@@ -19,9 +19,11 @@ const ChartTakeaway = ({ takeaway, isLoading = false, className = '' }) => {
     const action = isObject ? takeaway.action : null;
     const actionLink = isObject ? takeaway.actionLink : null;
 
+    const hasCustomTopMargin = /(^|\s)!?mt-/.test(className);
+
     return (
         <div
-            className={`mt-5 rounded-lg border border-stone-200 bg-stone-50/90 p-3.5 sm:p-4 space-y-3 font-sans ${className}`}
+            className={`${hasCustomTopMargin ? '' : 'mt-5 '}rounded-lg border border-stone-200 bg-stone-50/90 p-3.5 sm:p-4 space-y-3 font-sans ${className}`}
         >
             {isLoading ? (
                 <div role="status" aria-label="Loading insight..." className="flex items-start gap-3 py-0.5">

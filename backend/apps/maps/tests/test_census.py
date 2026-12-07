@@ -13,7 +13,13 @@ from rest_framework.test import APIClient
 from apps.dashboard.insights_engine import RoleMetricExtractor
 from apps.dashboard.models import CachedInsight
 from apps.dashboard.services import get_agri_dashboard_data
-from apps.maps.census import classify, current_census, latest_completed_period
+from apps.maps.census import (
+    classify,
+    classify_spatial_density,
+    current_census,
+    latest_completed_period,
+    polygon_area_km2,
+)
 from apps.maps.models import Barangay, HogSurvey
 from apps.maps.services import HogSurveyService
 from apps.maps.survey_generation import POPULATION_TARGETS, generate_surveys
@@ -322,3 +328,72 @@ def test_aggregation_roles_and_missing_barangay():
     assert rows[0]["quarter"] == 2
     assert rows[0]["coverage"] == {"observed_barangays": 0, "total_barangays": 1}
     assert client.get(f"/hog-survey/census_history/?barangay={b.pk}").data[-1]["barangay"] == older.name
+
+
+@pytest.mark.parametrize(
+    "pigs_per_km2,has_obs,expected",
+    [
+        (None, False, "No data"),
+        (None, True, "No data"),
+        (0, False, "No data"),
+        (0, True, "None"),
+        (11.1, True, "Low"),
+        (24.9, True, "Low"),
+        (25.0, True, "Medium"),
+        (99.9, True, "Medium"),
+        (100.0, True, "High"),
+        (199.9, True, "High"),
+        (200.0, True, "Very High"),
+        (391.9, True, "Very High"),
+    ],
+)
+def test_spatial_density_classification_boundaries(pigs_per_km2, has_obs, expected):
+    assert classify_spatial_density(pigs_per_km2, has_observations=has_obs) == expected
+
+
+def test_polygon_area_km2_handles_rings_holes_and_invalid():
+    # ~1 km x 1 km box near Sariaya (~14 deg N): 0.01 deg lat ~ 1.112 km, 0.01 deg lon ~ 1.079 km -> ~1.20 km²
+    box = [[[121.50, 13.95], [121.51, 13.95], [121.51, 13.96], [121.50, 13.96], [121.50, 13.95]]]
+    area = polygon_area_km2(box)
+    assert area is not None
+    assert 1.15 < area < 1.25
+
+    # Box with inner hole (half width x half height = 25% removed)
+    hole = [[121.5025, 13.9525], [121.5075, 13.9525], [121.5075, 13.9575], [121.5025, 13.9575], [121.5025, 13.9525]]
+    area_with_hole = polygon_area_km2([box[0], hole])
+    assert area_with_hole is not None
+    assert abs(area_with_hole - area * 0.75) < 0.02
+
+    assert polygon_area_km2(None) is None
+    assert polygon_area_km2({}) is None
+    assert polygon_area_km2([]) is None
+
+
+@pytest.mark.django_db
+def test_census_rows_include_area_and_true_density():
+    small_box = [[[121.520, 13.960], [121.524, 13.960], [121.524, 13.964], [121.520, 13.964], [121.520, 13.960]]]
+    large_box = [[[121.500, 13.950], [121.530, 13.950], [121.530, 13.980], [121.500, 13.980], [121.500, 13.950]]]
+    small_b = Barangay.objects.create(name="Urban Small", geojson=small_box)
+    large_b = Barangay.objects.create(name="Rural Large", geojson=large_box)
+    unobserved_b = Barangay.objects.create(name="Unobserved", geojson=small_box)
+
+    observation(small_b, "Raiser A", "2026-06-10", 60)
+    observation(large_b, "Raiser B", "2026-06-10", 120)
+
+    rows = {r["barangay"]: r for r in current_census()}
+    # Small barangay (~0.19 km²) with 60 pigs -> ~313 pigs/km² (Very High spatial density despite Low headcount)
+    assert rows["Urban Small"]["density_level"] == "Low"
+    assert rows["Urban Small"]["area_km2"] is not None and rows["Urban Small"]["area_km2"] < 0.25
+    assert rows["Urban Small"]["pigs_per_km2"] > 200
+    assert rows["Urban Small"]["spatial_density_level"] == "Very High"
+
+    # Large barangay (~10.8 km²) with 120 pigs -> ~11 pigs/km² (Low spatial density despite Medium headcount)
+    assert rows["Rural Large"]["density_level"] == "Medium"
+    assert rows["Rural Large"]["area_km2"] > 10.0
+    assert rows["Rural Large"]["pigs_per_km2"] < 25
+    assert rows["Rural Large"]["spatial_density_level"] == "Low"
+
+    # Unobserved barangay has area_km2 populated but pigs_per_km2=None and spatial_density_level="No data"
+    assert rows["Unobserved"]["area_km2"] is not None
+    assert rows["Unobserved"]["pigs_per_km2"] is None
+    assert rows["Unobserved"]["spatial_density_level"] == "No data"

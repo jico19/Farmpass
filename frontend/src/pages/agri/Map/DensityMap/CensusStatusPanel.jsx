@@ -1,5 +1,6 @@
 import Skeleton from 'react-loading-skeleton';
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, Truck, Filter, AlertTriangle, CheckCircle2, Users, UserCheck, Phone, Search } from "lucide-react";
 import { LAYER_TIERS } from './mapTiers';
 
@@ -40,6 +41,56 @@ const VERIFICATION_BADGE = {
     REJECTED: { label: 'Rejected', cls: 'border-red-200 bg-red-50 text-red-700' },
     UNVERIFIED: { label: 'Unverified', cls: 'border-stone-200 bg-stone-50 text-stone-600' },
 };
+
+function ReleasedPermitsList({ permits = [], isLoading = false }) {
+    if (isLoading) {
+        return (
+            <div aria-busy="true" className="pt-1.5">
+                <Skeleton height={44} borderRadius={8} />
+            </div>
+        );
+    }
+    if (!permits.length) return null;
+
+    return (
+        <div className="space-y-1.5 pt-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                Source permits ({permits.length})
+            </p>
+            <ul className="max-h-44 divide-y divide-stone-100 overflow-y-auto rounded-lg border border-stone-200 bg-white">
+                {permits.map((permit) => {
+                    const formattedDate = permit.transport_date
+                        ? new Date(`${permit.transport_date}T00:00:00`).toLocaleDateString('en-PH', {
+                            month: 'short', day: 'numeric', year: 'numeric',
+                        })
+                        : null;
+                    return (
+                        <li key={permit.id}>
+                            <Link
+                                to={`/agri/application/detail/${permit.id}`}
+                                className="group flex items-start justify-between gap-2 px-2.5 py-2 transition-colors hover:bg-sky-50/70 focus-visible:outline-2 focus-visible:outline-green-700"
+                            >
+                                <div className="min-w-0">
+                                    <p className="flex items-center gap-1 font-mono text-[11px] font-bold text-stone-800 group-hover:text-sky-800">
+                                        <span className="truncate">{permit.application_id}</span>
+                                        <ArrowUpRight size={11} aria-hidden="true" className="shrink-0 text-stone-400 group-hover:text-sky-700" />
+                                    </p>
+                                    <p className="mt-0.5 truncate text-[11px] text-stone-500" title={permit.destination}>
+                                        {formattedDate ? `${formattedDate}${permit.destination ? ' · ' : ''}` : ''}
+                                        {permit.destination || 'No destination'}
+                                    </p>
+                                </div>
+                                <span className="shrink-0 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-sky-800">
+                                    {Number(permit.pigs || 0).toLocaleString()} pigs
+                                </span>
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
+    );
+}
 
 function BarangayDirectorySection({ directory, isLoading, isError, periodLabel }) {
     const [activeTab, setActiveTab] = useState('surveyed');
@@ -245,12 +296,13 @@ function BarangayDirectorySection({ directory, isLoading, isError, periodLabel }
 }
 
 const CensusStatusPanel = ({
-    filters, totalPigs, operationalTakeaway, secondaryTakeaway, comparisonStats,
+    filters, totalPigs, municipalDensity = null, observedAreaKm2 = 0,
+    operationalTakeaway, secondaryTakeaway, comparisonStats,
     survey = [], transportVolume = [], isMapDataUpdating = false,
     surveyLoading = false, surveyPlaceholder = false, surveyError = false,
     comparisonLoading = false, comparisonPlaceholder = false, comparisonError = false,
     transportLoading = false, transportError = false,
-    compareSurvey = [], topHotspots = [], topOutflows = [], topShifts = [], unreportedBarangays = [],
+    compareSurvey = [], topHotspots = [], topDensityHotspots = [], topOutflows = [], topShifts = [], unreportedBarangays = [],
     matchingBarangays = [], filteredTotals = null, reconciliation = null,
     directory = null, directoryLoading = false, directoryError = false,
 }) => {
@@ -321,6 +373,9 @@ const CensusStatusPanel = ({
                         : transportError ? <p role="alert" className="text-xs text-red-700">Transport figures could not be loaded. Refresh to try again.</p>
                             : outflows != null ? <p className="text-2xl font-black tracking-tight tabular-nums text-stone-800">{Number(outflows).toLocaleString()} <span className="text-xs font-semibold text-stone-600">pigs</span></p>
                                 : <p className="text-stone-600">Transport figures unavailable.</p>}
+                    {selectedBarangay && (
+                        <ReleasedPermitsList permits={directory?.released_permits} isLoading={directoryLoading} />
+                    )}
                 </div>
             )}
 
@@ -393,14 +448,20 @@ const CensusStatusPanel = ({
                                             ? 'Filtered permit outflows'
                                             : activeMapLayer === 'growth'
                                                 ? 'Filtered net change'
-                                                : 'Filtered recorded pigs'}
+                                                : activeMapLayer === 'spatial_density'
+                                                    ? 'Filtered average density'
+                                                    : 'Filtered recorded pigs'}
                                     </p>
                                     <p className="mt-0.5 text-xl font-black tracking-tight tabular-nums text-stone-800">
                                         {activeMapLayer === 'transport'
                                             ? `${Number(filteredTotals?.totalTransported || 0).toLocaleString()} pigs`
                                             : activeMapLayer === 'growth'
                                                 ? `${filteredTotals?.netDiff > 0 ? '+' : ''}${Number(filteredTotals?.netDiff || 0).toLocaleString()} pigs`
-                                                : `${Number(filteredTotals?.totalPigs || 0).toLocaleString()} pigs`}
+                                                : activeMapLayer === 'spatial_density'
+                                                    ? (filteredTotals?.avgDensity != null
+                                                        ? `${filteredTotals.avgDensity.toLocaleString()} pigs/km²`
+                                                        : 'No data')
+                                                    : `${Number(filteredTotals?.totalPigs || 0).toLocaleString()} pigs`}
                                     </p>
                                 </div>
 
@@ -411,7 +472,9 @@ const CensusStatusPanel = ({
                                             ? `${item.transportedPigs.toLocaleString()}`
                                             : activeMapLayer === 'growth'
                                                 ? (item.diff === null ? 'No data' : `${item.diff > 0 ? '+' : '−'}${Math.abs(item.diff).toLocaleString()}`)
-                                                : (item.hasObservations ? item.totalPigs.toLocaleString() : 'No data');
+                                                : activeMapLayer === 'spatial_density'
+                                                    ? (item.pigsPerKm2 != null ? `${item.pigsPerKm2.toLocaleString()}/km²` : 'No data')
+                                                    : (item.hasObservations ? item.totalPigs.toLocaleString() : 'No data');
                                         return (
                                             <li key={item.name}>
                                                 <button
@@ -550,10 +613,14 @@ const CensusStatusPanel = ({
                             <>
                         <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
                             <div className="flex items-center justify-between gap-2">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Recorded pigs</p>
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                                    {activeMapLayer === 'spatial_density' ? 'True pig density' : 'Recorded pigs'}
+                                </p>
                                 {selectedBarangay ? (
                                     <span className="rounded-md border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-stone-700">
-                                        {selectedRecord.density_level === 'None' ? 'Zero' : selectedRecord.density_level}
+                                        {activeMapLayer === 'spatial_density'
+                                            ? (selectedRecord.spatial_density_level === 'None' ? 'Zero' : (selectedRecord.spatial_density_level || 'No data'))
+                                            : (selectedRecord.density_level === 'None' ? 'Zero' : selectedRecord.density_level)}
                                     </span>
                                 ) : coverage && (
                                     <span className="rounded-md border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-semibold tabular-nums text-stone-700">
@@ -561,15 +628,53 @@ const CensusStatusPanel = ({
                                     </span>
                                 )}
                             </div>
-                            <p className="text-3xl font-black tracking-tight tabular-nums text-stone-800">{pigs.toLocaleString()}</p>
+                            {activeMapLayer === 'spatial_density' ? (
+                                <p className="text-3xl font-black tracking-tight tabular-nums text-stone-800">
+                                    {selectedBarangay
+                                        ? (selectedRecord?.pigs_per_km2 != null ? Number(selectedRecord.pigs_per_km2).toLocaleString() : '—')
+                                        : (municipalDensity != null ? municipalDensity.toLocaleString() : '—')}
+                                    <span className="ml-1.5 text-xs font-semibold text-stone-500">pigs/km²</span>
+                                </p>
+                            ) : (
+                                <p className="text-3xl font-black tracking-tight tabular-nums text-stone-800">{pigs.toLocaleString()}</p>
+                            )}
                             {selectedBarangay ? (
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-relaxed text-stone-600">
-                                    {share !== null && <span className="font-medium text-stone-700">{share}% of municipal total</span>}
-                                    <span>·</span>
-                                    <span>{selectedRecord.raiser_count.toLocaleString()} reporting raisers</span>
+                                <div className="space-y-2">
+                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs leading-relaxed text-stone-600">
+                                        {activeMapLayer === 'spatial_density'
+                                            ? <span className="font-medium text-stone-700">{pigs.toLocaleString()} recorded pigs</span>
+                                            : (share !== null && <span className="font-medium text-stone-700">{share}% of municipal total</span>)}
+                                        <span>·</span>
+                                        <span>{selectedRecord.raiser_count.toLocaleString()} reporting raisers</span>
+                                    </div>
+                                    {selectedRecord?.area_km2 != null && (
+                                        <div className="grid grid-cols-2 gap-2 pt-0.5">
+                                            <div className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5">
+                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">Land area</p>
+                                                <p className="mt-0.5 text-xs font-black tabular-nums text-stone-800">
+                                                    {Number(selectedRecord.area_km2).toFixed(2)} km²
+                                                </p>
+                                            </div>
+                                            <div className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5">
+                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                                                    {activeMapLayer === 'spatial_density' ? 'Municipal share' : 'True density'}
+                                                </p>
+                                                <p className="mt-0.5 text-xs font-black tabular-nums text-stone-800">
+                                                    {activeMapLayer === 'spatial_density'
+                                                        ? (share !== null ? `${share}%` : '—')
+                                                        : (selectedRecord.pigs_per_km2 != null ? `${Number(selectedRecord.pigs_per_km2).toLocaleString()}/km²` : '—')}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             ) : coverage && (
                                 <div className="space-y-2 pt-0.5">
+                                    {activeMapLayer === 'spatial_density' && (
+                                        <p className="text-xs tabular-nums text-stone-600">
+                                            {pigs.toLocaleString()} pigs across {observedAreaKm2.toFixed(1)} km² observed land
+                                        </p>
+                                    )}
                                     <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-stone-200">
                                         <div
                                             className="h-full rounded-full bg-green-700 transition-all"
@@ -695,6 +800,29 @@ const CensusStatusPanel = ({
                     </div>
                 )}
 
+                {censusReady && !selectedBarangay && activeMapLayer === 'spatial_density' && topDensityHotspots.length > 0 && (
+                    <div className="space-y-2 border-t border-stone-200 pt-4">
+                        <h3 className="text-sm font-bold tracking-tight text-stone-800">Highest pig density (pigs/km²)</h3>
+                        <ol className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white p-1">
+                            {topDensityHotspots.map(spot => (
+                                <li key={spot.name}>
+                                    <button type="button" onClick={() => selectAndFocus(spot.name)}
+                                        className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700">
+                                        <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-stone-100 text-[11px] font-bold tabular-nums text-stone-600">{spot.rank}</span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-xs font-semibold text-stone-800">{spot.name}</p>
+                                            <p className="text-[10px] tabular-nums text-stone-500">
+                                                {spot.totalPigs.toLocaleString()} pigs · {spot.areaKm2?.toFixed(2)} km²
+                                            </p>
+                                        </div>
+                                        <span className="shrink-0 text-xs font-bold tabular-nums text-stone-800">{spot.pigsPerKm2.toLocaleString()}/km²</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                )}
+
                 {censusReady && !selectedBarangay && activeMapLayer === 'transport' && topOutflows.length > 0 && (
                     <div className="space-y-2 border-t border-stone-200 pt-4">
                         <h3 className="text-sm font-bold tracking-tight text-stone-800">Highest permit outflows</h3>
@@ -812,6 +940,7 @@ const CensusStatusPanel = ({
                         <p className="text-xs text-stone-600">Transport figures unavailable for this barangay.</p>
                     )}
                     <p className="text-xs leading-relaxed text-stone-600">Uses the same period as the census map.</p>
+                    <ReleasedPermitsList permits={directory?.released_permits} isLoading={directoryLoading} />
                 </div>
             )}
         </section>
