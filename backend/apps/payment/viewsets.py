@@ -39,20 +39,35 @@ class PaymentViewSet(BaseModelViewSet):
         elif user.role not in ('Agri', 'Admin'):
             return models.PaymentHistory.objects.none()
 
-        # Status filter
+        from django.db.models import Q
+
+        # Status filter (supports comma-separated values like SUCCESS,CONFIRMED)
         status_param = self.request.query_params.get('status')
         if status_param and status_param != 'ALL':
-            qs = qs.filter(status__iexact=status_param)
+            statuses = [s.strip() for s in status_param.split(',') if s.strip()]
+            if len(statuses) == 1:
+                qs = qs.filter(status__iexact=statuses[0])
+            elif statuses:
+                status_q = Q()
+                for s in statuses:
+                    status_q |= Q(status__iexact=s)
+                qs = qs.filter(status_q)
 
-        # Method filter
+        # Method filter (supports comma-separated values like ONLINE,qrph,gcash,card,paymaya)
         method_param = self.request.query_params.get('method')
         if method_param and method_param != 'ALL':
-            qs = qs.filter(method__iexact=method_param)
+            methods = [m.strip() for m in method_param.split(',') if m.strip()]
+            if len(methods) == 1:
+                qs = qs.filter(method__iexact=methods[0])
+            elif methods:
+                method_q = Q()
+                for m in methods:
+                    method_q |= Q(method__iexact=m)
+                qs = qs.filter(method_q)
 
         # Search filter
         search_param = self.request.query_params.get('search')
         if search_param:
-            from django.db.models import Q
             clean_search = search_param.strip().replace('#TRX-', '').replace('TRX-', '')
             id_filter = Q(id=int(clean_search)) if clean_search.isdigit() else Q()
             qs = qs.filter(
@@ -101,23 +116,26 @@ class PaymentViewSet(BaseModelViewSet):
         API Endpoint: GET /payment/stats/
         Returns comprehensive aggregate statistics across the entire collections ledger.
         """
-        from django.db.models import Sum
+        from django.db.models import Q, Sum
 
         today = timezone.localdate()
         base_qs = self.get_queryset()
         cleared_qs = base_qs.filter(status__in=[models.PaymentHistory.Status.SUCCESS, models.PaymentHistory.Status.CONFIRMED])
-        
+        today_cleared_qs = cleared_qs.filter(
+            Q(confirmed_at__date=today) | Q(confirmed_at__isnull=True, created_at__date=today)
+        )
+
         total_collected = cleared_qs.aggregate(Sum('amount'))['amount__sum'] or 0
         total_cleared = cleared_qs.count()
-        today_collected = cleared_qs.filter(created_at__date=today).aggregate(Sum('amount'))['amount__sum'] or 0
-        today_cleared = cleared_qs.filter(created_at__date=today).count()
+        today_collected = today_cleared_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+        today_cleared = today_cleared_qs.count()
         
         pending_count = base_qs.filter(status=models.PaymentHistory.Status.PENDING).count()
         
         # Gateway breakdown
         online_count = cleared_qs.filter(method=models.PaymentHistory.Method.ONLINE).count()
         qrph_count = cleared_qs.filter(method=models.PaymentHistory.Method.QRPH).count()
-        gcash_count = cleared_qs.filter(method=models.PaymentHistory.Method.OFFLINE).count()
+        gcash_count = cleared_qs.filter(method=models.PaymentHistory.Method.GCASH).count()
         card_count = cleared_qs.filter(method=models.PaymentHistory.Method.CARD).count()
         paymaya_count = cleared_qs.filter(method=models.PaymentHistory.Method.PAYMAYA).count()
         digital_count = online_count + qrph_count + gcash_count + card_count + paymaya_count
@@ -262,47 +280,6 @@ class PaymentViewSet(BaseModelViewSet):
             )
 
     @action(detail=True, methods=['post'])
-    def confirm_offline_payment(self, request, pk=None):
-        """
-        POST /api/payment/{application_pk}/confirm_offline_payment/
-
-        Agri officer confirms a walk-in (offline/cash) payment.
-        Required body: { "or_number": "1234567" }
-        """
-        or_number = request.data.get('or_number', '').strip()
-
-        try:
-            payment_history = services.confirm_offline_payment(
-                application_pk=pk,
-                user=request.user,
-                or_number=or_number,
-            )
-            return Response(
-                {
-                    "msg": "Offline payment confirmed successfully.",
-                    "or_number": payment_history.or_number,
-                    "confirmed_at": payment_history.confirmed_at,
-                },
-                status=status.HTTP_200_OK,
-            )
-        except PermissionDenied as e:
-            return Response(
-                {"error": e.detail if hasattr(e, "detail") else str(e)},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        except ValidationError as e:
-            return Response(
-                {"error": e.detail[0] if isinstance(e.detail, list) else e.detail},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        except Exception as e:
-            logger.error("Error confirming offline payment: %s", e, exc_info=True)
-            return Response(
-                {"error": "Failed to confirm offline payment due to an internal error."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-
-    @action(detail=True, methods=['post'])
     def simulate_payment(self, request, pk=None):
         """
         Simulates payment success for testing/demo purposes ONLY.
@@ -347,9 +324,19 @@ class PaymentViewSet(BaseModelViewSet):
             payment_history.confirmed_at = timezone.now()
             payment_history.save()
 
+            from apps.dashboard.services import invalidate_dashboard_caches
+            invalidate_dashboard_caches(
+                farmer_id=application.farmer_id,
+                include_agri=True,
+                include_opv=False,
+                include_all_inspectors=True,
+            )
+
             issued_permit.is_paid = True
             issued_permit.payment_method = 'ONLINE'
-            issued_permit.valid_until = timezone.localdate() + timedelta(days=3)
+            config = Permits.MunicipalConfig.objects.first()
+            validity_days = config.validity_days if config else 2
+            issued_permit.valid_until = timezone.localdate() + timedelta(days=validity_days)
 
             services.ensure_aic_number(issued_permit)
             issued_permit.save()

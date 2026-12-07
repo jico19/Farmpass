@@ -22,11 +22,13 @@ _VALID_STATUS_TRANSITIONS = {
         _ST.CANCELLED,           # farmer cancel
     ],
     _ST.OCR_VALIDATED: [
+        _ST.SUBMITTED,           # farmer edit resets for mandatory OCR re-run
         _ST.FORWARDED_TO_OPV,    # approve_application
         _ST.RESUBMISSION,        # reject_application
         _ST.CANCELLED,           # farmer cancel
     ],
     _ST.MANUAL: [
+        _ST.SUBMITTED,           # farmer edit resets for mandatory OCR re-run
         _ST.FORWARDED_TO_OPV,    # approve_application
         _ST.RESUBMISSION,        # reject_application
         _ST.CANCELLED,           # farmer cancel
@@ -75,6 +77,15 @@ def handle_application_status_change(application, new_status, reason=None):
     application.save()
 
     Status = models.PermitApplication.Status
+    from apps.dashboard.services import invalidate_dashboard_caches
+    invalidate_dashboard_caches(
+        farmer_id=application.farmer_id,
+        include_agri=True,
+        include_opv=True,
+        include_all_inspectors=(new_status == Status.RELEASED),
+        include_transport_volume=(new_status == Status.RELEASED),
+    )
+
     app_id = application.application_id
 
     # Queue SMS status update task (replaces sms signals)
@@ -332,6 +343,135 @@ def resubmit_application(application, user, serializer_data, files):
         AuditTrail.objects.create(
             who_performed=user,
             what_performed=f"[FARMER RESUBMISSION] - Application #{application.application_id} resubmitted with updated information/documents.",
+            when_performed=timezone.now(),
+        )
+
+
+def edit_application(application, user, serializer_data, files):
+    """
+    Farmer pre-endorsement edit - allows updating details (e.g. pig counts,
+    destination, transport date, origins) and optionally replacing documents
+    before MAO endorses the application to OPV.
+
+    Always resets status to SUBMITTED, clears prior review stamps and OCR
+    results, and enqueues a mandatory OCR re-run for all attached documents.
+    """
+    if user.role != "Farmer" or application.farmer != user:
+        raise PermissionDenied("Only the requesting farmer can edit this application.")
+
+    editable_statuses = [
+        _ST.DRAFT,
+        _ST.SUBMITTED,
+        _ST.OCR_VALIDATED,
+        _ST.MANUAL,
+    ]
+
+    if application.is_checked or application.status not in editable_statuses:
+        raise ValidationError(
+            f"Application cannot be edited while in status '{application.status}'."
+        )
+
+    from apps.ocr.tasks import extract_document_info
+    from .permit import replace_application_documents
+
+    with transaction.atomic():
+        app_locked = (
+            models.PermitApplication.objects.select_for_update()
+            .get(pk=application.pk)
+        )
+        if app_locked.is_checked or app_locked.status not in editable_statuses:
+            raise ValidationError(
+                f"Application cannot be edited: status already changed to '{app_locked.status}'."
+            )
+
+        serializer = serializers.PermitApplicationWriteSerializer(
+            app_locked, data=serializer_data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        if files:
+            replace_application_documents(files=files, application=app_locked)
+
+        # Ensure every origin has required CIS (and Endorsement Cert if outside Sariaya)
+        destination_upper = (app_locked.destination or "").upper()
+        endorsement_required = "SARIAYA" not in destination_upper
+        origins = list(app_locked.origins.order_by("id"))
+        if not origins:
+            raise ValidationError("Application must have at least one transport origin.")
+
+        for idx, origin in enumerate(origins, start=1):
+            doc_types = set(
+                models.SubmittedDocument.objects.filter(origin=origin).values_list(
+                    "document_type", flat=True
+                )
+            )
+            if "cis" not in doc_types:
+                raise ValidationError(
+                    f"Missing Certificate of Inspection and Stewardship (CIS) for origin #{idx}."
+                )
+            if endorsement_required and "endorsement_cert" not in doc_types:
+                raise ValidationError(
+                    f"Missing Barangay Endorsement Certificate for origin #{idx}."
+                )
+
+        # Mandatory OCR re-run & review invalidation across all attached documents
+        all_docs_qs = models.SubmittedDocument.objects.filter(
+            origin__application=app_locked
+        )
+        doc_ids = list(all_docs_qs.values_list("id", flat=True))
+        models.OCRValidationResult.objects.filter(document_id__in=doc_ids).delete()
+        all_docs_qs.update(reviewed_by=None, reviewed_at=None, reviewed_sha256="")
+
+        if app_locked.status != _ST.SUBMITTED:
+            handle_application_status_change(app_locked, _ST.SUBMITTED)
+        else:
+            from apps.dashboard.services import invalidate_dashboard_caches
+            invalidate_dashboard_caches(
+                farmer_id=app_locked.farmer_id,
+                include_agri=True,
+                include_opv=False,
+            )
+
+        for d_id in doc_ids:
+            transaction.on_commit(
+                lambda d_id=d_id: extract_document_info.enqueue(d_id)
+            )
+
+        Notification.objects.create(
+            type=Notification.Type.INFO,
+            section=Notification.Section.APPLICATIONS,
+            recipient=user,
+            title="Application Updated",
+            message=(
+                f"Your application #{app_locked.application_id} has been updated "
+                "and queued for OCR re-validation."
+            ),
+        )
+
+        agri_users = models.User.objects.filter(role="Agri")
+        agri_notifs = [
+            Notification(
+                recipient=admin,
+                type=Notification.Type.INFO,
+                section=Notification.Section.APPLICATIONS,
+                title="Application Edited by Farmer",
+                message=(
+                    f"Permit request #{app_locked.application_id} was edited by "
+                    f"{user.get_full_name() or user.username} and is undergoing OCR re-validation."
+                ),
+            )
+            for admin in agri_users
+        ]
+        if agri_notifs:
+            Notification.objects.bulk_create(agri_notifs)
+
+        AuditTrail.objects.create(
+            who_performed=user,
+            what_performed=(
+                f"[APPLICATION EDITED] - Application #{app_locked.application_id} "
+                "updated by farmer. Status reset to SUBMITTED for mandatory OCR re-validation."
+            ),
             when_performed=timezone.now(),
         )
 

@@ -1,11 +1,57 @@
 from apps.permits import models as permits
 from apps.inspector import models as inspector
 from apps.payment.models import PaymentHistory
+from apps.api.models import User
+from django.db import transaction
 from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate, TruncMonth, ExtractHour
 from django.utils import timezone
 from datetime import timedelta
-from apps.api.cache_utils import get_or_set_cached_data
+from apps.api.cache_utils import get_or_set_cached_data, invalidate_cache_keys
+
+
+def active_permit_applications_qs(queryset=None):
+    """Canonical active/on-the-road permit filter shared across dashboards and filters."""
+    qs = permits.PermitApplication.objects.all() if queryset is None else queryset
+    today = timezone.localdate()
+    return qs.filter(
+        status=permits.PermitApplication.Status.RELEASED,
+        is_checked=False,
+        issued_permit__is_paid=True,
+        issued_permit__valid_until__gte=today,
+    )
+
+
+def invalidate_dashboard_caches(
+    *,
+    farmer_id=None,
+    inspector_id=None,
+    include_agri=True,
+    include_opv=True,
+    include_all_inspectors=False,
+    include_transport_volume=False,
+):
+    """Schedule dashboard cache invalidation after the current DB transaction commits."""
+    keys = []
+    if include_agri:
+        keys.append("dashboard:agri_metrics")
+    if include_opv:
+        keys.append("dashboard:opv_metrics")
+    if farmer_id is not None:
+        keys.append(f"dashboard:farmer_metrics:{farmer_id}")
+    if inspector_id is not None:
+        keys.append(f"dashboard:inspector_metrics:{inspector_id}")
+    if include_all_inspectors:
+        inspector_ids = User.objects.filter(role="Inspector").values_list("id", flat=True)
+        for uid in inspector_ids:
+            key = f"dashboard:inspector_metrics:{uid}"
+            if key not in keys:
+                keys.append(key)
+    if include_transport_volume:
+        keys.append("maps:transport_volume")
+    if keys:
+        unique_keys = tuple(dict.fromkeys(keys))
+        transaction.on_commit(lambda k=unique_keys: invalidate_cache_keys(*k))
 
 def _compute_agri_dashboard_data():
     pending_agri = permits.PermitApplication.objects.filter(
@@ -82,7 +128,7 @@ def _compute_farmer_dashboard_data(user):
     my_apps = permits.PermitApplication.objects.filter(farmer=user)
     
     total_apps = my_apps.count()
-    active_permits = my_apps.filter(status=permits.PermitApplication.Status.RELEASED, is_checked=False).count()
+    active_permits = active_permit_applications_qs(my_apps).count()
     needs_payment = my_apps.filter(status=permits.PermitApplication.Status.PAYMENT_PENDING).count()
 
     transport_volume = (
@@ -143,22 +189,14 @@ def _compute_opv_dashboard_data():
     opv_processed_30 = permits.OPVValidation.objects.filter(validated_at__gte=thirty_days_ago)
     total_validated_30 = opv_processed_30.count()
     total_rejected_30 = opv_processed_30.filter(status=permits.OPVValidation.Status.REJECTED).count()
-    total_passed_30 = opv_processed_30.filter(status=permits.OPVValidation.Status.VALIDATED).count()
+    passed_validations_30 = opv_processed_30.filter(status=permits.OPVValidation.Status.VALIDATED)
+    total_passed_30 = passed_validations_30.count()
     
     rejection_rate = (total_rejected_30 / total_validated_30 * 100) if total_validated_30 > 0 else 0
     pass_rate = (total_passed_30 / total_validated_30 * 100) if total_validated_30 > 0 else 0
 
-    # Total Volume (Pigs)
-    validated_apps_30 = permits.PermitApplication.objects.filter(
-        created_at__gte=thirty_days_ago,
-        status__in=[
-            permits.PermitApplication.Status.OPV_VALIDATED,
-            permits.PermitApplication.Status.PERMIT_ISSUED,
-            permits.PermitApplication.Status.PAYMENT_PENDING,
-            permits.PermitApplication.Status.RELEASED
-        ]
-    )
-    total_volume = validated_apps_30.aggregate(total=Sum('origins__number_of_pigs'))['total'] or 0
+    # Total Volume (Pigs) anchored on validated_at within the last 30 days
+    total_volume = passed_validations_30.aggregate(total=Sum('application__origins__number_of_pigs'))['total'] or 0
 
     two_weeks_ago = timezone.localdate() - timedelta(days=14)
     validation_history = (
@@ -196,14 +234,14 @@ def _compute_opv_dashboard_data():
     rejection_reasons_data = sorted(rejection_reasons_data, key=lambda x: x['count'], reverse=True)[:5]
 
     top_barangays = (
-        validated_apps_30.values('origins__barangay__name')
-        .annotate(count=Sum('origins__number_of_pigs'))
+        passed_validations_30.values('application__origins__barangay__name')
+        .annotate(count=Sum('application__origins__number_of_pigs'))
         .order_by('-count')[:5]
     )
     
     top_destinations = (
-        validated_apps_30.values('destination')
-        .annotate(count=Sum('origins__number_of_pigs'))
+        passed_validations_30.values('application__destination')
+        .annotate(count=Sum('application__origins__number_of_pigs'))
         .order_by('-count')[:5]
     )
 
@@ -218,8 +256,8 @@ def _compute_opv_dashboard_data():
         "charts": {
             "validation_history": validation_history_formatted,
             "rejection_reasons": rejection_reasons_data,
-            "top_barangays": [{"name": item['origins__barangay__name'], "count": item['count']} for item in top_barangays if item['origins__barangay__name']],
-            "top_destinations": [{"name": item['destination'], "count": item['count']} for item in top_destinations]
+            "top_barangays": [{"name": item['application__origins__barangay__name'], "count": item['count']} for item in top_barangays if item['application__origins__barangay__name']],
+            "top_destinations": [{"name": item['application__destination'], "count": item['count']} for item in top_destinations if item['application__destination']]
         }
     }
 
@@ -239,10 +277,7 @@ def _compute_inspector_dashboard_data(user):
     scans_today = my_logs.filter(scanned_at__date=timezone.localdate()).count()
 
     # System-wide active permits (What's on the road?)
-    currently_active_permits = permits.IssuedPermit.objects.filter(
-        is_paid=True,
-        valid_until__gte=timezone.localdate()
-    ).count()
+    currently_active_permits = active_permit_applications_qs().count()
 
     two_weeks_ago = timezone.localdate() - timedelta(days=14)
     activity_trend = (
@@ -300,4 +335,3 @@ def get_inspector_dashboard_data(user):
         lambda: _compute_inspector_dashboard_data(user),
         timeout=120,
     )
-

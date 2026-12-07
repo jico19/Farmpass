@@ -53,7 +53,7 @@ const MunicipalSystemConfig = () => {
         vet_health_cert_fee: 50.00,
         transport_pass_fee: 50.00,
         local_transport_permit_fee: 50.00,
-        validity_days: 3,
+        validity_days: 2,
     });
 
     const totalFee = (
@@ -72,7 +72,7 @@ const MunicipalSystemConfig = () => {
                     vet_health_cert_fee: res.data.vet_health_cert_fee ?? 50.00,
                     transport_pass_fee: res.data.transport_pass_fee ?? 50.00,
                     local_transport_permit_fee: res.data.local_transport_permit_fee ?? 50.00,
-                    validity_days: res.data.validity_days ?? 3,
+                    validity_days: res.data.validity_days ?? 2,
                 });
                 if (res.data.updated_at) {
                     setLastSaved(new Date(res.data.updated_at));

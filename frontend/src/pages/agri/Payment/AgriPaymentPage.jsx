@@ -21,6 +21,9 @@ import DataTable from "../../../components/ui/DataTable";
 import { KPICard, KPIGrid } from "../../../components/ui/KPICard";
 import TransactionDetailModal from "./TransactionDetailModal";
 
+const CLEARED_STATUSES = "SUCCESS,CONFIRMED";
+const DIGITAL_METHODS = "ONLINE,qrph,gcash,card,paymaya";
+
 /**
  * AgriPaymentPage
  * Modern Financial Audit & Collections Ledger for the Municipal Agriculture Office.
@@ -271,8 +274,13 @@ const AgriPaymentPage = () => {
           icon={CheckCircle2}
           tone="success"
           loading={isStatsLoading}
-          active={statusFilter === 'SUCCESS'}
-          onClick={() => { setStatusFilter("SUCCESS"); setOffset(0); }}
+          active={statusFilter === CLEARED_STATUSES && methodFilter === 'ALL'}
+          onClick={() => {
+            const isClearing = statusFilter === CLEARED_STATUSES && methodFilter === 'ALL';
+            setStatusFilter(isClearing ? "ALL" : CLEARED_STATUSES);
+            setMethodFilter("ALL");
+            setOffset(0);
+          }}
           subtitle="100% Electronic Reconciliation"
           subtitleTone="tone"
         />
@@ -284,13 +292,22 @@ const AgriPaymentPage = () => {
           icon={CreditCard}
           tone="info"
           loading={isStatsLoading}
-          active={methodFilter === 'ONLINE'}
-          onClick={() => { setMethodFilter(methodFilter === 'ONLINE' ? 'ALL' : 'ONLINE'); setOffset(0); }}
+          active={methodFilter === DIGITAL_METHODS && statusFilter === CLEARED_STATUSES}
+          onClick={() => {
+            const isAlreadyActive = methodFilter === DIGITAL_METHODS && statusFilter === CLEARED_STATUSES;
+            setStatusFilter(isAlreadyActive ? "ALL" : CLEARED_STATUSES);
+            setMethodFilter(isAlreadyActive ? "ALL" : DIGITAL_METHODS);
+            setOffset(0);
+          }}
           subtitle={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span>Online: {statsData?.methods?.online || 0}</span>
               <span>•</span>
               <span>QR Ph: {statsData?.methods?.qrph || 0}</span>
+              <span>•</span>
+              <span>GCash: {statsData?.methods?.gcash || 0}</span>
+              <span>•</span>
+              <span>Card/Maya: {(statsData?.methods?.card || 0) + (statsData?.methods?.paymaya || 0)}</span>
             </div>
           }
         />
@@ -303,8 +320,8 @@ const AgriPaymentPage = () => {
           tone="warning"
           loading={isStatsLoading}
           active={statusFilter === 'PENDING'}
-          onClick={() => { setStatusFilter("PENDING"); setOffset(0); }}
-          subtitle="Awaiting Cashier or Gateway Callback"
+          onClick={() => { setStatusFilter(statusFilter === 'PENDING' ? "ALL" : "PENDING"); setMethodFilter("ALL"); setOffset(0); }}
+          subtitle="Awaiting Gateway Callback"
         />
       </KPIGrid>
 
@@ -353,6 +370,7 @@ const AgriPaymentPage = () => {
               className="w-full h-10 px-3 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-800 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all"
             >
               <option value="ALL">All Statuses</option>
+              <option value={CLEARED_STATUSES}>All Cleared</option>
               <option value="SUCCESS">Cleared (Success)</option>
               <option value="CONFIRMED">Confirmed</option>
               <option value="PENDING">Pending</option>
@@ -371,6 +389,7 @@ const AgriPaymentPage = () => {
               className="w-full h-10 px-3 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-800 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all"
             >
               <option value="ALL">All Gateways</option>
+              <option value={DIGITAL_METHODS}>All Digital Gateways</option>
               <option value="ONLINE">Xendit Online</option>
               <option value="qrph">QR Ph (Local Cash Merchant)</option>
               <option value="gcash">GCash E-Wallet</option>
@@ -382,7 +401,7 @@ const AgriPaymentPage = () => {
           {/* Refresh Button */}
           <button
             type="button"
-            onClick={() => refetch()}
+            onClick={() => { refetch(); refetchStats(); }}
             disabled={isFetching}
             className="btn-tactile h-10 px-4 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 hover:text-stone-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
             title="Refresh Ledger"

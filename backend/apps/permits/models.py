@@ -80,6 +80,12 @@ class PermitApplication(models.Model):
 
     class Meta:
         ordering = ['-created_at', 'status']
+        indexes = [
+            models.Index(fields=['status', 'created_at'], name='permits_app_status_created_idx'),
+            models.Index(fields=['status', 'transport_date'], name='permits_app_status_transp_idx'),
+            models.Index(fields=['status', 'mao_confirmed_at'], name='permits_app_status_maocnf_idx'),
+            models.Index(fields=['farmer', 'status', '-updated_at'], name='permits_app_farmer_st_upd_idx'),
+        ]
     
     def __str__(self):
         return f"Application #{self.pk} — {self.farmer} ({self.status})"
@@ -223,12 +229,17 @@ class OPVValidation(models.Model):
     opv_staff = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     status = models.CharField(max_length=20, choices=Status, default=Status.PENDING)
     remarks = models.TextField(blank=True)
-    validated_at = models.DateTimeField(null=True, blank=True, auto_now_add=True)
+    validated_at = models.DateTimeField(null=True, blank=True, default=timezone.now)
     aic_verified = models.BooleanField(default=False)
     aic_verified_at = models.DateTimeField(null=True, blank=True)
     
     veterinary_health_certificate   = models.FileField(upload_to='opv_docs/vhc/', null=True, blank=True, validators=[validate_file_size])
     transportation_pass = models.FileField(upload_to='opv_docs/pass/', null=True, blank=True, validators=[validate_file_size])
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['status', 'validated_at'], name='permits_opv_status_val_idx'),
+        ]
 
     
     def __str__(self):
@@ -264,7 +275,6 @@ class OCRValidationResult(models.Model):
 class IssuedPermit(models.Model):
     class PaymentMethodChoices(models.TextChoices):
         ONLINE  = 'ONLINE',  'Online'
-        OFFLINE  = 'OFFLINE',  'Offline'
 
     permit_number = models.CharField(max_length=13, unique=True, null=False, editable=False)
     application = models.OneToOneField(PermitApplication, on_delete=models.CASCADE, related_name="issued_permit")
@@ -286,13 +296,19 @@ class IssuedPermit(models.Model):
     valid_until = models.DateField(null=True)
     payment_deadline = models.DateTimeField(null=True, blank=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=['is_paid', 'valid_until'], name='permits_iss_paid_valid_idx'),
+            models.Index(fields=['payment_deadline'], name='permits_iss_pay_dl_idx'),
+        ]
+
     def save(self, *args, **kwargs):
         # Set expiry date after issuance
         if not self.valid_until:
             # If date_issued is not yet set (new object), use current date
             base_date = self.date_issued if self.date_issued else timezone.localdate()
             config = MunicipalConfig.objects.first()
-            days = config.validity_days if config else 3
+            days = config.validity_days if config else 2
             self.valid_until = base_date + timedelta(days=days)
         if not self.payment_deadline:
             self.payment_deadline = timezone.now() + timedelta(hours=24)
@@ -328,7 +344,7 @@ class MunicipalConfig(models.Model):
     vet_health_cert_fee = models.DecimalField(max_digits=10, decimal_places=2, default=50.00)
     transport_pass_fee = models.DecimalField(max_digits=10, decimal_places=2, default=50.00)
     local_transport_permit_fee = models.DecimalField(max_digits=10, decimal_places=2, default=50.00)
-    validity_days = models.PositiveIntegerField(default=3)
+    validity_days = models.PositiveIntegerField(default=2)
     oic_name = models.CharField(max_length=100, default="AMALITA C. AMORES")
     oic_title = models.CharField(max_length=100, default="OIC - Municipal Agriculturist")
     updated_at = models.DateTimeField(auto_now=True)

@@ -12,6 +12,12 @@ class InspectorLogs(models.Model):
     lat = models.FloatField(default=0)
     longi = models.FloatField(default=0)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["inspector", "-scanned_at"], name="insp_log_insp_scanned_idx"),
+            models.Index(fields=["-scanned_at"], name="insp_log_scanned_idx"),
+        ]
+
 
     def __str__(self):
         inspector_name = self.inspector.username if self.inspector else "System"

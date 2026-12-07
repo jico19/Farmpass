@@ -3,6 +3,8 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError, PermissionDenied, MethodNotAllowed
 from django.db import transaction
+from django.db.models import Count, Q
+from django.utils import timezone
 from apps.api.base import BaseModelViewSet
 from apps.api.services import get_farmer_kyc_state
 from ..filters import PermitApplicationFilter
@@ -70,6 +72,41 @@ class PermitApplicationViewSet(BaseModelViewSet):
             "origins__barangay",
             "origins__documents__ocr",
         )
+
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        """
+        API Endpoint: GET /application/summary/
+        Returns role-scoped application counts for KPI cards without downloading all rows.
+        """
+        qs = self.get_queryset()
+        today = timezone.localdate()
+        st = models.PermitApplication.Status
+        agg = qs.aggregate(
+            total=Count("id"),
+            needs_review=Count(
+                "id",
+                filter=Q(status__in=[st.SUBMITTED, st.MANUAL, st.OCR_VALIDATED]),
+            ),
+            at_opv=Count("id", filter=Q(status=st.FORWARDED_TO_OPV)),
+            opv_approved=Count("id", filter=Q(status=st.OPV_VALIDATED)),
+            payment_pending=Count("id", filter=Q(status=st.PAYMENT_PENDING)),
+            ready_for_permit=Count("id", filter=Q(status=st.RELEASED)),
+            active_permits=Count(
+                "id",
+                filter=Q(
+                    status=st.RELEASED,
+                    is_checked=False,
+                    issued_permit__is_paid=True,
+                    issued_permit__valid_until__gte=today,
+                ),
+            ),
+            waiting_for_farmer=Count(
+                "id",
+                filter=Q(status__in=[st.PAYMENT_PENDING, st.RESUBMISSION, st.OPV_REJECTED]),
+            ),
+        )
+        return Response(agg, status=status.HTTP_200_OK)
 
     def _parse_bracket_data(self, data):
         """
@@ -230,6 +267,33 @@ class PermitApplicationViewSet(BaseModelViewSet):
         )
         return Response(
             {"msg": "Application resubmitted successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=["post"])
+    def edit(self, request, pk=None):
+        """
+        Farmer pre-endorsement edit - allows updating details and documents
+        before MAO endorses the application to OPV, triggering mandatory OCR re-run.
+        """
+        application_instance = self.get_object()
+
+        data = {}
+        for field in ("destination", "transport_date", "purpose"):
+            if field in request.data:
+                data[field] = request.data.get(field)
+        parsed_origins = self._parse_bracket_data(request.data)
+        if parsed_origins:
+            data["origins"] = parsed_origins
+
+        services.edit_application(
+            application=application_instance,
+            user=request.user,
+            serializer_data=data,
+            files=request.FILES,
+        )
+        return Response(
+            {"msg": "Application updated and queued for OCR re-validation"},
             status=status.HTTP_200_OK,
         )
 

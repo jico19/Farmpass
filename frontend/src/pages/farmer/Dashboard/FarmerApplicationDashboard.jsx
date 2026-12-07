@@ -1,7 +1,7 @@
 import LoadingLayout from '../../../components/ui/LoadingLayout';
-import { useMemo, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useApplication } from '../../../hooks/useApplications';
+import { useApplication, useApplicationSummary } from '../../../hooks/useApplications';
 import {
     Plus,
     MapPin, Inbox, FileText, CheckCircle, AlertCircle,
@@ -43,26 +43,25 @@ const FarmerApplicationDashboard = () => {
     }, [searchInput]);
 
 
-    const { data, isLoading, isError, isFetching, refetch } = useApplication(limit, offset, statusFilter, searchQuery, {
+    const isActiveOnly = statusFilter === 'ACTIVE_READY';
+    const apiStatusParam = isActiveOnly ? undefined : statusFilter;
+
+    const { data, isLoading, isError, isFetching, refetch } = useApplication(limit, offset, apiStatusParam, searchQuery, {
+        activeOnly: isActiveOnly,
         refetchInterval: 15000 // Polling every 15s to update status smoothly
     });
-    const { data: unfilteredData } = useApplication(1000, 0, undefined, undefined, {
+    const { data: summaryData } = useApplicationSummary({
         refetchInterval: 30000
     });
     const navigate = useNavigate();
     const applications = data?.results || [];
     const count = data?.count || 0;
 
-
-
-    const summary = useMemo(() => {
-        const allApps = unfilteredData?.results || [];
-        return {
-            total: unfilteredData?.count || 0,
-            active: allApps.filter(app => app.status === 'RELEASED' && !app.is_checked).length,
-            pending: allApps.filter(app => ['PAYMENT_PENDING', 'RESUBMISSION', 'OPV_REJECTED'].includes(app.status)).length
-        };
-    }, [unfilteredData]);
+    const summary = {
+        total: summaryData?.total ?? 0,
+        active: summaryData?.active_permits ?? 0,
+        pending: summaryData?.waiting_for_farmer ?? 0,
+    };
 
     const handleStatusFilterChange = (nextStatus) => {
         setStatusFilter(nextStatus);
@@ -313,8 +312,8 @@ const FarmerApplicationDashboard = () => {
                     subtitle="Approved & active"
                     icon={CheckCircle}
                     tone="success"
-                    active={statusFilter === 'RELEASED'}
-                    onClick={() => handleStatusFilterChange('RELEASED')}
+                    active={statusFilter === 'ACTIVE_READY'}
+                    onClick={() => handleStatusFilterChange(statusFilter === 'ACTIVE_READY' ? '' : 'ACTIVE_READY')}
                 />
                 <div className="col-span-2 md:col-span-1">
                     <KPICard
@@ -324,7 +323,13 @@ const FarmerApplicationDashboard = () => {
                         icon={AlertCircle}
                         tone="warning"
                         active={statusFilter === 'PAYMENT_PENDING,RESUBMISSION,OPV_REJECTED'}
-                        onClick={() => handleStatusFilterChange('PAYMENT_PENDING,RESUBMISSION,OPV_REJECTED')}
+                        onClick={() =>
+                            handleStatusFilterChange(
+                                statusFilter === 'PAYMENT_PENDING,RESUBMISSION,OPV_REJECTED'
+                                    ? ''
+                                    : 'PAYMENT_PENDING,RESUBMISSION,OPV_REJECTED'
+                            )
+                        }
                     />
                 </div>
             </div>
@@ -368,7 +373,8 @@ const FarmerApplicationDashboard = () => {
                                 <option value="OPV_VALIDATED">Approved by Vet</option>
                                 <option value="OPV_REJECTED">Not Approved by Vet</option>
                                 <option value="PAYMENT_PENDING">Awaiting Payment</option>
-                                <option value="RELEASED">Active / Released</option>
+                                <option value="ACTIVE_READY">Ready Permits (Active)</option>
+                                <option value="RELEASED">All Released</option>
                                 <option value="CANCELLED">Cancelled Requests</option>
                             </select>
                         </div>

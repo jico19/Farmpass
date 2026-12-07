@@ -10,6 +10,7 @@ from .application import (
     approve_application,
     reject_application,
     resubmit_application,
+    edit_application,
     cancel_application,
 )
 from .opv import (

@@ -91,6 +91,12 @@ class User(AbstractUser):
         related_name="verified_farmers",
     )
 
+    class Meta(AbstractUser.Meta):
+        abstract = False
+        indexes = [
+            models.Index(fields=["role", "verification_status"], name="api_user_role_verif_idx"),
+        ]
+
     def save(self, *args, **kwargs):
         if self.email == "":
             self.email = None
@@ -136,6 +142,9 @@ class FarmerDocument(models.Model):
 
     class Meta:
         unique_together = [("user", "document_type")]
+        indexes = [
+            models.Index(fields=["is_verified", "expiration_date"], name="api_fdoc_verif_exp_idx"),
+        ]
 
     def __str__(self):
         return f"{self.user.username} - {self.get_document_type_display()} ({'Verified' if self.is_verified else 'Unverified'})"
@@ -202,6 +211,9 @@ class AuditTrail(models.Model):
 
     class Meta:
         ordering = ["-when_performed"]
+        indexes = [
+            models.Index(fields=["action_type", "-when_performed"], name="api_audit_action_when_idx"),
+        ]
 
     def __str__(self):
         who = self.who_performed.username if self.who_performed else "System"

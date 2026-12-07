@@ -121,7 +121,8 @@ class RoleMetricExtractor:
         )['total'] or 0
 
         # Immediate actionable items
-        active_permits = farmer_apps.filter(status=permits.PermitApplication.Status.RELEASED, is_checked=False).count()
+        from .services import active_permit_applications_qs
+        active_permits = active_permit_applications_qs(farmer_apps).count()
         pending_payments = farmer_apps.filter(status=permits.PermitApplication.Status.PAYMENT_PENDING).count()
         pending_review = farmer_apps.filter(
             status__in=[permits.PermitApplication.Status.SUBMITTED, permits.PermitApplication.Status.OCR_VALIDATED, permits.PermitApplication.Status.FORWARDED_TO_OPV]
@@ -327,10 +328,8 @@ class RoleMetricExtractor:
         )
         peak_hours_list = [f"{item['hour']:02d}:00" for item in peak_activity]
 
-        active_permits_on_road = permits.IssuedPermit.objects.filter(
-            is_paid=True,
-            valid_until__gte=today_local
-        ).count()
+        from .services import active_permit_applications_qs
+        active_permits_on_road = active_permit_applications_qs().count()
 
         return {
             "role": "Inspector",
@@ -945,6 +944,7 @@ def get_or_generate_insight(user, role: str, force_refresh: bool = False) -> Cac
     and generates a new insight via Gemini / Fallback engine.
     """
     role_map = {
+        "admin": "Agri",
         "farmer": "Farmer",
         "barangay": "Barangay",
         "agri": "Agri",

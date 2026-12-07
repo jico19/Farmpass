@@ -1,8 +1,28 @@
 from rest_framework import views, status
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, BasePermission
+from rest_framework.permissions import BasePermission
 from .insights_engine import get_or_generate_insight
 from .serializers import CachedInsightSerializer
+
+ADMIN_SELECTABLE_INSIGHT_ROLES = {
+    "agri": "Agri",
+    "opv": "OPV",
+    "farmer": "Farmer",
+    "barangay": "Barangay",
+    "inspector": "Inspector",
+}
+
+
+def _resolve_insight_role(user, requested_role=None):
+    """Allow Admin to select the dashboard view context; non-Admins are strictly pinned to their own role."""
+    user_role = getattr(user, "role", "Farmer")
+    if user_role == "Admin":
+        if requested_role:
+            mapped = ADMIN_SELECTABLE_INSIGHT_ROLES.get(str(requested_role).strip().lower())
+            if mapped:
+                return mapped
+        return "Agri"
+    return user_role
 
 class RoleAllowed(BasePermission):
     """Allow only the roles listed in the view's ``allowed_roles``."""
@@ -33,7 +53,8 @@ class FarmerDashboardView(views.APIView):
     Dashboard metrics for Farmers.
     Includes personal business KPIs and transport volume charts.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RoleAllowed]
+    allowed_roles = ('Farmer', 'Admin')
 
     def get(self, request):
         from .services import get_farmer_dashboard_data
@@ -70,7 +91,8 @@ class InspectorDashboardView(views.APIView):
     Dashboard metrics for Inspectors.
     Includes scan activity and verification charts.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RoleAllowed]
+    allowed_roles = ('Inspector', 'Admin')
 
     def get(self, request):
         from .services import get_inspector_dashboard_data
@@ -87,7 +109,7 @@ class DashboardInsightsView(views.APIView):
     allowed_roles = ('Admin', 'Agri', 'Opv', 'Inspector', 'Barangay', 'Farmer')
 
     def get(self, request):
-        role = getattr(request.user, 'role', 'Farmer')
+        role = _resolve_insight_role(request.user, request.query_params.get("role"))
         insight = get_or_generate_insight(request.user, role, force_refresh=False)
         serializer = CachedInsightSerializer(insight)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -101,7 +123,7 @@ class DashboardInsightsRefreshView(views.APIView):
     allowed_roles = ('Admin', 'Agri', 'Opv', 'Inspector', 'Barangay', 'Farmer')
 
     def post(self, request):
-        role = getattr(request.user, 'role', 'Farmer')
+        role = _resolve_insight_role(request.user, request.data.get("role"))
         insight = get_or_generate_insight(request.user, role, force_refresh=True)
         serializer = CachedInsightSerializer(insight)
         return Response(serializer.data, status=status.HTTP_200_OK)

@@ -1,7 +1,7 @@
 import Skeleton from 'react-loading-skeleton';
 import LoadingLayout from '../../../components/ui/LoadingLayout';
 import React, { useState, useMemo } from 'react';
-import { useGetAuditTrail } from '../../../hooks/useAudit';
+import { useGetAuditTrail, useGetAuditTrailStats } from '../../../hooks/useAudit';
 import { 
     History, 
     Search, 
@@ -141,6 +141,7 @@ const AuditTrailPage = () => {
     const [selectedLog, setSelectedLog] = useState(null);
 
     const { data: trails, isLoading, isError, isFetching, refetch } = useGetAuditTrail(limit, offset);
+    const { data: statsData, isLoading: isStatsLoading, refetch: refetchStats } = useGetAuditTrailStats();
 
     const rawLogs = useMemo(() => trails?.results || [], [trails]);
     const totalCount = trails?.count || 0;
@@ -185,30 +186,13 @@ const AuditTrailPage = () => {
         });
     }, [rawLogs, searchQuery, selectedCategory, selectedDateFilter]);
 
-    // Top KPI calculations
-    const stats = useMemo(() => {
-        const todayCount = rawLogs.filter(l => {
-            if (!l.when_performed) return false;
-            return new Date(l.when_performed).toDateString() === new Date().toDateString();
-        }).length;
-
-        const uniqueActors = new Set(rawLogs.map(l => l.who_performed_username || l.who_performed_name || 'System')).size;
-
-        // Top Category
-        const catFreq = {};
-        rawLogs.forEach(l => {
-            const cat = getCategoryInfo(l.what_performed);
-            catFreq[cat.label] = (catFreq[cat.label] || 0) + 1;
-        });
-        const topCat = Object.entries(catFreq).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Permits';
-
-        return {
-            total: totalCount,
-            today: todayCount,
-            actors: uniqueActors,
-            topCategory: topCat
-        };
-    }, [rawLogs, totalCount]);
+    // Top KPI calculations (server-side across entire scoped dataset)
+    const stats = {
+        total: statsData?.total ?? totalCount,
+        today: statsData?.today ?? 0,
+        actors: statsData?.actors ?? 0,
+        topCategory: statsData?.top_category || 'None',
+    };
 
     const categories = isBarangay
         ? [
@@ -258,7 +242,7 @@ const AuditTrailPage = () => {
                 
                 <button
                     type="button"
-                    onClick={() => refetch()}
+                    onClick={() => { refetch(); refetchStats(); }}
                     disabled={isFetching}
                     className="flex items-center gap-2 px-4 py-2 bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-700 text-[10px] font-black uppercase tracking-wider transition-colors rounded-lg shadow-xs disabled:opacity-50 cursor-pointer"
                 >
@@ -275,7 +259,7 @@ const AuditTrailPage = () => {
                     </div>
                     <button
                         type="button"
-                        onClick={() => refetch()}
+                        onClick={() => { refetch(); refetchStats(); }}
                         className="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shrink-0"
                     >
                         Try Again
@@ -291,7 +275,7 @@ const AuditTrailPage = () => {
                     subtitle={isBarangay ? 'Recorded barangay events' : 'Lifetime system traces'}
                     icon={History}
                     tone="neutral"
-                    loading={isLoading}
+                    loading={isStatsLoading}
                 />
                 <KPICard
                     title="Logged Today"
@@ -299,7 +283,7 @@ const AuditTrailPage = () => {
                     subtitle="Current 24h activity"
                     icon={Activity}
                     tone="success"
-                    loading={isLoading}
+                    loading={isStatsLoading}
                 />
                 {!isBarangay && (
                     <KPICard
@@ -308,7 +292,7 @@ const AuditTrailPage = () => {
                         subtitle="Distinct user origins"
                         icon={Users}
                         tone="info"
-                        loading={isLoading}
+                        loading={isStatsLoading}
                     />
                 )}
                 <KPICard
@@ -318,7 +302,7 @@ const AuditTrailPage = () => {
                     icon={Layers}
                     tone="warning"
                     valueSize="compact"
-                    loading={isLoading}
+                    loading={isStatsLoading}
                 />
             </KPIGrid>
 

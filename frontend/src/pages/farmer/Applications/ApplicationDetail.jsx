@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { useApplicationDetail } from '../../../hooks/useApplications'
 import ApplicationHeader from "../../../components/ui/ApplicationHeader"
 import ApplicationTracker from "../../../components/ui/ApplicationTracker"
-import { ArrowLeft, FileText, HandCoins, Download, FileCheck2, Eye, XCircle } from "lucide-react"
+import { ArrowLeft, FileText, HandCoins, Download, FileCheck2, Eye, XCircle, Pencil } from "lucide-react"
 import DocumentList from "../../../components/ui/DocumentList"
 import { useState } from "react"
 import DocumentViewModal from "../../../components/ui/DocumentViewModal"
@@ -267,18 +267,31 @@ const ApplicationDetail = () => {
                 {['SUBMITTED', 'DRAFT', 'MANUAL', 'OCR_VALIDATED', 'RESUBMISSION'].includes(application.status) && !application.is_checked && (
                     <div className="mt-8 bg-stone-50 border border-stone-200 p-4 sm:p-5 rounded-xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800">Need to Cancel this Request?</h3>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800">Manage This Request</h3>
                             <p className="text-xs text-stone-500 mt-0.5 font-normal">
-                                You can cancel your permit request before MAO staff inspects or processes it.
+                                {['SUBMITTED', 'DRAFT', 'MANUAL', 'OCR_VALIDATED'].includes(application.status)
+                                    ? "You can edit your details (re-runs OCR verification) or cancel your request before MAO endorses it."
+                                    : "You can cancel your permit request before MAO staff inspects or processes it."}
                             </p>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => setConfirmCancel(true)}
-                            className="btn-tactile px-4 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold rounded-lg transition-all shrink-0 flex items-center gap-1.5"
-                        >
-                            <XCircle size={14} /> Cancel Request
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+                            {['SUBMITTED', 'DRAFT', 'MANUAL', 'OCR_VALIDATED'].includes(application.status) && (
+                                <button
+                                    type="button"
+                                    onClick={() => navigate(`/farmer/application/edit/${id}`)}
+                                    className="btn-tactile px-4 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold rounded-lg transition-all flex-1 sm:flex-none flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                    <Pencil size={14} /> Edit Request
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setConfirmCancel(true)}
+                                className="btn-tactile px-4 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold rounded-lg transition-all flex-1 sm:flex-none flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                                <XCircle size={14} /> Cancel Request
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>

@@ -14,9 +14,9 @@ const PageLoader = () => (
 );
 
 // Wrap a lazy component with Suspense
-const withSuspense = (Component) => (
+const withSuspense = (Component, props = {}) => (
     <Suspense fallback={<PageLoader />}>
-        <Component />
+        <Component {...props} />
     </Suspense>
 );
 
@@ -111,6 +111,7 @@ const router = createBrowserRouter([
             { index: true, element: withSuspense(FarmerDashboard) },
             { path: 'application', element: withSuspense(FarmerApplicationDashboard) },
             { path: 'application/detail/:id', element: withSuspense(ApplicationDetail) },
+            { path: 'application/edit/:id', element: withSuspense(ResubmitApplication, { mode: 'edit' }) },
             { path: 'application/resubmit/:id', element: withSuspense(ResubmitApplication) },
             { path: 'application/create/', element: withSuspense(CreateApplication) },
             { path: 'notification/', element: withSuspense(NotificationPage) },

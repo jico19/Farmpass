@@ -255,12 +255,14 @@ class TestPermitWorkflow:
             permit_fee=150.00,
         )
 
+        from django.test import override_settings
+
         with mock.patch(
             "apps.permits.services.permit.deduct_hog_survey_for_application",
             side_effect=RuntimeError("survey crash"),
-        ):
+        ), override_settings(DEBUG=True):
             with _pytest.raises(RuntimeError):
-                payment_services.confirm_offline_payment(application.pk, agri_user, "OR-HS1")
+                payment_services.farmer_simulate_payment(application.pk, farmer_user, "gcash")
 
         application.refresh_from_db()
         assert application.status != PermitApplication.Status.RELEASED

@@ -87,3 +87,53 @@ class TestInsightsRoleGuard:
 
         assert response.status_code == status.HTTP_200_OK
         assert response.data["role"] == "Farmer"
+
+    def test_admin_gets_agri_insights_by_default_and_can_select_opv(self):
+        admin = make_user("Admin")
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        default_res = client.get("/dashboard/insights/")
+        assert default_res.status_code == status.HTTP_200_OK
+        assert default_res.data["role"] == "Agri"
+
+        opv_res = client.get("/dashboard/insights/?role=OPV")
+        assert opv_res.status_code == status.HTTP_200_OK
+        assert opv_res.data["role"] == "OPV"
+
+        refresh_res = client.post("/dashboard/insights/refresh/", {"role": "OPV"}, format="json")
+        assert refresh_res.status_code == status.HTTP_200_OK
+        assert refresh_res.data["role"] == "OPV"
+
+
+@pytest.mark.django_db
+class TestFarmerAndInspectorMetricsRoleGuard:
+    @pytest.mark.parametrize("role,expected", [
+        ("Farmer", status.HTTP_200_OK),
+        ("Admin", status.HTTP_200_OK),
+        ("Agri", status.HTTP_403_FORBIDDEN),
+        ("Opv", status.HTTP_403_FORBIDDEN),
+        ("Inspector", status.HTTP_403_FORBIDDEN),
+        ("Barangay", status.HTTP_403_FORBIDDEN),
+    ])
+    def test_farmer_metrics_role_matrix(self, role, expected):
+        user = make_user(role)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        response = client.get("/dashboard/farmer-metrics/")
+        assert response.status_code == expected
+
+    @pytest.mark.parametrize("role,expected", [
+        ("Inspector", status.HTTP_200_OK),
+        ("Admin", status.HTTP_200_OK),
+        ("Farmer", status.HTTP_403_FORBIDDEN),
+        ("Agri", status.HTTP_403_FORBIDDEN),
+        ("Opv", status.HTTP_403_FORBIDDEN),
+        ("Barangay", status.HTTP_403_FORBIDDEN),
+    ])
+    def test_inspector_metrics_role_matrix(self, role, expected):
+        user = make_user(role)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        response = client.get("/dashboard/inspector-metrics/")
+        assert response.status_code == expected

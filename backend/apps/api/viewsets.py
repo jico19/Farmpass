@@ -7,7 +7,7 @@ from django.db import transaction, IntegrityError
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework import status, filters, viewsets
-from django.db.models import Q, Count, Case, When, Value, IntegerField, Max, F
+from django.db.models import Q, Count, Case, When, Value, IntegerField, CharField, Max, F
 from . import serializers
 from . import models
 from . import services
@@ -624,3 +624,89 @@ class AuditTrailViewSet(viewsets.ReadOnlyModelViewSet):
         elif user.role in ["Agri", "Admin", "Opv"]:
             return queryset
         return queryset.none()
+
+    @action(detail=False, methods=["get"])
+    def stats(self, request):
+        """
+        API Endpoint: GET /audit-trail/stats/
+        Returns aggregate KPIs across the user's entire scoped AuditTrail dataset.
+        """
+        qs = self.get_queryset()
+        today = timezone.localdate()
+
+        total = qs.count()
+        today_count = qs.filter(when_performed__date=today).count()
+
+        distinct_users = qs.filter(who_performed__isnull=False).values("who_performed_id").distinct().count()
+        has_system_logs = qs.filter(who_performed__isnull=True).exists()
+        actors = distinct_users + (1 if has_system_logs else 0)
+
+        category_expr = Case(
+            When(
+                Q(what_performed__icontains="release")
+                | Q(what_performed__icontains="approved")
+                | Q(what_performed__icontains="issued")
+                | Q(what_performed__icontains="confirmed"),
+                then=Value("Permits & Releases"),
+            ),
+            When(
+                Q(what_performed__icontains="submit")
+                | Q(what_performed__icontains="applied")
+                | Q(what_performed__icontains="application")
+                | Q(what_performed__icontains="requested"),
+                then=Value("Submissions & Requests"),
+            ),
+            When(
+                Q(what_performed__icontains="reject")
+                | Q(what_performed__icontains="flag")
+                | Q(what_performed__icontains="denied")
+                | Q(what_performed__icontains="cancelled")
+                | Q(what_performed__icontains="failed"),
+                then=Value("Rejections & Flags"),
+            ),
+            When(
+                Q(what_performed__icontains="override")
+                | Q(what_performed__icontains="manual")
+                | Q(what_performed__icontains="ocr")
+                | Q(what_performed__icontains="updated")
+                | Q(what_performed__icontains="modified"),
+                then=Value("Reviews & Overrides"),
+            ),
+            When(
+                Q(what_performed__icontains="survey")
+                | Q(what_performed__icontains="hog")
+                | Q(what_performed__icontains="census")
+                | Q(what_performed__icontains="barangay")
+                | Q(what_performed__icontains="pig"),
+                then=Value("Census & Geospatial"),
+            ),
+            When(
+                Q(what_performed__icontains="user")
+                | Q(what_performed__icontains="account")
+                | Q(what_performed__icontains="login")
+                | Q(what_performed__icontains="password")
+                | Q(what_performed__icontains="role"),
+                then=Value("User & System Admin"),
+            ),
+            default=Value("General Event"),
+            output_field=CharField(),
+        )
+
+        top_row = (
+            qs.annotate(category=category_expr)
+            .values("category")
+            .annotate(cnt=Count("id"))
+            .order_by("-cnt", "category")
+            .first()
+        )
+        top_category = top_row["category"] if top_row else "None"
+
+        return Response(
+            {
+                "total": total,
+                "today": today_count,
+                "actors": actors,
+                "top_category": top_category,
+            },
+            status=status.HTTP_200_OK,
+        )
