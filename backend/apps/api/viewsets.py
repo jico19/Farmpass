@@ -2,6 +2,7 @@ import logging
 import secrets
 from datetime import datetime
 from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction, IntegrityError
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -258,7 +259,10 @@ class UserViewSet(BaseModelViewSet):
                     if license_no:
                         doc.license_number = license_no.strip()
                     doc.is_verified = False
-                    doc.full_clean()
+                    try:
+                        doc.full_clean()
+                    except DjangoValidationError as e:
+                        raise ValidationError(e.message_dict if hasattr(e, "message_dict") else e.messages)
                     doc.save()
                     if file:
                         newly_uploaded_docs.append(doc)
@@ -273,7 +277,10 @@ class UserViewSet(BaseModelViewSet):
                             is_verified=False,
                             ocr_status="PENDING",
                         )
-                        doc.full_clean()
+                        try:
+                            doc.full_clean()
+                        except DjangoValidationError as e:
+                            raise ValidationError(e.message_dict if hasattr(e, "message_dict") else e.messages)
                         doc.save()
                         newly_uploaded_docs.append(doc)
                 uploaded_any = True

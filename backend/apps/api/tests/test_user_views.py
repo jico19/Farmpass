@@ -292,6 +292,31 @@ class KYCVerificationTests(APITestCase):
             ).exists()
         )
 
+    def test_invalid_kyc_upload_returns_400_instead_of_500(self):
+        self.client.force_authenticate(user=self.farmer)
+        response = self.client.post(
+            reverse("user-documents"),
+            {
+                "handlers_license": SimpleUploadedFile("bad.jpg", b"not-a-jpeg", content_type="image/jpeg"),
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_agri_can_toggle_farmer_is_active_but_farmer_cannot(self):
+        detail_url = reverse("user-detail", kwargs={"pk": self.farmer.pk})
+
+        self.client.force_authenticate(user=self.farmer)
+        self.client.patch(detail_url, {"is_active": False}, format="json")
+        self.farmer.refresh_from_db()
+        self.assertTrue(self.farmer.is_active)
+
+        self.client.force_authenticate(user=self.agri)
+        res = self.client.patch(detail_url, {"is_active": False}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.farmer.refresh_from_db()
+        self.assertFalse(self.farmer.is_active)
+
     def test_agri_can_approve_documents_with_document_updates(self):
         doc = FarmerDocument.objects.create(
             user=self.farmer,

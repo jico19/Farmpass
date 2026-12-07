@@ -1,3 +1,4 @@
+import posixpath
 from django.http import JsonResponse
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -186,10 +187,19 @@ def secure_serve_media(request, path):
     if not user or not user.is_authenticated:
         return JsonResponse({"detail": "Authentication credentials were not provided."}, status=401)
 
-    normalized_path = path.replace("\\", "/").lstrip("/")
+    raw_path = path.replace("\\", "/").lstrip("/")
+    normalized_path = posixpath.normpath(raw_path).lstrip("/")
+    if (
+        not raw_path
+        or normalized_path in ("", ".")
+        or normalized_path == ".."
+        or normalized_path.startswith("../")
+        or "/../" in f"/{raw_path}/"
+    ):
+        return JsonResponse({"detail": "Invalid media path."}, status=403)
 
     # Public assets (e.g. logos) can be served to any authenticated user
-    if normalized_path.startswith("asset/") or "logo" in normalized_path:
+    if normalized_path.startswith("asset/") or "logo" in posixpath.basename(normalized_path).lower():
         from django.views.static import serve
         from django.conf import settings
         return serve(request, normalized_path, document_root=settings.MEDIA_ROOT)
@@ -221,7 +231,6 @@ def secure_serve_media(request, path):
         is_allowed_inspector_doc = (
             normalized_path.startswith("issued_docs/")
             or normalized_path.startswith("opv_docs/")
-            or normalized_path.endswith(".pdf")
             or SubmittedDocument.objects.filter(
                 origin__application__status=PermitApplication.Status.RELEASED,
                 file=normalized_path,
