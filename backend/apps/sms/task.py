@@ -1,6 +1,7 @@
 import logging
 from datetime import timedelta
 from django.tasks import task
+from django.utils import timezone
 from apps.permits import models as permits
 from .models import SMSLog
 from .services import send_sms
@@ -9,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 @task()
-def send_via_status(application_id, attempt=1):
+def send_via_status(application_id, attempt=1, target_status=None):
     """
     Sends a status update SMS to the farmer.
     Uses django-tasks for background delivery and retries on gateway failure.
@@ -24,16 +25,19 @@ def send_via_status(application_id, attempt=1):
         return
 
     phone_no = application.farmer.phone_no.strip()
-    current_status = application.status
+    current_status = target_status or application.status
     masked_phone = (
         f"{phone_no[:4]}****{phone_no[-2:]}" if len(phone_no) > 6 else phone_no
     )
 
-    # Scoped deduplication per application AND status
+    # Scoped deduplication per application AND status within a recent window so
+    # repeat rejection/resubmission cycles still deliver fresh SMS alerts.
+    dedup_cutoff = timezone.now() - timedelta(minutes=5)
     already_sent = SMSLog.objects.filter(
         application=application,
         status_captured=current_status,
         message_type=SMSLog.Type.NOTIFICATION,
+        send_at__gte=dedup_cutoff,
     ).exists()
 
     if already_sent:
@@ -83,9 +87,12 @@ def send_via_status(application_id, attempt=1):
                 logger.warning(
                     f"SMS delivery failed for {application.application_id} to {masked_phone}. Retrying in {wait_time}s... (Attempt {attempt}/{MAX_ATTEMPTS})"
                 )
-                send_via_status.using(run_after=timedelta(seconds=wait_time)).enqueue(
+                retry_kwargs = {"attempt": attempt + 1}
+                if target_status is not None:
+                    retry_kwargs["target_status"] = target_status
+                send_via_status.using(run_after=timezone.now() + timedelta(seconds=wait_time)).enqueue(
                     application_id,
-                    attempt=attempt + 1
+                    **retry_kwargs
                 )
             else:
                 logger.error(
@@ -127,4 +134,21 @@ def send_source_farmer_scan_sms(phone_number, application_id, source_farmer_name
     farmer_label = f" ({source_farmer_name})" if source_farmer_name else ""
     message = f"[FarmPass | Sariaya MAO] Swine from your farm{farmer_label} under Permit #{application_id} was verified at a checkpoint on {timestamp_str}."
     send_sms(phone_number=phone_number.strip(), message=message)
+
+
+@task()
+def send_kyc_status_sms(phone_number, status_label, message):
+    """
+    Sends a farmer KYC verification status SMS (approved or rejected) in the background
+    and records successful delivery in SMSLog.
+    """
+    if not phone_number or not message:
+        return
+    cleaned_phone = phone_number.strip()
+    if send_sms(phone_number=cleaned_phone, message=message):
+        SMSLog.objects.create(
+            phone_number=cleaned_phone,
+            message_type=SMSLog.Type.NOTIFICATION,
+            status_captured=status_label,
+        )
 

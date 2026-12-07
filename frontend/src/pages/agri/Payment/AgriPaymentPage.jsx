@@ -15,6 +15,7 @@ import {
   Building,
   Eye,
   Receipt,
+  X,
 } from "lucide-react";
 import DataTable from "../../../components/ui/DataTable";
 import { KPICard, KPIGrid } from "../../../components/ui/KPICard";
@@ -283,8 +284,8 @@ const AgriPaymentPage = () => {
           icon={CreditCard}
           tone="info"
           loading={isStatsLoading}
-          active={methodFilter === 'online'}
-          onClick={() => { setMethodFilter(methodFilter === 'online' ? 'ALL' : 'online'); setOffset(0); }}
+          active={methodFilter === 'ONLINE'}
+          onClick={() => { setMethodFilter(methodFilter === 'ONLINE' ? 'ALL' : 'ONLINE'); setOffset(0); }}
           subtitle={
             <div className="flex items-center gap-2">
               <span>Online: {statsData?.methods?.online || 0}</span>

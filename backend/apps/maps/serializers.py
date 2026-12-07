@@ -1,12 +1,17 @@
 from rest_framework import serializers
+from .census import polygon_area_km2
 from .models import Barangay, HogSurvey
 
 class BarangayListDetailSerializer(serializers.ModelSerializer):
     """Used in: GET /barangays/"""
+    area_km2 = serializers.SerializerMethodField()
 
     class Meta:
         model = Barangay
-        fields = ["id", "name", "latitude", "longitude", "geojson"]
+        fields = ["id", "name", "latitude", "longitude", "area_km2", "geojson"]
+
+    def get_area_km2(self, obj):
+        return polygon_area_km2(obj.geojson)
 
 
 class BarangayWriteSerializer(serializers.ModelSerializer):

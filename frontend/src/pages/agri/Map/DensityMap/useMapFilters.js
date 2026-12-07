@@ -3,6 +3,7 @@ import { getTierKeys } from "./mapTiers";
 
 const createInitialTierFilters = () => ({
     density: getTierKeys('density'),
+    spatial_density: getTierKeys('spatial_density'),
     transport: getTierKeys('transport'),
     growth: getTierKeys('growth'),
 });

@@ -1,11 +1,94 @@
 """Quarterly census rules shared by maps, dashboards and imports."""
 import calendar
+import math
 import unicodedata
 from datetime import date
 
 from django.utils import timezone
 
 from .models import Barangay, HogSurvey
+
+EARTH_RADIUS_KM = 6371.0088
+
+
+def _ring_area_km2(ring):
+    if not isinstance(ring, (list, tuple)) or len(ring) < 3:
+        return 0.0
+    points = []
+    for pt in ring:
+        if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+            continue
+        try:
+            lon = float(pt[0])
+            lat = float(pt[1])
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(lon) and math.isfinite(lat):
+            points.append((math.radians(lon), math.radians(lat)))
+    if len(points) < 3:
+        return 0.0
+    total = 0.0
+    n = len(points)
+    for i in range(n):
+        lon1, lat1 = points[i]
+        lon2, lat2 = points[(i + 1) % n]
+        total += (lon2 - lon1) * (2.0 + math.sin(lat1) + math.sin(lat2))
+    return abs(total * EARTH_RADIUS_KM * EARTH_RADIUS_KM / 2.0)
+
+
+def polygon_area_km2(geojson):
+    """Compute geodesic polygon area in km² from a Barangay.geojson coordinate array."""
+    if not geojson:
+        return None
+    if isinstance(geojson, dict):
+        coords = geojson.get("coordinates")
+    else:
+        coords = geojson
+    if not isinstance(coords, (list, tuple)) or not coords:
+        return None
+
+    first = coords[0]
+    if not isinstance(first, (list, tuple)) or not first:
+        return None
+
+    # Single linear ring: [[lon, lat], ...]
+    if isinstance(first[0], (int, float)):
+        area = _ring_area_km2(coords)
+    # Polygon (outer ring + optional holes): [[[lon, lat], ...], ...]
+    elif isinstance(first[0], (list, tuple)) and first[0] and isinstance(first[0][0], (int, float)):
+        outer = _ring_area_km2(coords[0])
+        holes = sum(_ring_area_km2(hole) for hole in coords[1:])
+        area = max(0.0, outer - holes)
+    # MultiPolygon: [[[[lon, lat], ...]], ...]
+    elif (
+        isinstance(first[0], (list, tuple))
+        and first[0]
+        and isinstance(first[0][0], (list, tuple))
+    ):
+        area = sum(
+            max(0.0, _ring_area_km2(poly[0]) - sum(_ring_area_km2(h) for h in poly[1:]))
+            for poly in coords
+            if isinstance(poly, (list, tuple)) and poly
+        )
+    else:
+        return None
+
+    return round(area, 3) if area > 0 else None
+
+
+def classify_spatial_density(pigs_per_km2, has_observations=True):
+    """Classify barangay swine spatial concentration (pigs/km²)."""
+    if not has_observations or pigs_per_km2 is None:
+        return "No data"
+    if pigs_per_km2 <= 0:
+        return "None"
+    if pigs_per_km2 < 25:
+        return "Low"
+    if pigs_per_km2 < 100:
+        return "Medium"
+    if pigs_per_km2 < 200:
+        return "High"
+    return "Very High"
 
 
 def normalize(value):
@@ -82,12 +165,17 @@ def census_rows(observations, period, barangays):
         rows = groups.get(barangay.pk, [])
         breakdown = {field: sum(getattr(s, field) for s in rows) for field in HogSurvey.PIG_FIELDS}
         total = sum(breakdown.values()) if rows else None
+        area_km2 = polygon_area_km2(barangay.geojson)
+        pigs_per_km2 = round(total / area_km2, 1) if (total is not None and area_km2) else None
         result.append({
             "barangay": barangay.name,
             "latitude": barangay.latitude,
             "longitude": barangay.longitude,
+            "area_km2": area_km2,
             "total_pigs": total,
+            "pigs_per_km2": pigs_per_km2,
             "density_level": classify(total),
+            "spatial_density_level": classify_spatial_density(pigs_per_km2, has_observations=bool(rows)),
             "breakdown": breakdown,
             "trend": "stable",
             "is_prediction": False,

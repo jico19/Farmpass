@@ -328,7 +328,7 @@ const ResubmitApplication = () => {
                 </div>
             </div>
 
-            {step === 1 && application?.remarks && (
+            {step === 1 && (application?.remarks || application?.opv_validation?.remarks) && (
                 <div className="bg-amber-50 border border-amber-200 p-5 flex gap-4 items-start">
                     <div className="bg-white p-2 border border-amber-200 text-amber-700 shrink-0">
                         <AlertCircle size={16} />
@@ -336,7 +336,7 @@ const ResubmitApplication = () => {
                     <div>
                         <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 mb-1">Reason for Return (Remarks)</p>
                         <p className="text-xs text-stone-600 leading-relaxed font-bold uppercase tracking-wide">
-                            "{application?.remarks}"
+                            "{application?.remarks || application?.opv_validation?.remarks}"
                         </p>
                     </div>
                 </div>

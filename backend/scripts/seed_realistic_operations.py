@@ -497,67 +497,9 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
     apply_records(surveys, replace=clean)
 
     # 5. Generate Realistic Operational Applications & Lifecycle Data
-
-    now = timezone.now()
-    start_time = now - timedelta(days=months * 30)
-    # Seasonal trading weights (Jan-Dec):
-    # Q1 (Jan-Mar): Lower trading activity (fewer pig shipments)
-    # Q2 (Apr-Jun): Moderate activity (regular trading)
-    # Q3 (Jul-Sep): Variable activity (preparation for year-end demand)
-    # Q4 (Oct-Dec): Highest trading activity (Christmas and New Year)
-    seasonal_weights = (
-        0.55, 0.60, 0.65,
-        0.95, 1.05, 1.00,
-        0.85, 1.15, 1.00,
-        1.35, 1.50, 1.75,
-    )
-    start_date = start_time.date()
-    end_date = now.date()
-    candidate_days = []
-    day_weights = []
-    total_days = (end_date - start_date).days + 1
-    for day_offset in range(total_days):
-        day = start_date + timedelta(days=day_offset)
-        if day.weekday() == 6:
-            continue
-        candidate_days.append(day)
-        day_weights.append(seasonal_weights[day.month - 1])
-
-    timestamps = []
-    for day in random.choices(candidate_days, weights=day_weights, k=total_applications):
-        hour = random.randint(7, 16)
-        minute = random.randint(0, 59)
-        second = random.randint(0, 59)
-        app_dt = timezone.make_aware(
-            datetime.datetime.combine(day, datetime.time(hour, minute, second)),
-            timezone.get_current_timezone(),
-        )
-        if app_dt > now:
-            app_dt = now - timedelta(minutes=random.randint(1, 120))
-        timestamps.append(app_dt)
-
-    timestamps.sort()
-    recent_cutoff = now - timedelta(days=14)
-
-    recent_status_weights = [
-        ('DRAFT', 0.08), ('SUBMITTED', 0.10), ('RESUBMISSION', 0.06),
-        ('OCR_VALIDATED', 0.08), ('MANUAL', 0.08), ('FORWARDED_TO_OPV', 0.10),
-        ('OPV_VALIDATED', 0.08), ('OPV_REJECTED', 0.08), ('PAYMENT_PENDING', 0.12),
-        ('RELEASED', 0.22)
-    ]
-    recent_statuses, recent_weights = zip(*recent_status_weights)
-
-    guaranteed_demo_statuses = [
-        'DRAFT', 'SUBMITTED', 'RESUBMISSION', 'OCR_VALIDATED',
-        'MANUAL', 'FORWARDED_TO_OPV', 'OPV_VALIDATED', 'PAYMENT_PENDING',
-        'RELEASED', 'OPV_REJECTED'
-    ]
-
-    apps_created = 0
-
-    # Build quarterly HogSurvey stock & raiser lookup so seeded permit outflows
-    # realistically correlate with each barangay's surveyed pig population.
-    from apps.maps.census import normalize as normalize_farmer_name, latest_completed_period, quarter_end
+    # Build quarterly HogSurvey stock & raiser lookup first so every seeded permit
+    # falls within a surveyed quarter and strictly uses barangays with HogSurvey stock.
+    from apps.maps.census import normalize as normalize_farmer_name, quarter_end
 
     barangay_by_id = {b.id: b for b in barangays}
     latest_raiser_survey = {}
@@ -587,45 +529,98 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
     sorted_survey_periods = sorted(quarter_stock.keys())
     released_outflows = {}  # (period_key, bg_id) -> cumulative RELEASED pigs
 
-    def _resolve_stock_period(year, quarter):
-        target = (year, quarter)
-        if target in quarter_stock:
-            return target
-        prior = [p for p in sorted_survey_periods if p <= target]
-        if prior:
-            return prior[-1]
-        return sorted_survey_periods[-1] if sorted_survey_periods else None
+    now = timezone.now()
+    latest_survey_end = quarter_end(*sorted_survey_periods[-1]) if sorted_survey_periods else now.date()
+    end_date = min(now.date(), latest_survey_end)
+    start_date = end_date - timedelta(days=months * 30)
+    # Seasonal trading weights (Jan-Dec):
+    # Q1 (Jan-Mar): Lower trading activity (fewer pig shipments)
+    # Q2 (Apr-Jun): Moderate activity (regular trading)
+    # Q3 (Jul-Sep): Variable activity (preparation for year-end demand)
+    # Q4 (Oct-Dec): Highest trading activity (Christmas and New Year)
+    seasonal_weights = (
+        0.55, 0.60, 0.65,
+        0.95, 1.05, 1.00,
+        0.85, 1.15, 1.00,
+        1.35, 1.50, 1.75,
+    )
+    candidate_days = []
+    day_weights = []
+    total_days = (end_date - start_date).days + 1
+    for day_offset in range(total_days):
+        day = start_date + timedelta(days=day_offset)
+        if day.weekday() == 6:
+            continue
+        day_period = (day.year, (day.month - 1) // 3 + 1)
+        if sorted_survey_periods and day_period not in quarter_stock:
+            continue
+        candidate_days.append(day)
+        day_weights.append(seasonal_weights[day.month - 1])
+
+    timestamps = []
+    for day in random.choices(candidate_days, weights=day_weights, k=total_applications):
+        hour = random.randint(7, 16)
+        minute = random.randint(0, 59)
+        second = random.randint(0, 59)
+        app_dt = timezone.make_aware(
+            datetime.datetime.combine(day, datetime.time(hour, minute, second)),
+            timezone.get_current_timezone(),
+        )
+        if app_dt > now:
+            app_dt = now - timedelta(minutes=random.randint(1, 120))
+        timestamps.append(app_dt)
+
+    timestamps.sort()
+    latest_ts = timestamps[-1] if timestamps else now
+    recent_cutoff = latest_ts - timedelta(days=14)
+
+    recent_status_weights = [
+        ('DRAFT', 0.08), ('SUBMITTED', 0.10), ('RESUBMISSION', 0.06),
+        ('OCR_VALIDATED', 0.08), ('MANUAL', 0.08), ('FORWARDED_TO_OPV', 0.10),
+        ('OPV_VALIDATED', 0.08), ('OPV_REJECTED', 0.08), ('PAYMENT_PENDING', 0.12),
+        ('RELEASED', 0.22)
+    ]
+    recent_statuses, recent_weights = zip(*recent_status_weights)
+
+    guaranteed_demo_statuses = [
+        'DRAFT', 'SUBMITTED', 'RESUBMISSION', 'OCR_VALIDATED',
+        'MANUAL', 'FORWARDED_TO_OPV', 'OPV_VALIDATED', 'PAYMENT_PENDING',
+        'RELEASED', 'OPV_REJECTED'
+    ]
+
+    apps_created = 0
 
     def _pick_correlated_barangay(year, quarter, exclude_ids=None):
         exclude_ids = exclude_ids or set()
-        stock_period = _resolve_stock_period(year, quarter)
-        stock_map = quarter_stock.get(stock_period, {}) if stock_period else {}
         period_key = (year, quarter)
+        stock_map = quarter_stock.get(period_key, {})
 
         eligible_bgs = []
         eligible_weights = []
-        fallback_bgs = []
-        fallback_weights = []
+        headroom_bgs = []
+        headroom_weights = []
 
         for bg_id, stock in stock_map.items():
             if bg_id in exclude_ids or bg_id not in barangay_by_id or stock <= 0:
                 continue
             bg_obj = barangay_by_id[bg_id]
-            cap = max(6, int(stock * 0.42))
             used = released_outflows.get((period_key, bg_id), 0)
-            remaining = cap - used
-            fallback_bgs.append(bg_obj)
-            fallback_weights.append(stock)
-            if remaining > 0:
+            remaining_stock = stock - used
+            if remaining_stock <= 0:
+                continue
+            cap = max(6, int(stock * 0.42))
+            remaining_cap = cap - used
+            headroom_bgs.append(bg_obj)
+            headroom_weights.append(remaining_stock)
+            if remaining_cap > 0:
                 eligible_bgs.append(bg_obj)
-                eligible_weights.append(remaining)
+                eligible_weights.append(remaining_cap)
 
         if eligible_bgs:
             return random.choices(eligible_bgs, weights=eligible_weights, k=1)[0]
-        if fallback_bgs:
-            return random.choices(fallback_bgs, weights=fallback_weights, k=1)[0]
-        remaining_all = [b for b in barangays if b.id not in exclude_ids]
-        return random.choice(remaining_all or barangays)
+        if headroom_bgs:
+            return random.choices(headroom_bgs, weights=headroom_weights, k=1)[0]
+        return None
 
     with transaction.atomic():
         for idx, created_at in enumerate(timestamps):
@@ -643,7 +638,9 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
             else:
                 status = random.choices(recent_statuses, weights=recent_weights, k=1)[0]
 
-            transport_date = (created_at + timedelta(days=random.randint(1, 4))).date()
+            raw_transport_date = (created_at + timedelta(days=random.randint(1, 4))).date()
+            created_q_end = quarter_end(created_at.year, (created_at.month - 1) // 3 + 1)
+            transport_date = min(raw_transport_date, created_q_end, end_date)
             purpose_text = f"{dest_info['purpose']} Transport via {vehicle_info['type']} (Plate: {vehicle_info['plate']})."
 
             # 1. Create PermitApplication
@@ -717,20 +714,19 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                         file=doc_filename
                     )
 
-                # 2. Transport Origins & Breakdown (correlated with quarterly HogSurvey stock)
+                # 2. Transport Origins & Breakdown (strictly from barangays with HogSurvey stock in the same quarter)
                 t_quarter = (transport_date.month - 1) // 3 + 1
                 t_period = (transport_date.year, t_quarter)
-                stock_period = _resolve_stock_period(transport_date.year, t_quarter)
-                stock_map = quarter_stock.get(stock_period, {}) if stock_period else {}
+                stock_map = quarter_stock.get(t_period, {})
 
                 origin_bg = _pick_correlated_barangay(transport_date.year, t_quarter)
+                chosen_bgs = [origin_bg] if origin_bg is not None else []
                 num_origins = 1 if random.random() < 0.85 else 2
-                chosen_bgs = [origin_bg]
-                if num_origins > 1:
+                if origin_bg is not None and num_origins > 1:
                     other_bg = _pick_correlated_barangay(
                         transport_date.year, t_quarter, exclude_ids={origin_bg.id}
                     )
-                    if other_bg.id != origin_bg.id:
+                    if other_bg is not None and other_bg.id != origin_bg.id:
                         chosen_bgs.append(other_bg)
 
                 origins = []
@@ -738,17 +734,23 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
 
                 for bg_item in chosen_bgs:
                     bg_stock = stock_map.get(bg_item.id, 0)
-                    bg_cap = max(6, int(bg_stock * 0.42)) if bg_stock > 0 else 12
                     used_outflow = released_outflows.get((t_period, bg_item.id), 0)
-                    remaining_cap = max(4, bg_cap - used_outflow)
+                    remaining_stock = max(0, bg_stock - used_outflow)
+                    if remaining_stock <= 0:
+                        continue
+                    bg_cap = min(remaining_stock, max(6, int(bg_stock * 0.42)))
+                    remaining_cap = max(1, min(remaining_stock, bg_cap - used_outflow))
 
-                    batch_total = min(random.randint(4, 18), remaining_cap)
-                    fattener_count = int(batch_total * random.uniform(0.60, 0.90))
-                    grower_count = batch_total - fattener_count
-                    bulaw_count = random.randint(0, 2) if random.random() < 0.2 else 0
+                    batch_total = min(random.randint(4, 18), remaining_cap, remaining_stock)
+                    inahin_count = min(random.randint(1, 3), batch_total) if "breeding" in dest_info['purpose'].lower() else 0
+                    rem = batch_total - inahin_count
+                    barako_count = 1 if (inahin_count > 0 and rem > 0 and random.random() < 0.3) else 0
+                    rem -= barako_count
+                    bulaw_count = min(random.randint(0, 2), rem) if (rem > 0 and random.random() < 0.2) else 0
+                    rem -= bulaw_count
                     starter_count = 0
-                    inahin_count = random.randint(1, 3) if "breeding" in dest_info['purpose'].lower() else 0
-                    barako_count = 1 if (inahin_count > 0 and random.random() < 0.3) else 0
+                    fattener_count = int(rem * random.uniform(0.60, 0.90)) if rem > 0 else 0
+                    grower_count = rem - fattener_count
 
                     total_origin_pigs = fattener_count + grower_count + bulaw_count + starter_count + inahin_count + barako_count
                     if total_origin_pigs == 0:
@@ -760,7 +762,7 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
 
                     total_swine_in_app += total_origin_pigs
 
-                    survey_raisers = quarter_farmers.get((stock_period, bg_item.id), []) if stock_period else []
+                    survey_raisers = quarter_farmers.get((t_period, bg_item.id), [])
                     if survey_raisers:
                         src_name, src_phone = random.choice(survey_raisers)
                         source_farmer_name = src_name
@@ -1127,79 +1129,6 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
             )
 
             apps_created += 1
-
-        # Seed 2 intentional reconciliation discrepancy cases in the latest completed quarter
-        # so MAO discrepancy alerts ("Exceeds census" & "Unreported origin") are demonstrable.
-        demo_period = latest_completed_period(HogSurvey.objects.all(), today=options.as_of)
-        if demo_period and demo_period in quarter_stock:
-            demo_year, demo_quarter = demo_period
-            demo_date = quarter_end(demo_year, demo_quarter) - timedelta(days=5)
-            demo_dt = timezone.make_aware(datetime.datetime.combine(demo_date, datetime.time(10, 0)))
-            demo_stock_map = quarter_stock[demo_period]
-
-            # Case 1: Low-stock barangay whose RELEASED outflows exceed surveyed stock
-            low_stock_candidates = sorted(
-                ((bg_id, stk) for bg_id, stk in demo_stock_map.items() if 0 < stk <= 150 and bg_id in barangay_by_id),
-                key=lambda pair: pair[1],
-            )
-            if low_stock_candidates:
-                ex_bg_id, ex_stock = low_stock_candidates[0]
-                already_shipped = released_outflows.get((demo_period, ex_bg_id), 0)
-                needed_pigs = max(10, (ex_stock + 15) - already_shipped)
-                ex_bg = barangay_by_id[ex_bg_id]
-                demo_farmer = farmers[0]
-                ex_app = PermitApplication.objects.create(
-                    farmer=demo_farmer,
-                    status=PermitApplication.Status.RELEASED,
-                    destination=DESTINATION_CATALOG[0]['name'],
-                    transport_date=demo_date,
-                    purpose="Commercial slaughter delivery (reconciliation demo: exceeds surveyed stock).",
-                    is_issued=True,
-                    is_checked=False,
-                )
-                ex_raisers = quarter_farmers.get((demo_period, ex_bg_id), [])
-                ex_src_name, ex_src_phone = ex_raisers[0] if ex_raisers else (demo_farmer.get_full_name(), demo_farmer.phone_no)
-                ex_origin = TransportOrigin(
-                    application=ex_app,
-                    barangay=ex_bg,
-                    source_farmer_name=ex_src_name,
-                    source_phone_no=ex_src_phone or demo_farmer.phone_no,
-                    number_of_pigs=needed_pigs,
-                    fattener=needed_pigs,
-                )
-                ex_origin.save_base(raw=True)
-                PermitApplication.objects.filter(pk=ex_app.pk).update(
-                    created_at=demo_dt, updated_at=demo_dt, submitted_at=demo_dt
-                )
-                apps_created += 1
-
-            # Case 2: Unreported barangay (no survey observations in demo_period) with a RELEASED permit
-            unreported_bgs = [b for b in barangays if b.id not in demo_stock_map]
-            if unreported_bgs:
-                unrep_bg = unreported_bgs[0]
-                demo_farmer = farmers[min(1, len(farmers) - 1)]
-                unrep_app = PermitApplication.objects.create(
-                    farmer=demo_farmer,
-                    status=PermitApplication.Status.RELEASED,
-                    destination=DESTINATION_CATALOG[1]['name'],
-                    transport_date=demo_date,
-                    purpose="Commercial trade delivery (reconciliation demo: unreported barangay origin).",
-                    is_issued=True,
-                    is_checked=False,
-                )
-                unrep_origin = TransportOrigin(
-                    application=unrep_app,
-                    barangay=unrep_bg,
-                    source_farmer_name=f"{demo_farmer.get_full_name()} ({unrep_bg.name} Farm)",
-                    source_phone_no=demo_farmer.phone_no,
-                    number_of_pigs=12,
-                    fattener=12,
-                )
-                unrep_origin.save_base(raw=True)
-                PermitApplication.objects.filter(pk=unrep_app.pk).update(
-                    created_at=demo_dt, updated_at=demo_dt, submitted_at=demo_dt
-                )
-                apps_created += 1
 
     # The completion marker commits with the entire seed, never after a partial failure.
     AuditTrail.objects.create(

@@ -310,9 +310,10 @@ class RoleMetricExtractor:
         now, cur_start, pri_start = cls.get_period_dates(14)
         my_logs = inspector.InspectorLogs.objects.filter(inspector=user)
 
+        today_local = timezone.localdate()
         cur_logs = my_logs.filter(scanned_at__gte=cur_start)
         cur_scans = cur_logs.count()
-        scans_today = my_logs.filter(scanned_at__date=now.date()).count()
+        scans_today = my_logs.filter(scanned_at__date=today_local).count()
 
         pri_logs = my_logs.filter(scanned_at__gte=pri_start, scanned_at__lt=cur_start)
         pri_scans = pri_logs.count()
@@ -328,7 +329,7 @@ class RoleMetricExtractor:
 
         active_permits_on_road = permits.IssuedPermit.objects.filter(
             is_paid=True,
-            valid_until__gte=now.date()
+            valid_until__gte=today_local
         ).count()
 
         return {
@@ -980,17 +981,35 @@ def get_or_generate_insight(user, role: str, force_refresh: bool = False) -> Cac
     snapshot_data = dict(metrics)
     snapshot_data["chart_insights"] = insight_data.get("chart_insights", {})
 
-    expires_at = timezone.now() + timedelta(hours=3)
-    cached_obj, created = CachedInsight.objects.update_or_create(
-        role=normalized_role,
-        scope_key=scope_key,
-        defaults={
-            "user": user,
-            "summary": insight_data.get("summary", ""),
-            "trends": insight_data.get("trends", []),
-            "actions": insight_data.get("actions", []),
-            "raw_metrics_snapshot": snapshot_data,
-            "expires_at": expires_at,
-        }
+    now_ts = timezone.now()
+    expires_at = now_ts + timedelta(hours=3)
+    existing = list(
+        CachedInsight.objects.filter(role=normalized_role, scope_key=scope_key)
+        .order_by("-generated_at", "-pk")
     )
+    if existing:
+        cached_obj = existing[0]
+        cached_obj.user = user
+        cached_obj.summary = insight_data.get("summary", "")
+        cached_obj.trends = insight_data.get("trends", [])
+        cached_obj.actions = insight_data.get("actions", [])
+        cached_obj.raw_metrics_snapshot = snapshot_data
+        cached_obj.generated_at = now_ts
+        cached_obj.expires_at = expires_at
+        cached_obj.save()
+        if len(existing) > 1:
+            CachedInsight.objects.filter(
+                pk__in=[row.pk for row in existing[1:]]
+            ).delete()
+    else:
+        cached_obj = CachedInsight.objects.create(
+            role=normalized_role,
+            scope_key=scope_key,
+            user=user,
+            summary=insight_data.get("summary", ""),
+            trends=insight_data.get("trends", []),
+            actions=insight_data.get("actions", []),
+            raw_metrics_snapshot=snapshot_data,
+            expires_at=expires_at,
+        )
     return cached_obj

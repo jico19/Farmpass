@@ -159,6 +159,7 @@ class PermitApplicationListSerializer(serializers.ModelSerializer):
             "farmer_name",
             "status",
             "is_issued",
+            "is_checked",
             "status_display",
             "transport_date",
             "created_at",
@@ -203,6 +204,7 @@ class PermitApplicationDetailSerializer(serializers.ModelSerializer):
     opv_validation = serializers.SerializerMethodField()
     issued_permit = serializers.SerializerMethodField()
     mao_confirmed_by = serializers.SerializerMethodField()
+    remarks = serializers.SerializerMethodField()
 
     class Meta:
         model = PermitApplication
@@ -234,8 +236,30 @@ class PermitApplicationDetailSerializer(serializers.ModelSerializer):
             "mao_confirmed_by",
             "mao_confirmed_at",
             "mao_confirmation_reference",
+            "remarks",
         ]
         read_only_fields = ["mao_confirmed_by", "mao_confirmed_at", "mao_confirmation_reference"]
+
+    def get_remarks(self, obj):
+        if obj.status == PermitApplication.Status.OPV_REJECTED:
+            try:
+                opv = obj.opv_validation
+                if opv and opv.remarks:
+                    return opv.remarks
+            except OPVValidation.DoesNotExist:
+                pass
+        if obj.status == PermitApplication.Status.RESUBMISSION:
+            from apps.api.models import AuditTrail
+            marker = f"Application #{obj.application_id} returned for resubmission. Reason: "
+            entry = (
+                AuditTrail.objects.filter(what_performed__contains=marker)
+                .order_by("-when_performed")
+                .first()
+            )
+            if entry:
+                _, _, reason = entry.what_performed.partition(marker)
+                return reason.rstrip(".")
+        return None
 
     def get_mao_confirmed_by(self, obj):
         if obj.mao_confirmed_by:

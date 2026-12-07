@@ -94,7 +94,7 @@ def create_permit(files, application, user):
             models.PermitApplicationDocument.objects.update_or_create(
                 application=application,
                 document_type=doc_type,
-                defaults={'file': file}
+                defaults={'file': doc.file}
             )
 
     # Save auto-attached verified documents

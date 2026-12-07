@@ -43,17 +43,17 @@ const AgriOfficerKPIDashboard = () => {
 
     return (
         <LoadingLayout loading={isLoading}>
-        <div className="flex-1 space-y-8 p-4 md:p-8 bg-white min-h-full">
+        <div className="flex-1 space-y-5 p-4 md:p-6 bg-white min-h-full">
             {/* Header Section */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end border-b border-stone-200 pb-8 gap-4">
-                <div className="space-y-1">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end border-b border-stone-200 pb-4 gap-3">
+                <div className="space-y-0.5">
                     <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Management Overview</p>
-                    <h1 className="text-3xl font-black text-stone-900 uppercase tracking-tighter">Operations Summary</h1>
+                    <h1 className="text-2xl font-black text-stone-900 uppercase tracking-tighter">Operations Summary</h1>
                 </div>
                 <div className="flex items-center gap-3">
-                    <div className="bg-stone-50 border border-stone-200 px-4 py-2 rounded-lg shadow-2xs">
+                    <div className="bg-stone-50 border border-stone-200 px-3.5 py-1.5 rounded-lg shadow-2xs">
                         <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">System Date</p>
-                        <p className="text-xs font-black text-stone-900 uppercase mt-1">{new Date().toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}</p>
+                        <p className="text-xs font-black text-stone-900 uppercase mt-0.5">{new Date().toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}</p>
                     </div>
                 </div>
             </div>
@@ -99,13 +99,13 @@ const AgriOfficerKPIDashboard = () => {
             </div>
 
             {/* Main Visual Data Grid */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
                 {/* Density Tracking - Spans 2 cols on Large */}
-                <div className="xl:col-span-2 bg-white border border-stone-200 p-6 md:p-8 rounded-xl shadow-xs flex flex-col">
-                    <div className="mb-8 border-l-4 border-green-700 pl-6">
+                <div className="xl:col-span-2 bg-white border border-stone-200 p-4 rounded-xl shadow-xs flex flex-col">
+                    <div className="mb-2.5 border-l-4 border-green-700 pl-3">
                         <p className="text-[10px] font-black uppercase text-stone-400 tracking-widest">Surveillance Density</p>
-                        <h2 className="text-xl font-black text-stone-900 uppercase">Swine Count by Barangay</h2>
-                        <p className="text-xs text-stone-500 mt-2">
+                        <h2 className="text-base md:text-lg font-black text-stone-900 uppercase">Swine Count by Barangay</h2>
+                        <p className="text-xs text-stone-500 mt-0.5">
                             Census: {metrics?.census?.date || 'No data'}. Coverage: {metrics?.census?.coverage?.observed_barangays || 0} of {metrics?.census?.coverage?.total_barangays || 0} barangays.
                         </p>
                     </div>
@@ -113,69 +113,81 @@ const AgriOfficerKPIDashboard = () => {
                         data={charts.density_trend}
                         xKey="name"
                         yKey="count"
-                        height={350}
+                        height={240}
                         barColor="#15803d"
                     />
-                    <ChartTakeaway
-                        takeaway={insightData?.chart_insights?.density_trend}
-                        isLoading={isInsightLoading}
-                    />
+                    <div className="mt-auto pt-2.5">
+                        <ChartTakeaway
+                            takeaway={insightData?.chart_insights?.density_trend}
+                            isLoading={isInsightLoading}
+                            className="mt-0"
+                        />
+                    </div>
                 </div>
 
                 {/* Status Distribution */}
-                <div className="bg-white border border-stone-200 p-6 md:p-8 rounded-xl shadow-xs flex flex-col">
-                    <div className="mb-8 border-l-4 border-stone-800 pl-6">
+                <div className="bg-white border border-stone-200 p-4 rounded-xl shadow-xs flex flex-col">
+                    <div className="mb-2.5 border-l-4 border-stone-800 pl-3">
                         <p className="text-[10px] font-black uppercase text-stone-400 tracking-widest">Application Breakdown</p>
-                        <h2 className="text-xl font-black text-stone-900 uppercase">Status</h2>
+                        <h2 className="text-base md:text-lg font-black text-stone-900 uppercase">Status</h2>
                     </div>
                     <PieChartComponent
                         data={charts.status_distribution}
                         nameKey="status"
                         valueKey="count"
-                        height={350}
+                        height={240}
                     />
-                    <ChartTakeaway
-                        takeaway={insightData?.chart_insights?.status_distribution}
-                        isLoading={isInsightLoading}
-                    />
+                    <div className="mt-auto pt-2.5">
+                        <ChartTakeaway
+                            takeaway={insightData?.chart_insights?.status_distribution}
+                            isLoading={isInsightLoading}
+                            className="mt-0"
+                        />
+                    </div>
                 </div>
 
                 {/* Swine Transport Volume (Time series) - Spans 2 cols on XL */}
-                <div className="xl:col-span-2 bg-white border border-stone-200 p-6 md:p-8 rounded-xl shadow-xs flex flex-col">
-                    <div className="mb-8 border-l-4 border-sky-600 pl-6">
+                <div className="xl:col-span-2 bg-white border border-stone-200 p-4 rounded-xl shadow-xs flex flex-col">
+                    <div className="mb-2.5 border-l-4 border-sky-600 pl-3">
                         <p className="text-[10px] font-black uppercase text-stone-400 tracking-widest">Throughput Analysis</p>
-                        <h2 className="text-xl font-black text-stone-900 uppercase">Swine Transport Volume</h2>
+                        <h2 className="text-base md:text-lg font-black text-stone-900 uppercase">Swine Transport Volume</h2>
                     </div>
                     <LineChartComponent
                         data={charts.submission_trend}
                         xKey="date"
                         yKey="count"
-                        height={300}
+                        height={220}
                         lineColor="#0284c7"
                     />
-                    <ChartTakeaway
-                        takeaway={insightData?.chart_insights?.submission_trend}
-                        isLoading={isInsightLoading}
-                    />
+                    <div className="mt-auto pt-2.5">
+                        <ChartTakeaway
+                            takeaway={insightData?.chart_insights?.submission_trend}
+                            isLoading={isInsightLoading}
+                            className="mt-0"
+                        />
+                    </div>
                 </div>
 
                 {/* Revenue Collection Trend - Spans 1 col on XL */}
-                <div className="bg-white border border-stone-200 p-6 md:p-8 rounded-xl shadow-xs flex flex-col">
-                    <div className="mb-8 border-l-4 border-amber-500 pl-6">
+                <div className="bg-white border border-stone-200 p-4 rounded-xl shadow-xs flex flex-col">
+                    <div className="mb-2.5 border-l-4 border-amber-500 pl-3">
                         <p className="text-[10px] font-black uppercase text-stone-400 tracking-widest">Finance Monitor</p>
-                        <h2 className="text-xl font-black text-stone-900 uppercase">Revenue Collected (PHP)</h2>
+                        <h2 className="text-base md:text-lg font-black text-stone-900 uppercase">Revenue Collected (PHP)</h2>
                     </div>
                     <LineChartComponent
                         data={charts.revenue_trend}
                         xKey="date"
                         yKey="amount"
-                        height={300}
+                        height={220}
                         lineColor="#f59e0b"
                     />
-                    <ChartTakeaway
-                        takeaway={insightData?.chart_insights?.revenue_trend}
-                        isLoading={isInsightLoading}
-                    />
+                    <div className="mt-auto pt-2.5">
+                        <ChartTakeaway
+                            takeaway={insightData?.chart_insights?.revenue_trend}
+                            isLoading={isInsightLoading}
+                            className="mt-0"
+                        />
+                    </div>
                 </div>
             </div>
         </div>

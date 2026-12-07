@@ -1,4 +1,5 @@
 import csv
+import html
 import logging
 import os
 from io import BytesIO, StringIO
@@ -229,9 +230,10 @@ def generate_inspector_report_pdf(start_date, end_date, requesting_user=None):
     for c in inspector_counts:
         first = c.get("inspector__first_name") or ""
         last = c.get("inspector__last_name") or ""
+        username = c.get("inspector__username") or "FORMER INSPECTOR"
         full = f"{first} {last}".strip() or "N/A"
         data.append([
-            c["inspector__username"].upper(),
+            username.upper(),
             full.upper(),
             f"{c['count']} verifications"
         ])
@@ -454,22 +456,28 @@ def generate_formal_government_report_pdf(draft_data):
     story.append(divider)
     story.append(Spacer(1, 8))
 
-    doc_title = draft_data.get("report_title", "MEMORANDUM REPORT").upper()
-    story.append(Paragraph(f"<b>{doc_title}</b>", title_style))
-    period_str = draft_data.get("period_str", "")
+    def _esc(val):
+        return html.escape("" if val is None else str(val))
+
+    def _esc_lines(val):
+        return _esc(val).replace("\n", "<br/>")
+
+    doc_title = str(draft_data.get("report_title", "MEMORANDUM REPORT")).upper()
+    story.append(Paragraph(f"<b>{_esc(doc_title)}</b>", title_style))
+    period_str = str(draft_data.get("period_str", ""))
     if period_str:
-        story.append(Paragraph(f"REPORTING PERIOD: <b>{period_str.upper()}</b>", subtitle_style))
+        story.append(Paragraph(f"REPORTING PERIOD: <b>{_esc(period_str.upper())}</b>", subtitle_style))
     story.append(Spacer(1, 8))
 
     trans = draft_data.get("transmittal", {})
-    legal_bases_text = str(trans.get("legal_bases", "")).replace("\n", "<br/>")
+    legal_bases_text = _esc_lines(trans.get("legal_bases", ""))
 
     memo_data = [
-        [Paragraph("<b>MEMORANDUM FOR:</b>", memo_label_style), Paragraph(str(trans.get("memo_for", "HON. MARCELO P. GAYETA, Municipal Mayor")), memo_val_style)],
-        [Paragraph("<b>THROUGH:</b>", memo_label_style), Paragraph(str(trans.get("memo_through", f"{defaults['approved_by_name']}, {defaults['approved_by_title']}")), memo_val_style)],
-        [Paragraph("<b>FROM:</b>", memo_label_style), Paragraph(str(trans.get("memo_from", "Livestock Regulatory Staff")), memo_val_style)],
-        [Paragraph("<b>DATE:</b>", memo_label_style), Paragraph(str(trans.get("date", timezone.now().strftime("%B %d, %Y"))), memo_val_style)],
-        [Paragraph("<b>SUBJECT:</b>", memo_label_style), Paragraph(f"<b>{trans.get('subject', 'ACCOMPLISHMENT REPORT')}</b>", memo_val_style)],
+        [Paragraph("<b>MEMORANDUM FOR:</b>", memo_label_style), Paragraph(_esc(trans.get("memo_for", "HON. MARCELO P. GAYETA, Municipal Mayor")), memo_val_style)],
+        [Paragraph("<b>THROUGH:</b>", memo_label_style), Paragraph(_esc(trans.get("memo_through", f"{defaults['approved_by_name']}, {defaults['approved_by_title']}")), memo_val_style)],
+        [Paragraph("<b>FROM:</b>", memo_label_style), Paragraph(_esc(trans.get("memo_from", "Livestock Regulatory Staff")), memo_val_style)],
+        [Paragraph("<b>DATE:</b>", memo_label_style), Paragraph(_esc(trans.get("date", timezone.localtime().strftime("%B %d, %Y"))), memo_val_style)],
+        [Paragraph("<b>SUBJECT:</b>", memo_label_style), Paragraph(f"<b>{_esc(trans.get('subject', 'ACCOMPLISHMENT REPORT'))}</b>", memo_val_style)],
         [Paragraph("<b>LEGAL BASES:</b>", memo_label_style), Paragraph(legal_bases_text, memo_val_style)],
     ]
 
@@ -488,12 +496,12 @@ def generate_formal_government_report_pdf(draft_data):
     story.append(Spacer(1, 12))
 
     story.append(Paragraph("I. EXECUTIVE SUMMARY", section_head_style))
-    exec_summary = str(draft_data.get("executive_summary", "")).replace("\n", "<br/>")
+    exec_summary = _esc_lines(draft_data.get("executive_summary", ""))
     story.append(Paragraph(exec_summary, body_style))
     story.append(Spacer(1, 10))
 
     story.append(Paragraph("II. BIOSECURITY & REGULATORY COMPLIANCE", section_head_style))
-    biosecurity = str(draft_data.get("biosecurity_findings", "")).replace("\n", "<br/>")
+    biosecurity = _esc_lines(draft_data.get("biosecurity_findings", ""))
     story.append(Paragraph(biosecurity, body_style))
     story.append(Spacer(1, 10))
 
@@ -546,14 +554,14 @@ def generate_formal_government_report_pdf(draft_data):
     if obs:
         story.append(Paragraph("IV. OPERATIONAL OBSERVATIONS & VERIFICATIONS", section_head_style))
         for o in obs:
-            story.append(Paragraph(f"• &nbsp; {str(o)}", bullet_style))
+            story.append(Paragraph(f"• &nbsp; {_esc_lines(o)}", bullet_style))
         story.append(Spacer(1, 10))
 
     recs = draft_data.get("recommendations", [])
     if recs:
         story.append(Paragraph("V. POLICY RECOMMENDATIONS & ACTION ITEMS", section_head_style))
         for idx, r in enumerate(recs, start=1):
-            story.append(Paragraph(f"<b>{idx}.</b> &nbsp; {str(r)}", bullet_style))
+            story.append(Paragraph(f"<b>{idx}.</b> &nbsp; {_esc_lines(r)}", bullet_style))
         story.append(Spacer(1, 14))
 
     # Settings provide defaults; deliberate edits in this draft take precedence.
@@ -568,20 +576,20 @@ def generate_formal_government_report_pdf(draft_data):
     sig_cell_prep = [
         Paragraph("<b>Prepared by:</b>", memo_label_style),
         Spacer(1, 20),
-        Paragraph(f"<b>{str(prep_name).upper()}</b>", memo_label_style),
-        Paragraph(str(prep_title), subtitle_style),
+        Paragraph(f"<b>{_esc(str(prep_name).upper())}</b>", memo_label_style),
+        Paragraph(_esc(prep_title), subtitle_style),
     ]
     sig_cell_ver = [
         Paragraph("<b>Certified Correct:</b>", memo_label_style),
         Spacer(1, 20),
-        Paragraph(f"<b>{str(ver_name).upper()}</b>", memo_label_style),
-        Paragraph(str(ver_title), subtitle_style),
+        Paragraph(f"<b>{_esc(str(ver_name).upper())}</b>", memo_label_style),
+        Paragraph(_esc(ver_title), subtitle_style),
     ]
     sig_cell_app = [
         Paragraph("<b>Approved by:</b>", memo_label_style),
         Spacer(1, 20),
-        Paragraph(f"<b>{str(app_name).upper()}</b>", memo_label_style),
-        Paragraph(str(app_title), subtitle_style),
+        Paragraph(f"<b>{_esc(str(app_name).upper())}</b>", memo_label_style),
+        Paragraph(_esc(app_title), subtitle_style),
     ]
 
     sig_table = Table(
@@ -600,7 +608,7 @@ def generate_formal_government_report_pdf(draft_data):
 
     cf = draft_data.get("copy_furnished", [])
     if cf:
-        cf_lines = "<br/>".join(f"- &nbsp; {str(c)}" for c in cf)
+        cf_lines = "<br/>".join(f"- &nbsp; {_esc(c)}" for c in cf)
         cf_para = Paragraph(f"<b>Copy Furnished:</b><br/>{cf_lines}", ParagraphStyle('CF', parent=subtitle_style, fontSize=7.5, leading=11, textColor=TEXT_MUTED, alignment=0))
         story.append(cf_para)
 

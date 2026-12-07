@@ -89,7 +89,11 @@ def handle_application_status_change(application, new_status, reason=None):
     ]
     if new_status in monitored_statuses:
         from apps.sms.task import send_via_status
-        transaction.on_commit(lambda: send_via_status.enqueue(application.id))
+        transaction.on_commit(
+            lambda app_pk=application.id, target=new_status: send_via_status.enqueue(
+                app_pk, target_status=target
+            )
+        )
 
     # When a permit is officially released (payment confirmed), deduct from HogSurvey.
     if new_status == Status.RELEASED:
@@ -97,23 +101,33 @@ def handle_application_status_change(application, new_status, reason=None):
         deduct_hog_survey_for_application(application)
 
     notification_map = {
+        Status.OPV_VALIDATED: (
+            Notification.Type.SUCCESS,
+            Notification.Section.APPLICATIONS,
+            'OPV Validation Approved',
+            f'Your application #{app_id} has been validated by OPV and is pending MAO certificate confirmation and permit issuance.',
+        ),
         Status.OPV_REJECTED: (
             Notification.Type.WARNING,
+            Notification.Section.APPLICATIONS,
             'Application Rejected',
             f'Your application #{app_id} was rejected. Reason: {reason}.',
         ),
         Status.RESUBMISSION: (
             Notification.Type.WARNING,
+            Notification.Section.APPLICATIONS,
             'Correction Required',
             f'Your application #{app_id} needs corrections. Please check the remarks: {reason}.',
         ),
         Status.PAYMENT_PENDING: (
             Notification.Type.INFO,
+            Notification.Section.PAYMENTS,
             'Permit is Ready',
             f'Your application #{app_id} is ready! Please complete payment.',
         ),
         Status.RELEASED: (
             Notification.Type.SUCCESS,
+            Notification.Section.PAYMENTS,
             'Payment Confirmed — Documents Unlocked',
             f'Your payment for #{app_id} has been confirmed!',
         ),
@@ -126,6 +140,7 @@ def handle_application_status_change(application, new_status, reason=None):
             Notification(
                 recipient=opv_user,
                 type=Notification.Type.INFO,
+                section=Notification.Section.APPLICATIONS,
                 title="Application Forwarded for Review",
                 message=f"Application #{app_id} was approved by MAO and forwarded to OPV for health validation."
             )
@@ -134,11 +149,28 @@ def handle_application_status_change(application, new_status, reason=None):
         if opv_notifications:
             Notification.objects.bulk_create(opv_notifications)
 
+    if new_status == Status.OPV_VALIDATED:
+        from apps.api.models import User
+        agri_users = User.objects.filter(role="Agri")
+        agri_notifications = [
+            Notification(
+                recipient=agri_user,
+                type=Notification.Type.INFO,
+                section=Notification.Section.APPLICATIONS,
+                title="OPV Validation Approved — Action Required",
+                message=f"Application #{app_id} was validated by OPV and is ready for MAO certificate confirmation and permit issuance."
+            )
+            for agri_user in agri_users
+        ]
+        if agri_notifications:
+            Notification.objects.bulk_create(agri_notifications)
+
     if new_status in notification_map:
-        notif_type, title, message = notification_map[new_status]
+        notif_type, notif_section, title, message = notification_map[new_status]
         Notification.objects.create(
             recipient=application.farmer,
             type=notif_type,
+            section=notif_section,
             title=title,
             message=message,
         )
@@ -209,18 +241,19 @@ def approve_application(application, user, remarks):
         Notification.objects.create(
             recipient=application.farmer,
             type=Notification.Type.SUCCESS,
+            section=Notification.Section.APPLICATIONS,
             title="Animal Inspection Certificate (AIC) Issued",
             message=(
-                f"Your permit application #{application.application_id} has been approved by MAO (AIC #{application.aic_number}) and forwarded to OPV for provincial validation.\n\nRemarks: {remarks}"
+                f"Your permit application #{app_locked.application_id} has been approved by MAO (AIC #{app_locked.aic_number}) and forwarded to OPV for provincial validation.\n\nRemarks: {remarks}"
                 if remarks
-                else f"Your permit application #{application.application_id} has been approved by MAO (AIC #{application.aic_number}) and forwarded to OPV."
+                else f"Your permit application #{app_locked.application_id} has been approved by MAO (AIC #{app_locked.aic_number}) and forwarded to OPV."
             ),
         )
 
         # --- Formal Audit Entry ---
         AuditTrail.objects.create(
             who_performed=user,
-            what_performed=f"[AGRI OFFICER REVIEW] - Application #{application.application_id} approved. AIC #{application.aic_number} generated and forwarded to OPV.",
+            what_performed=f"[AGRI OFFICER REVIEW] - Application #{app_locked.application_id} approved. AIC #{app_locked.aic_number} generated and forwarded to OPV.",
             when_performed=timezone.now(),
         )
 
@@ -321,13 +354,18 @@ def cancel_application(application, user):
 
         # Notify Agri staff of cancellation
         agri_users = models.User.objects.filter(role="Agri")
-        for admin in agri_users:
-            Notification.objects.create(
+        cancel_notifs = [
+            Notification(
                 recipient=admin,
                 type=Notification.Type.INFO,
+                section=Notification.Section.APPLICATIONS,
                 title="Application Cancelled",
                 message=f"Permit request #{application.application_id} was cancelled by the farmer."
             )
+            for admin in agri_users
+        ]
+        if cancel_notifs:
+            Notification.objects.bulk_create(cancel_notifs)
 
         AuditTrail.objects.create(
             who_performed=user,

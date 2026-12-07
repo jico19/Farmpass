@@ -119,6 +119,11 @@ class SecureServeMediaTests(TestCase):
         response = self.client.get('/media/test_docs/doc_a.pdf', {'token': token})
         self.assertEqual(response.status_code, 403)
 
+    def test_path_traversal_under_asset_prefix_is_blocked(self):
+        token = str(AccessToken.for_user(self.farmer_b))
+        response = self.client.get('/media/asset/../test_docs/doc_a.pdf', {'token': token})
+        self.assertEqual(response.status_code, 403)
+
     def test_invalid_token_does_not_fall_back_to_staff_session(self):
         self.client.force_login(self.staff_user)
         response = self.client.get('/media/test_docs/doc_a.pdf', {'token': 'invalid'})

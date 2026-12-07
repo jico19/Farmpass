@@ -64,6 +64,7 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
 
     const layers = [
         ['density', 'Population'],
+        ['spatial_density', 'True density'],
         ['transport', 'Permit outflows'],
         ...(filters.isCompareMode ? [['growth', 'Population change']] : []),
     ];
@@ -226,7 +227,9 @@ export default function MapToolbar({ map = [], survey = [], filters, filteredTot
                                             {opt.name !== null && (
                                                 <span className="shrink-0 text-xs tabular-nums text-stone-500">
                                                     {record?.has_observations
-                                                        ? `${Number(record.total_pigs || 0).toLocaleString()} pigs`
+                                                        ? filters.activeMapLayer === 'spatial_density' && record.pigs_per_km2 != null
+                                                            ? `${Number(record.pigs_per_km2).toLocaleString()}/km²`
+                                                            : `${Number(record.total_pigs || 0).toLocaleString()} pigs`
                                                         : 'No data'}
                                                 </span>
                                             )}

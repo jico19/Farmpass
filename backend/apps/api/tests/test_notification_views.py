@@ -89,3 +89,48 @@ class NotificationFilterTests(APITestCase):
         url_counts = reverse('notification-section-counts')
         counts_res = self.client.get(url_counts)
         self.assertNotIn('applications', counts_res.data)
+
+    def test_mark_section_read_rejects_invalid_section(self):
+        url = reverse('notification-mark-section-read')
+        response = self.client.post(url, {'section': 'nonexistent'})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_notification_create_and_delete_disallowed(self):
+        list_url = reverse('notification-list')
+        create_res = self.client.post(list_url, {
+            'type': Notification.Type.INFO,
+            'title': 'Injected',
+            'message': 'Should fail',
+        })
+        self.assertEqual(create_res.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+        notif = Notification.objects.filter(recipient=self.user).first()
+        detail_url = reverse('notification-detail', kwargs={'pk': notif.pk})
+        delete_res = self.client.delete(detail_url)
+        self.assertEqual(delete_res.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_notification_patch_only_updates_is_read(self):
+        notif = Notification.objects.filter(recipient=self.user, is_read=False).first()
+        original_title = notif.title
+        original_message = notif.message
+        detail_url = reverse('notification-detail', kwargs={'pk': notif.pk})
+
+        res = self.client.patch(detail_url, {
+            'is_read': True,
+            'title': 'Tampered Title',
+            'message': 'Tampered Message',
+        })
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        notif.refresh_from_db()
+        self.assertTrue(notif.is_read)
+        self.assertEqual(notif.title, original_title)
+        self.assertEqual(notif.message, original_message)
+
+    def test_mark_all_read_requires_post(self):
+        url = reverse('notification-mark-all-read')
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.client.post(url).status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            Notification.objects.filter(recipient=self.user, is_read=False).count(),
+            0,
+        )

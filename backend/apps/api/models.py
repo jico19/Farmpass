@@ -91,6 +91,13 @@ class User(AbstractUser):
         related_name="verified_farmers",
     )
 
+    def save(self, *args, **kwargs):
+        if self.email == "":
+            self.email = None
+        if self.phone_no == "":
+            self.phone_no = None
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.username} | {self.role} | {self.verification_status}"
 

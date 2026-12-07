@@ -79,6 +79,11 @@ def validate_cis(extracted: dict, application_origin) -> dict:
     errors = {}
 
     count = extracted.get('number_of_animals')
+    if count is not None and not isinstance(count, int):
+        try:
+            count = int(str(count).strip())
+        except (ValueError, TypeError):
+            count = None
     if count is None:
         errors['number_of_animals'] = 'Pig count could not be extracted.'
     elif application_origin and count != application_origin.number_of_pigs:
@@ -122,6 +127,11 @@ def validate_endorsement_cert(extracted: dict, application_origin) -> dict:
     errors = {}
 
     count = extracted.get('number_of_animals')
+    if count is not None and not isinstance(count, int):
+        try:
+            count = int(str(count).strip())
+        except (ValueError, TypeError):
+            count = None
     if count is None:
         errors['number_of_animals'] = 'Pig count could not be extracted from endorsement certificate.'
     elif application_origin and count != application_origin.number_of_pigs:
@@ -158,6 +168,13 @@ def check_all_documents_complete(application_id: int) -> bool:
     try:
         with transaction.atomic():
             application = permits.PermitApplication.objects.select_for_update().get(id=application_id)
+
+            # Never rewind applications that have already moved past initial submission
+            if application.status not in (
+                permits.PermitApplication.Status.DRAFT,
+                permits.PermitApplication.Status.SUBMITTED,
+            ):
+                return False
 
             total_docs = permits.SubmittedDocument.objects.filter(origin__application=application).count()
             ocr_results = permits.OCRValidationResult.objects.filter(

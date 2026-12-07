@@ -3,12 +3,18 @@ import { Map, MapControls, useMap } from '../../../../components/ui/map';
 import MapDataHandler from './MapDataHandler';
 import { getMunicipalBounds } from './mapBounds';
 import { LAYER_LABELS, LAYER_TIERS } from './mapTiers';
-import { RotateCcw, ChevronDown, ChevronUp, Box } from 'lucide-react';
+import { RotateCcw, ChevronDown, ChevronUp, Box, Map as MapIcon, Satellite, Mountain, Eye, EyeOff } from 'lucide-react';
 import { mapMotionOptions } from '../../../../lib/mapMotion';
 
 const CENTER = [121.5239, 13.9630];
 const VIEW_3D = { pitch: 52, bearing: -18 };
 const VIEW_2D = { pitch: 0, bearing: 0 };
+
+const BASEMAP_OPTIONS = [
+    { key: 'street', label: 'Street', icon: MapIcon },
+    { key: 'satellite', label: 'Satellite', icon: Satellite },
+    { key: 'terrain', label: 'Terrain', icon: Mountain },
+];
 
 function ResizeMap() {
     const { map } = useMap();
@@ -32,6 +38,8 @@ const MainMap = forwardRef(function MainMap({
     const municipalBounds = useMemo(() => getMunicipalBounds(mapData || []), [mapData]);
     const [legendOpen, setLegendOpen] = useState(true);
     const [is3D, setIs3D] = useState(true);
+    const [basemap, setBasemap] = useState('street');
+    const [showDataOverlay, setShowDataOverlay] = useState(true);
     const activeTiers = LAYER_TIERS[activeMapLayer] || LAYER_TIERS.density;
     const activeLayerLabel = LAYER_LABELS[activeMapLayer] || 'Legend';
 
@@ -77,6 +85,8 @@ const MainMap = forwardRef(function MainMap({
                         activeFilters={activeFilters}
                         setSelectedBarangay={setSelectedBarangay}
                         is3D={is3D}
+                        basemap={basemap}
+                        showDataOverlay={showDataOverlay}
                     />
                 </Map>
 
@@ -86,7 +96,35 @@ const MainMap = forwardRef(function MainMap({
                     </div>
                 )}
 
-                <div className="absolute bottom-9 left-3 z-10 flex items-center gap-2">
+                <div className="absolute bottom-9 left-3 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-240px)]">
+                    <div
+                        role="group"
+                        aria-label="Basemap style"
+                        className="inline-flex items-center rounded-lg border border-stone-200 bg-white p-0.5 shadow-sm"
+                    >
+                        {BASEMAP_OPTIONS.map(({ key, label, icon: Icon }) => {
+                            const active = basemap === key;
+                            return (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => setBasemap(key)}
+                                    aria-pressed={active}
+                                    aria-label={`${label} basemap`}
+                                    title={`${label} basemap`}
+                                    className={`inline-flex min-h-10 md:min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
+                                        active
+                                            ? 'bg-green-700 text-white shadow-2xs'
+                                            : 'text-stone-700 hover:bg-stone-100'
+                                    }`}
+                                >
+                                    <Icon size={13} aria-hidden="true" />
+                                    <span className="sr-only sm:not-sr-only">{label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
                     <button
                         type="button"
                         onClick={handleToggle3D}
@@ -104,12 +142,28 @@ const MainMap = forwardRef(function MainMap({
 
                     <button
                         type="button"
+                        onClick={() => setShowDataOverlay((visible) => !visible)}
+                        aria-pressed={!showDataOverlay}
+                        aria-label={showDataOverlay ? 'Hide data overlay' : 'Show data overlay'}
+                        title={showDataOverlay ? 'Hide data overlay to inspect basemap' : 'Show data overlay'}
+                        className={`inline-flex min-h-11 md:min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-green-700 ${
+                            showDataOverlay
+                                ? 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                                : 'border-amber-500/50 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                        }`}
+                    >
+                        {showDataOverlay ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+                        <span className="sr-only sm:not-sr-only">{showDataOverlay ? 'Overlay' : 'Hidden'}</span>
+                    </button>
+
+                    <button
+                        type="button"
                         onClick={handleResetBounds}
                         aria-label="Reset Bounds"
                         className="inline-flex min-h-11 md:min-h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-semibold text-stone-700 shadow-sm transition-colors hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-green-700"
                     >
                         <RotateCcw size={14} aria-hidden="true" />
-                        <span className="sr-only sm:not-sr-only">Reset Bounds</span>
+                        <span className="sr-only md:not-sr-only">Reset Bounds</span>
                     </button>
                 </div>
 

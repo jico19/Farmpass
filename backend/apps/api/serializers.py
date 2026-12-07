@@ -98,6 +98,7 @@ class UserWriteSerializer(serializers.ModelSerializer):
             'address',
             'barangay',
             'receive_sms',
+            'is_active',
         ]
         extra_kwargs = {
             "password": {"write_only": True, "required": False},
@@ -120,6 +121,12 @@ class UserWriteSerializer(serializers.ModelSerializer):
         if users.exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return value
+
+    def validate_phone_no(self, value):
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned or None
 
     def validate(self, attrs):
         request = self.context.get('request')
@@ -155,7 +162,13 @@ class UserWriteSerializer(serializers.ModelSerializer):
                     if role not in ['Farmer', 'Barangay']:
                         raise serializers.ValidationError({"role": "Agri can only assign Farmer or Barangay roles."})
             attrs.pop('verification_status', None)
-            attrs.pop('is_active', None)
+            if 'is_active' in attrs:
+                if not (user and user.is_authenticated and user.role in ['Admin', 'Agri']):
+                    attrs.pop('is_active', None)
+                elif self.instance == user:
+                    raise serializers.ValidationError({"is_active": "You cannot deactivate your own account."})
+                elif user.role == 'Agri' and self.instance.role not in ['Farmer', 'Barangay']:
+                    raise serializers.ValidationError({"is_active": "Agri can only activate or deactivate Farmer or Barangay accounts."})
             if role == "Farmer" and self.instance.role != "Farmer":
                 attrs["verification_status"] = models.User.VerificationStatus.UNVERIFIED
                 attrs["verification_remarks"] = ""
@@ -204,6 +217,15 @@ class NotificationSerializer(serializers.ModelSerializer):
             'is_read',
             'sent_at'
         ]
+        read_only_fields = [
+            'id',
+            'recipient_name',
+            'type',
+            'section',
+            'title',
+            'message',
+            'sent_at',
+        ]
 
 class AuditTrailSerializer(serializers.ModelSerializer):
     who_performed_username = serializers.CharField(source='who_performed.username', read_only=True, default='System')
@@ -242,6 +264,12 @@ class CustomTokenObtainSerializer(TokenObtainPairSerializer):
 
 
 class CustomTokenRefreshSerializer(TokenRefreshSerializer):
+    def validate_phone_no(self, value):
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned or None
+
     def validate(self, attrs):
         # Inspect user claims before super().validate() potentially blacklists the token
         try:

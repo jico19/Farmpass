@@ -18,6 +18,7 @@ export const useGetNotification = (limit = 10, offset = 0, filter = 'ALL') => {
             return res.data
         },
         staleTime: 1000 * 30,
+        refetchInterval: 1000 * 30,
         refetchOnMount: 'always',
     })
 }

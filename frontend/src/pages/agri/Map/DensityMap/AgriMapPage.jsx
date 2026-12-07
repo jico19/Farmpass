@@ -70,6 +70,7 @@ const AgriMapPage = () => {
         operationalTakeaway,
         secondaryTakeaway,
         topHotspots,
+        topDensityHotspots,
         topOutflows,
         topShifts,
         unreportedBarangays,
@@ -77,6 +78,8 @@ const AgriMapPage = () => {
         filteredTotals,
         reconciliation,
         totalPigs,
+        municipalDensity,
+        observedAreaKm2,
         isMapDataUpdating,
     } = useMapInsights({
         map,
@@ -108,6 +111,8 @@ const AgriMapPage = () => {
         <CensusStatusPanel
             filters={displayFilters}
             totalPigs={totalPigs}
+            municipalDensity={municipalDensity}
+            observedAreaKm2={observedAreaKm2}
             isMapDataUpdating={isMapDataUpdating}
             surveyLoading={surveyLoading}
             surveyPlaceholder={surveyPlaceholder}
@@ -123,6 +128,7 @@ const AgriMapPage = () => {
             survey={survey || []}
             compareSurvey={compareSurvey || []}
             topHotspots={topHotspots}
+            topDensityHotspots={topDensityHotspots}
             topOutflows={topOutflows}
             topShifts={topShifts}
             unreportedBarangays={unreportedBarangays}
@@ -206,9 +212,13 @@ const AgriMapPage = () => {
                                 <p className="text-xs tabular-nums text-stone-600">
                                     {filters.activeMapLayer === 'transport'
                                         ? `${Number(selectedTransport?.total_transported || 0).toLocaleString()} shipped`
-                                        : selectedRecord?.has_observations
-                                            ? `${Number(selectedRecord.total_pigs || 0).toLocaleString()} pigs`
-                                            : 'No observations'}
+                                        : filters.activeMapLayer === 'spatial_density'
+                                            ? (selectedRecord?.has_observations && selectedRecord?.pigs_per_km2 != null
+                                                ? `${Number(selectedRecord.pigs_per_km2).toLocaleString()} pigs/km²`
+                                                : 'No observations')
+                                            : selectedRecord?.has_observations
+                                                ? `${Number(selectedRecord.total_pigs || 0).toLocaleString()} pigs`
+                                                : 'No observations'}
                                 </p>
                             </div>
                             <div className="flex shrink-0 items-center gap-1">

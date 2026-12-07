@@ -50,7 +50,6 @@ class OPVValidationViewSet(BaseModelViewSet):
         qs = models.PermitApplication.objects.filter(
             status__in=[
                 models.PermitApplication.Status.FORWARDED_TO_OPV,
-                models.PermitApplication.Status.RESUBMISSION,
                 models.PermitApplication.Status.OPV_REJECTED,
                 models.PermitApplication.Status.OPV_VALIDATED,
             ]
@@ -58,10 +57,14 @@ class OPVValidationViewSet(BaseModelViewSet):
 
         page = self.paginate_queryset(qs)
         if page is not None:
-            serializer = serializers.PermitApplicationListSerializer(page, many=True)
+            serializer = serializers.PermitApplicationListSerializer(
+                page, many=True, context={"request": request}
+            )
             return self.get_paginated_response(serializer.data)
 
-        serializer = serializers.PermitApplicationListSerializer(qs, many=True)
+        serializer = serializers.PermitApplicationListSerializer(
+            qs, many=True, context={"request": request}
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"])

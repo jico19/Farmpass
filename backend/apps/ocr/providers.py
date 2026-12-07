@@ -130,6 +130,7 @@ class GeminiDocumentParser:
             'business_name': "Business name if present, or null"
         },
         'endorsement_cert': {
+            'number_of_animals': "Integer count of pigs/swine endorsed (e.g. 10)",
             'barangay': "Originating barangay name (e.g. Janagdong 1)",
             'hauler_name': "Name of endorsed hauler or applicant",
             'official_name': "Name of Punong Barangay or certifying official",

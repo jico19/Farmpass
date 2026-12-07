@@ -36,6 +36,8 @@ class PaymentViewSet(BaseModelViewSet):
 
         if user.role == 'Farmer':
             qs = qs.filter(issued_permit__application__farmer=user)
+        elif user.role not in ('Agri', 'Admin'):
+            return models.PaymentHistory.objects.none()
 
         # Status filter
         status_param = self.request.query_params.get('status')
@@ -101,7 +103,7 @@ class PaymentViewSet(BaseModelViewSet):
         """
         from django.db.models import Sum
 
-        today = timezone.now().date()
+        today = timezone.localdate()
         base_qs = self.get_queryset()
         cleared_qs = base_qs.filter(status__in=[models.PaymentHistory.Status.SUCCESS, models.PaymentHistory.Status.CONFIRMED])
         
@@ -342,11 +344,12 @@ class PaymentViewSet(BaseModelViewSet):
             from apps.permits.services.mao import require_mao_confirmation
             require_mao_confirmation(application)
             payment_history.status = models.PaymentHistory.Status.SUCCESS
+            payment_history.confirmed_at = timezone.now()
             payment_history.save()
 
             issued_permit.is_paid = True
             issued_permit.payment_method = 'ONLINE'
-            issued_permit.valid_until = timezone.now().date() + timedelta(days=3)
+            issued_permit.valid_until = timezone.localdate() + timedelta(days=3)
 
             services.ensure_aic_number(issued_permit)
             issued_permit.save()

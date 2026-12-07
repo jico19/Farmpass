@@ -2,18 +2,19 @@ import logging
 import secrets
 from datetime import datetime
 from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction, IntegrityError
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework import status, filters, viewsets
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Case, When, Value, IntegerField, Max, F
 from . import serializers
 from . import models
 from . import services
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, MethodNotAllowed
 from rest_framework.fields import EmailField
 from .base import BaseModelViewSet
 from .emails import send_branded_email
@@ -40,7 +41,7 @@ def safe_parse_date(val):
 
 class UserViewSet(BaseModelViewSet):
     queryset = models.User.objects.all()
-    filter_backends = [filters.SearchFilter, LatestFirstFilterBackend]
+    filter_backends = [filters.SearchFilter]
     search_fields = ["username", "first_name", "last_name", "phone_no"]
 
     def get_permissions(self):
@@ -96,7 +97,27 @@ class UserViewSet(BaseModelViewSet):
         if verification_status_filter:
             queryset = queryset.filter(verification_status=verification_status_filter)
 
-        return queryset.select_related("barangay", "verified_by").prefetch_related("farmer_documents")
+        return (
+            queryset.select_related("barangay", "verified_by")
+            .prefetch_related("farmer_documents")
+            .annotate(
+                review_priority=Case(
+                    When(
+                        verification_status=models.User.VerificationStatus.PENDING_REVIEW,
+                        then=Value(0),
+                    ),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                ),
+                latest_doc_uploaded_at=Max("farmer_documents__uploaded_at"),
+            )
+            .order_by(
+                "review_priority",
+                F("latest_doc_uploaded_at").desc(nulls_last=True),
+                "-date_joined",
+                "-pk",
+            )
+        )
 
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def me(self, request):
@@ -258,7 +279,10 @@ class UserViewSet(BaseModelViewSet):
                     if license_no:
                         doc.license_number = license_no.strip()
                     doc.is_verified = False
-                    doc.full_clean()
+                    try:
+                        doc.full_clean()
+                    except DjangoValidationError as e:
+                        raise ValidationError(e.message_dict if hasattr(e, "message_dict") else e.messages)
                     doc.save()
                     if file:
                         newly_uploaded_docs.append(doc)
@@ -273,7 +297,10 @@ class UserViewSet(BaseModelViewSet):
                             is_verified=False,
                             ocr_status="PENDING",
                         )
-                        doc.full_clean()
+                        try:
+                            doc.full_clean()
+                        except DjangoValidationError as e:
+                            raise ValidationError(e.message_dict if hasattr(e, "message_dict") else e.messages)
                         doc.save()
                         newly_uploaded_docs.append(doc)
                 uploaded_any = True
@@ -305,6 +332,20 @@ class UserViewSet(BaseModelViewSet):
                 title="Documents Submitted for Verification",
                 message="Your required licenses have been submitted and are now under review by the Municipal Agriculture Office.",
             )
+
+            farmer_display = user.get_full_name().strip() or user.username
+            agri_notifs = [
+                models.Notification(
+                    recipient=staff,
+                    type=models.Notification.Type.INFO,
+                    section=models.Notification.Section.FARMERS,
+                    title="Farmer Verification Submitted",
+                    message=f"Farmer {farmer_display} submitted KYC credentials for MAO review.",
+                )
+                for staff in models.User.objects.filter(role="Agri")
+            ]
+            if agri_notifs:
+                models.Notification.objects.bulk_create(agri_notifs)
 
             models.AuditTrail.objects.create(
                 who_performed=user,
@@ -390,13 +431,14 @@ class UserViewSet(BaseModelViewSet):
 
             if target_user.receive_sms and target_user.phone_no:
                 try:
-                    from apps.sms.services import send_sms
-                    send_sms(
-                        target_user.phone_no,
-                        "[FarmPass | Sariaya MAO] Your account documents have been verified by MAO. You may now submit permit applications.",
+                    from apps.sms.task import send_kyc_status_sms
+                    sms_phone = target_user.phone_no
+                    sms_msg = "[FarmPass | Sariaya MAO] Your account documents have been verified by MAO. You may now submit permit applications."
+                    transaction.on_commit(
+                        lambda p=sms_phone, m=sms_msg: send_kyc_status_sms.enqueue(p, "KYC_VERIFIED", m)
                     )
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning("Failed to enqueue KYC approval SMS for user %s: %s", target_user.pk, e)
 
             models.AuditTrail.objects.create(
                 who_performed=request.user,
@@ -423,6 +465,18 @@ class UserViewSet(BaseModelViewSet):
                 title="Document Verification Needs Attention",
                 message=f"Your documents were not approved: {target_user.verification_remarks}. Please re-upload updated copies.",
             )
+
+            if target_user.receive_sms and target_user.phone_no:
+                try:
+                    from apps.sms.task import send_kyc_status_sms
+                    sms_phone = target_user.phone_no
+                    short_remark = (target_user.verification_remarks or "")[:70]
+                    sms_msg = f"[FarmPass | Sariaya MAO] Your KYC docs were not approved: {short_remark}. Please re-upload on your portal."
+                    transaction.on_commit(
+                        lambda p=sms_phone, m=sms_msg: send_kyc_status_sms.enqueue(p, "KYC_REJECTED", m)
+                    )
+                except Exception as e:
+                    logger.warning("Failed to enqueue KYC rejection SMS for user %s: %s", target_user.pk, e)
 
             models.AuditTrail.objects.create(
                 who_performed=request.user,
@@ -490,6 +544,13 @@ class UserViewSet(BaseModelViewSet):
 class NotificationViewSet(BaseModelViewSet):
     serializer_class = serializers.NotificationSerializer
     queryset = models.Notification.objects.all()
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def create(self, request, *args, **kwargs):
+        raise MethodNotAllowed(request.method)
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed(request.method)
 
     def get_queryset(self):
         user = self.request.user
@@ -504,7 +565,7 @@ class NotificationViewSet(BaseModelViewSet):
 
         return queryset
 
-    @action(detail=False, methods=["get", "post"])
+    @action(detail=False, methods=["post"])
     def mark_all_read(self, request):
 
         data = models.Notification.objects.filter(recipient=request.user).update(
@@ -537,12 +598,14 @@ class NotificationViewSet(BaseModelViewSet):
     def mark_section_read(self, request):
         """Marks unread notifications in a specific section as read."""
         section = request.data.get("section")
-        if section:
-            models.Notification.objects.filter(
-                recipient=request.user, section=section, is_read=False
-            ).update(is_read=True)
-            return Response({"msg": f"Section {section} notifications marked read."}, status=status.HTTP_200_OK)
-        return Response({"error": "section parameter is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not section:
+            return Response({"error": "section parameter is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if section not in models.Notification.Section.values:
+            return Response({"error": "Invalid notification section."}, status=status.HTTP_400_BAD_REQUEST)
+        models.Notification.objects.filter(
+            recipient=request.user, section=section, is_read=False
+        ).update(is_read=True)
+        return Response({"msg": f"Section {section} notifications marked read."}, status=status.HTTP_200_OK)
 
 
 class AuditTrailViewSet(viewsets.ReadOnlyModelViewSet):

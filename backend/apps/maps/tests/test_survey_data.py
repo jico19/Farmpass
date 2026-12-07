@@ -259,3 +259,48 @@ class TestBarangayDirectory:
         api_client.force_authenticate(user=brgy_official)
         assert api_client.get(f"/barangay/{bg_a.pk}/directory/").status_code == 200
         assert api_client.get(f"/barangay/{bg_b.pk}/directory/").status_code == 403
+
+    def test_directory_includes_released_permits_for_period(self, api_client, agri_user):
+        bg = Barangay.objects.create(name="Outflow Trace Bg")
+        farmer = User.objects.create_user(
+            username="trace_farmer", email="trace_farmer@example.com", password="password",
+            role="Farmer", barangay=bg, phone_no="09192220001",
+        )
+        released_q4 = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.RELEASED,
+            destination="Lucena Slaughterhouse",
+            transport_date=date(2026, 10, 6),
+            purpose="Slaughter",
+        )
+        TransportOrigin.objects.create(application=released_q4, barangay=bg, fattener=13)
+
+        # Non-released permit and other-quarter permit should be excluded
+        draft_q4 = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.DRAFT,
+            destination="Manila",
+            transport_date=date(2026, 10, 10),
+            purpose="Slaughter",
+        )
+        TransportOrigin.objects.create(application=draft_q4, barangay=bg, fattener=25)
+
+        released_q3 = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.RELEASED,
+            destination="Batangas",
+            transport_date=date(2026, 8, 15),
+            purpose="Slaughter",
+        )
+        TransportOrigin.objects.create(application=released_q3, barangay=bg, fattener=40)
+
+        api_client.force_authenticate(user=agri_user)
+        res = api_client.get(f"/barangay/{bg.pk}/directory/", {"year": 2026, "quarter": 4})
+        assert res.status_code == 200
+        permits = res.data["released_permits"]
+        assert len(permits) == 1
+        assert permits[0]["id"] == released_q4.pk
+        assert permits[0]["application_id"] == released_q4.application_id
+        assert permits[0]["pigs"] == 13
+        assert permits[0]["destination"] == "Lucena Slaughterhouse"
+        assert permits[0]["transport_date"] == "2026-10-06"
