@@ -20,11 +20,17 @@ const PaymentSuccess = () => {
 
     useEffect(() => {
         if (!issued_permit_id) return;
+        let cancelled = false;
 
         const verify = async () => {
-            if (!navigator.onLine) { timeoutRef.current = setTimeout(verify, POLL_INTERVAL); return; }
+            if (cancelled) return;
+            if (!navigator.onLine) {
+                timeoutRef.current = setTimeout(verify, POLL_INTERVAL);
+                return;
+            }
             try {
                 const res = await api.post(`/payment/${issued_permit_id}/verify_session/`);
+                if (cancelled) return;
 
                 if (res.data.verified) {
                     clearTimeout(timeoutRef.current);
@@ -39,8 +45,12 @@ const PaymentSuccess = () => {
                     }
                 }
             } catch (err) {
+                if (cancelled) return;
                 console.error("Verification error:", err);
-                if (!err.response) { timeoutRef.current = setTimeout(verify, POLL_INTERVAL); return; }
+                if (!err.response) {
+                    timeoutRef.current = setTimeout(verify, POLL_INTERVAL);
+                    return;
+                }
                 attemptsRef.current++;
                 if (attemptsRef.current < MAX_RETRIES) {
                     timeoutRef.current = setTimeout(verify, POLL_INTERVAL);
@@ -52,7 +62,10 @@ const PaymentSuccess = () => {
 
         verify();
 
-        return () => clearTimeout(timeoutRef.current); // now actually clears the right timeout
+        return () => {
+            cancelled = true;
+            clearTimeout(timeoutRef.current);
+        };
     }, [issued_permit_id]);
 
     return (

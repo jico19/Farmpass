@@ -122,13 +122,17 @@ const SettingsPage = () => {
     };
 
     const onSubmit = async (data) => {
+        const payload = {
+            ...data,
+            phone_no: data.phone_no?.trim() ? data.phone_no.trim() : null,
+        };
         if (profile?.email) {
-            updateProfile(data);
+            updateProfile(payload);
             return;
         }
 
-        if (await sendVerificationCode(data.email)) {
-            setPendingProfile(data);
+        if (await sendVerificationCode(payload.email)) {
+            setPendingProfile(payload);
             setVerificationCode('');
         }
     };
