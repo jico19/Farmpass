@@ -137,3 +137,18 @@ class TestFarmerAndInspectorMetricsRoleGuard:
         client.force_authenticate(user=user)
         response = client.get("/dashboard/inspector-metrics/")
         assert response.status_code == expected
+
+    @pytest.mark.parametrize("role,expected", [
+        ("Barangay", status.HTTP_200_OK),
+        ("Admin", status.HTTP_200_OK),
+        ("Farmer", status.HTTP_403_FORBIDDEN),
+        ("Agri", status.HTTP_403_FORBIDDEN),
+        ("Opv", status.HTTP_403_FORBIDDEN),
+        ("Inspector", status.HTTP_403_FORBIDDEN),
+    ])
+    def test_barangay_metrics_role_matrix(self, role, expected):
+        user = make_user(role)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        response = client.get("/dashboard/barangay-metrics/")
+        assert response.status_code == expected

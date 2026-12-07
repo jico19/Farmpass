@@ -100,6 +100,20 @@ class InspectorDashboardView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 
+class BarangayDashboardView(views.APIView):
+    """
+    Unified dashboard metrics for Barangay officials.
+    Includes quarterly census KPIs, QoQ deltas, stage breakdown, and originating shipments.
+    """
+    permission_classes = [RoleAllowed]
+    allowed_roles = ('Barangay', 'Admin')
+
+    def get(self, request):
+        from .services import get_barangay_dashboard_data
+        data = get_barangay_dashboard_data(request.user)
+        return Response(data, status=status.HTTP_200_OK)
+
+
 class DashboardInsightsView(views.APIView):
     """
     Returns AI-generated and metric-backed operational insights for the authenticated user's role.

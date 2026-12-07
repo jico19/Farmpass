@@ -10,7 +10,9 @@ import {
     AlertTriangle,
     AlertCircle,
     CheckCircle2,
-    ShieldAlert
+    ShieldAlert,
+    Truck,
+    Percent
 } from 'lucide-react';
 import KPICard from '../../../components/ui/KPICard';
 import StatusBadge from '../../../components/ui/StatusBadge';
@@ -18,6 +20,7 @@ import { useGetFarmerDashboard, useGetDashboardInsights } from '../../../hooks/u
 import { Link, useNavigate } from 'react-router-dom';
 import useAuthStore from '../../../store/authStore';
 import BarChartComponent from '../../../components/charts/BarChart';
+import HorizontalBarChart from '../../../components/charts/HorizontalBarChart';
 import ChartTakeaway from '../../../components/ui/ChartTakeaway';
 import { useState, useEffect } from 'react';
 import AnimatedDialog from '../../../components/motion/AnimatedDialog';
@@ -59,7 +62,7 @@ const FarmerDashboard = () => {
         );
     }
 
-    const { kpis = {}, charts = {}, recent_applications = [] } = metrics || {};
+    const { kpis = {}, deltas = {}, charts = {}, recent_applications = [] } = metrics || {};
 
     return (
         <LoadingLayout loading={isLoading}>
@@ -212,16 +215,47 @@ const FarmerDashboard = () => {
                 </div>
             </AnimatedDialog>
 
-            {/* KPI Cards (2 columns on mobile, 3 on tablet/desktop) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+            {/* KPI Cards (2 columns on mobile, 4 on desktop) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div>
-                    <KPICard title="All Permits" value={kpis.total_applications} subtitle="Request history" icon={FileText} colorClass="bg-white text-stone-800 border-stone-200" />
+                    <KPICard
+                        title="Ready to Use"
+                        value={kpis.active_permits ?? 0}
+                        subtitle={`Pending pay: ${kpis.pending_payments ?? 0}`}
+                        icon={CircleCheck}
+                        colorClass="bg-green-50 text-green-700 border-green-600"
+                    />
                 </div>
                 <div>
-                    <KPICard title="Ready to Use" value={kpis.active_permits} subtitle="Approved/Active" icon={CircleCheck} colorClass="bg-green-50 text-green-700 border-green-600" />
+                    <KPICard
+                        title="Swine Shipped (30d)"
+                        value={(kpis.swine_shipped_30d ?? 0).toLocaleString()}
+                        delta={deltas.swine_shipped}
+                        deltaLabel="vs prior 30d"
+                        subtitle={`Submitted (30d): ${kpis.submissions_30d ?? 0}`}
+                        icon={Truck}
+                        colorClass="bg-white text-stone-800 border-stone-200"
+                    />
                 </div>
-                <div className="col-span-2 sm:col-span-1">
-                    <KPICard title="Pending Pay" value={kpis.pending_payments} subtitle="Payment required" icon={Clock} colorClass="bg-amber-50 text-amber-700 border-amber-600" />
+                <div>
+                    <KPICard
+                        title="First-Pass Rate"
+                        value={kpis.first_pass_rate_30d != null ? kpis.first_pass_rate_30d : '—'}
+                        isPercent={kpis.first_pass_rate_30d != null}
+                        subtitle={`All permits: ${kpis.total_applications ?? 0}`}
+                        icon={Percent}
+                        colorClass="bg-sky-50 text-sky-700 border-sky-600"
+                    />
+                </div>
+                <div>
+                    <KPICard
+                        title="Avg Approval Time"
+                        value={kpis.avg_processing_hours != null ? kpis.avg_processing_hours : '—'}
+                        suffix={kpis.avg_processing_hours != null ? 'h' : undefined}
+                        subtitle={`Fees paid (30d): ₱${Number(kpis.total_fees_paid_30d || 0).toLocaleString()}`}
+                        icon={Clock}
+                        colorClass="bg-amber-50 text-amber-700 border-amber-600"
+                    />
                 </div>
             </div>
 
@@ -248,53 +282,86 @@ const FarmerDashboard = () => {
                     </div>
                 </div>
 
-                {/* Recent Apps */}
-                <section className="bg-white border border-stone-200 rounded-xl shadow-xs overflow-hidden flex flex-col h-full">
-                    <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200 bg-stone-50/50 flex justify-between items-center">
-                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Recent Applications</h2>
-                        <Link to="/farmer/application" className="text-[10px] font-black text-green-700 uppercase tracking-widest flex items-center gap-1 hover:underline btn-tactile">
-                            View All <ArrowRight size={12} />
-                        </Link>
+                {/* Permit Approval Funnel */}
+                <section className="bg-white border border-stone-200 rounded-xl shadow-xs p-4 sm:p-6 flex flex-col">
+                    <div className="mb-4 border-l-4 border-stone-800 pl-3 sm:pl-4">
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Permit Approval Funnel</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Where your requests progress or encounter holds.</p>
                     </div>
-
-                    <div className="divide-y divide-stone-100 flex-1 overflow-auto">
-                        {isLoading ? (
-                            <div aria-hidden="true" className="divide-y divide-stone-100">
-                                {[0, 1, 2].map(i => <div key={i} className="p-3.5 sm:p-4"><Skeleton width="55%" /><Skeleton width="35%" height={10} /></div>)}
-                            </div>
-                        ) : recent_applications?.length > 0 ? (
-                            recent_applications.map(app => (
-                                <Link key={app.id} to={`/farmer/application/detail/${app.id}`} className="group p-3.5 sm:p-4 flex items-center justify-between gap-2 hover:bg-stone-50/80 transition-colors duration-150">
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-black text-stone-900 truncate uppercase tracking-tight group-hover:text-green-800 transition-colors">{app.application_id}</p>
-                                        <p className="text-[10px] font-medium text-stone-500 mt-0.5">{app.transport_date}</p>
-                                    </div>
-                                    <div className="flex items-center gap-2.5 shrink-0">
-                                        <StatusBadge status={app.status} />
-                                        <ChevronRight size={16} className="text-stone-400 group-hover:text-stone-700 group-hover:translate-x-0.5 transition-all duration-150" />
-                                    </div>
-                                </Link>
-                            ))
-                        ) : (
-                            <div className="py-12 flex flex-col items-center justify-center h-full text-stone-400">
-                                <Inbox size={32} />
-                                <p className="mt-2 text-[10px] font-black uppercase tracking-widest text-stone-500">No recent applications</p>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Status Distribution & Approval Takeaway */}
-                    {insightData?.chart_insights?.status_distribution && (
-                        <div className="p-3 bg-white border-t border-stone-100">
+                    <div className="flex-1 flex flex-col">
+                        <HorizontalBarChart
+                            data={charts.approval_funnel}
+                            labelKey="stage"
+                            valueKey="count"
+                            height={220}
+                            yAxisWidth={115}
+                        />
+                        <div className="mt-auto pt-2.5">
                             <ChartTakeaway
                                 takeaway={insightData?.chart_insights?.status_distribution}
                                 isLoading={isInsightLoading}
                                 className="!mt-0"
                             />
                         </div>
-                    )}
+                    </div>
+                </section>
+
+                {/* Top Buyer Destinations */}
+                <section className="lg:col-span-3 bg-white border border-stone-200 rounded-xl shadow-xs p-4 sm:p-6 flex flex-col">
+                    <div className="mb-4 border-l-4 border-sky-600 pl-3 sm:pl-4">
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Top Buyer Destinations (Swine Heads)</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Markets receiving the most hogs from your released permits.</p>
+                    </div>
+                    <HorizontalBarChart
+                        data={charts.top_destinations}
+                        labelKey="name"
+                        valueKey="count"
+                        height={220}
+                        barColor="#0284c7"
+                        yAxisWidth={160}
+                    />
+                    <ChartTakeaway
+                        takeaway={insightData?.chart_insights?.top_destinations}
+                        isLoading={isInsightLoading}
+                    />
                 </section>
             </div>
+
+            {/* Recent Applications */}
+            <section className="bg-white border border-stone-200 rounded-xl shadow-xs overflow-hidden flex flex-col">
+                <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200 bg-stone-50/50 flex justify-between items-center">
+                    <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Recent Applications</h2>
+                    <Link to="/farmer/application" className="text-[10px] font-black text-green-700 uppercase tracking-widest flex items-center gap-1 hover:underline btn-tactile">
+                        View All <ArrowRight size={12} />
+                    </Link>
+                </div>
+
+                <div className="divide-y divide-stone-100 flex-1 overflow-auto">
+                    {isLoading ? (
+                        <div aria-hidden="true" className="divide-y divide-stone-100">
+                            {[0, 1, 2].map(i => <div key={i} className="p-3.5 sm:p-4"><Skeleton width="55%" /><Skeleton width="35%" height={10} /></div>)}
+                        </div>
+                    ) : recent_applications?.length > 0 ? (
+                        recent_applications.map(app => (
+                            <Link key={app.id} to={`/farmer/application/detail/${app.id}`} className="group p-3.5 sm:p-4 flex items-center justify-between gap-2 hover:bg-stone-50/80 transition-colors duration-150">
+                                <div className="min-w-0">
+                                    <p className="text-xs font-black text-stone-900 truncate uppercase tracking-tight group-hover:text-green-800 transition-colors">{app.application_id}</p>
+                                    <p className="text-[10px] font-medium text-stone-500 mt-0.5">{app.transport_date}</p>
+                                </div>
+                                <div className="flex items-center gap-2.5 shrink-0">
+                                    <StatusBadge status={app.status} />
+                                    <ChevronRight size={16} className="text-stone-400 group-hover:text-stone-700 group-hover:translate-x-0.5 transition-all duration-150" />
+                                </div>
+                            </Link>
+                        ))
+                    ) : (
+                        <div className="py-12 flex flex-col items-center justify-center h-full text-stone-400">
+                            <Inbox size={32} />
+                            <p className="mt-2 text-[10px] font-black uppercase tracking-widest text-stone-500">No recent applications</p>
+                        </div>
+                    )}
+                </div>
+            </section>
         </div>
         </LoadingLayout>
     );

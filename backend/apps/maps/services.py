@@ -2,7 +2,7 @@ from django.db.models import Sum, Q
 from apps.api.utils import parse_date_range_strings
 from apps.permits.models import PermitApplication, TransportOrigin
 from .models import Barangay, HogSurvey
-from apps.api.cache_utils import get_or_set_cached_data
+from apps.api.cache_utils import get_cache_version, get_or_set_cached_data
 
 class HogSurveyService:
     @staticmethod
@@ -70,7 +70,8 @@ class HogSurveyService:
     def calculate_transport_volume(year=None, quarter=None):
         cache_key = "maps:transport_volume"
         if year is not None and quarter is not None:
-            cache_key = f"{cache_key}:{year}:q{quarter}"
+            version = get_cache_version("maps:transport_volume:version")
+            cache_key = f"{cache_key}:v{version}:{year}:q{quarter}"
         return get_or_set_cached_data(
             cache_key,
             lambda: HogSurveyService._compute_transport_volume(year, quarter),

@@ -14,9 +14,14 @@ from .survey_generation import barangay_key
 def invalidate_surveys():
     from django.utils import timezone
     from apps.dashboard.models import CachedInsight
-    from apps.api.cache_utils import invalidate_cache_keys
+    from apps.api.cache_utils import bump_cache_version, invalidate_cache_keys
     CachedInsight.objects.filter(role__in=["Agri", "Barangay"]).update(expires_at=timezone.now())
-    transaction.on_commit(lambda: invalidate_cache_keys("dashboard:agri_metrics"))
+
+    def _clear():
+        invalidate_cache_keys("dashboard:agri_metrics")
+        bump_cache_version("dashboard:barangay_metrics:version")
+
+    transaction.on_commit(_clear)
 
 
 def count_value(value):

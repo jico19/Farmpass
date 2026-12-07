@@ -60,6 +60,9 @@ export const KPICard = ({
     prefix,
     suffix,
     isPercent = false,
+    delta,
+    deltaLabel,
+    invertDelta = false,
     subtitle,
     subtitleTone = 'default',
     icon: Icon,
@@ -144,6 +147,32 @@ export const KPICard = ({
                         </span>
                     )}
                 </div>
+
+                {!isLoading && delta && delta.delta_pct !== null && delta.delta_pct !== undefined && (() => {
+                    const isUp = delta.direction === 'up';
+                    const isDown = delta.direction === 'down';
+                    const isGood = invertDelta ? isDown : isUp;
+                    const isBad = invertDelta ? isUp : isDown;
+                    const badgeClass = isGood
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                        : isBad
+                            ? 'bg-red-50 text-red-700 border-red-200/80'
+                            : 'bg-stone-100 text-stone-600 border-stone-200';
+                    const sign = delta.delta_pct > 0 ? '+' : '';
+                    const unit = delta.unit === 'pp' ? ' pp' : '%';
+                    return (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums border ${badgeClass}`}>
+                                {`${sign}${delta.delta_pct}${unit}`}
+                            </span>
+                            {deltaLabel && (
+                                <span className="text-[10px] font-medium text-stone-400">
+                                    {deltaLabel}
+                                </span>
+                            )}
+                        </div>
+                    );
+                })()}
 
                 {subtitle && (
                     <div className={`text-[11px] font-medium leading-snug min-w-0 ${subtitleColorClass}`}>

@@ -1,7 +1,6 @@
 import Skeleton from 'react-loading-skeleton';
 import React from 'react';
 import { FileBarChart2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 
 /**
  * ChartTakeaway Component
@@ -17,7 +16,6 @@ const ChartTakeaway = ({ takeaway, isLoading = false, className = '' }) => {
     const title = isObject ? takeaway.title : null;
     const insight = isObject ? (takeaway.insight || takeaway.text || '') : takeaway;
     const action = isObject ? takeaway.action : null;
-    const actionLink = isObject ? takeaway.actionLink : null;
 
     const hasCustomTopMargin = /(^|\s)!?mt-/.test(className);
 
@@ -63,19 +61,11 @@ const ChartTakeaway = ({ takeaway, isLoading = false, className = '' }) => {
             )}
 
             {action && !isLoading && (
-                <div className="pt-2.5 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-2.5 text-[13px]">
+                <div className="pt-2.5 border-t border-stone-200/80 text-[13px]">
                     <p className="text-stone-700 leading-snug min-w-0">
                         <span className="font-semibold text-stone-900">Next step: </span>
                         {action}
                     </p>
-                    {actionLink && (
-                        <Link
-                            to={actionLink}
-                            className="shrink-0 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-800"
-                        >
-                            View details
-                        </Link>
-                    )}
                 </div>
             )}
         </div>

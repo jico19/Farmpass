@@ -41,11 +41,11 @@ export const useGetInspectorDashboard = () => {
     })
 }
 
-export const useGetOPVAnalytics = () => {
+export const useGetBarangayDashboard = () => {
     return useQuery({
-        queryKey: ['opv_analytics'],
+        queryKey: ['barangay_metrics'],
         queryFn: async () => {
-            const res = await api.get('/dashboard/opv-analytics/')
+            const res = await api.get('/dashboard/barangay-metrics/')
             return res.data
         }
     })

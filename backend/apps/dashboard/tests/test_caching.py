@@ -183,3 +183,34 @@ class TestDashboardCacheInvalidationOnWrite:
         )
         assert res.status_code == 201
         assert cache.get("dashboard:agri_metrics") is None
+
+    def test_quarter_transport_volume_cache_invalidates_on_release(self):
+        from datetime import date
+        from django.utils import timezone
+        from apps.maps.models import Barangay
+        from apps.permits.models import PermitApplication, TransportOrigin
+        from apps.permits.services.application import handle_application_status_change
+
+        farmer = User.objects.create_user(username="tv_farmer", role="Farmer", password="p", phone_no="09111111119")
+        agri = User.objects.create_user(username="tv_agri", role="Agri", password="p", phone_no="09111111120")
+        barangay = Barangay.objects.create(name="TV Brgy")
+        app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.PAYMENT_PENDING,
+            destination="Lucena",
+            transport_date=date(2026, 5, 10),
+            mao_confirmed_at=timezone.now(),
+            mao_confirmed_by=agri,
+            mao_confirmation_reference="MAO-TEST-001",
+        )
+        TransportOrigin.objects.create(application=app, barangay=barangay, number_of_pigs=14)
+
+        before = HogSurveyService.calculate_transport_volume(year=2026, quarter=2)
+        before_row = next(r for r in before if r["barangay"] == "TV Brgy")
+        assert before_row["total_transported"] == 0
+
+        handle_application_status_change(app, PermitApplication.Status.RELEASED)
+
+        after = HogSurveyService.calculate_transport_volume(year=2026, quarter=2)
+        after_row = next(r for r in after if r["barangay"] == "TV Brgy")
+        assert after_row["total_transported"] == 14

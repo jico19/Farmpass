@@ -216,3 +216,159 @@ class TestDashboardSmartInsights:
         res3 = client.post('/dashboard/insights/refresh/')
         assert res3.status_code == 200
         assert CachedInsight.objects.count() == 1  # updated existing record
+
+    def test_turnaround_returns_none_when_no_validations_exist(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        farmer = User.objects.create_user(username='farmer_noturn', role='Farmer', password='password', phone_no='09888888890')
+        client = APIClient()
+        client.force_authenticate(user=farmer)
+        res = client.get('/dashboard/farmer-metrics/')
+        assert res.status_code == 200
+        assert res.data['kpis']['avg_processing_hours'] is None
+
+        opv_metrics = RoleMetricExtractor.extract_opv_metrics()
+        assert opv_metrics['current_metrics']['avg_turnaround_hours'] is None
+
+    def test_inspector_recent_activity_aggregates_total_pigs_without_n_plus_one(self):
+        from django.core.cache import cache
+        from apps.inspector.models import InspectorLogs
+
+        cache.clear()
+        farmer = User.objects.create_user(username='farmer_insp_n1', role='Farmer', password='password', phone_no='09888888891')
+        insp = User.objects.create_user(username='insp_n1', role='Inspector', password='password', phone_no='09888888892')
+        b1 = Barangay.objects.create(name='Brgy N1 A')
+        b2 = Barangay.objects.create(name='Brgy N1 B')
+
+        app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.RELEASED,
+            destination='Manila',
+            transport_date=timezone.localdate(),
+        )
+        TransportOrigin.objects.create(application=app, barangay=b1, number_of_pigs=7)
+        TransportOrigin.objects.create(application=app, barangay=b2, number_of_pigs=5)
+        InspectorLogs.objects.create(inspector=insp, application=app, notes='Checked')
+
+        client = APIClient()
+        client.force_authenticate(user=insp)
+        res = client.get('/dashboard/inspector-metrics/')
+        assert res.status_code == 200
+        assert res.data['recent_activity'][0]['total_pigs'] == 12
+        assert res.data['kpis']['swine_heads_inspected_14d'] == 12
+        assert res.data['kpis']['scans_14d'] == 1
+
+    def test_barangay_metrics_returns_qoq_breeder_and_outflow_analytics(self):
+        from datetime import date
+        from django.core.cache import cache
+
+        cache.clear()
+        brgy = Barangay.objects.create(name='Brgy Analytics')
+        brgy_user = User.objects.create_user(
+            username='brgy_ana', role='Barangay', password='password', phone_no='09888888893', barangay=brgy
+        )
+        farmer = User.objects.create_user(
+            username='farmer_brgy_ana', role='Farmer', password='password', phone_no='09888888894', barangay=brgy
+        )
+        # Prior quarter (Q1 2026) and latest completed quarter (Q2 2026)
+        HogSurvey.objects.create(
+            barangay=brgy, farmer_name='Raiser 1', survey_date=date(2026, 3, 15),
+            inahin=5, barako=1, fattener=14, total_pigs=20,
+        )
+        HogSurvey.objects.create(
+            barangay=brgy, farmer_name='Raiser 1', survey_date=date(2026, 6, 15),
+            inahin=6, barako=2, fattener=32, total_pigs=40,
+        )
+        app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.RELEASED,
+            destination='Lucena',
+            transport_date=timezone.localdate(),
+        )
+        TransportOrigin.objects.create(application=app, barangay=brgy, number_of_pigs=10)
+
+        client = APIClient()
+        client.force_authenticate(user=brgy_user)
+        res = client.get('/dashboard/barangay-metrics/')
+        assert res.status_code == 200
+        assert res.data['kpis']['total_pigs'] == 40
+        assert res.data['kpis']['breeder_share_pct'] == 20.0
+        assert res.data['kpis']['permits_originating_30d'] == 1
+        assert res.data['kpis']['pigs_shipped_30d'] == 10
+        assert res.data['kpis']['outflow_to_stock_pct'] == 25.0
+        assert res.data['deltas']['total_pigs_qoq']['delta_pct'] == 100.0
+        assert len(res.data['charts']['stage_breakdown']) == 6
+
+    def test_deterministic_takeaways_cite_real_entities_not_generic_filler(self):
+        from datetime import date
+        from django.core.cache import cache
+
+        cache.clear()
+        brgy = Barangay.objects.create(name='Lutucan Malabag')
+        HogSurvey.objects.create(
+            barangay=brgy, farmer_name='Raiser A', survey_date=date(2026, 6, 20),
+            inahin=10, barako=2, fattener=88, total_pigs=100,
+        )
+        metrics = RoleMetricExtractor.extract_agri_metrics()
+        out = FallbackInsightsBuilder.build('Agri', metrics)
+        density_card = out['chart_insights']['density_trend']
+        assert 'Lutucan Malabag' in density_card['title']
+        assert '100' in density_card['insight']
+        assert 'tire-bath' not in density_card['action'].lower()
+
+    def test_new_analytical_chart_datasets_present_across_all_roles(self):
+        from datetime import date
+        from django.core.cache import cache
+
+        cache.clear()
+        brgy = Barangay.objects.create(name='Brgy Deep')
+        agri = User.objects.create_user(username='agri_deep', role='Agri', password='p', phone_no='09888888901')
+        opv = User.objects.create_user(username='opv_deep', role='Opv', password='p', phone_no='09888888902')
+        farmer = User.objects.create_user(username='farmer_deep', role='Farmer', password='p', phone_no='09888888903', barangay=brgy)
+        insp = User.objects.create_user(username='insp_deep', role='Inspector', password='p', phone_no='09888888904')
+        brgy_user = User.objects.create_user(username='brgy_deep', role='Barangay', password='p', phone_no='09888888905', barangay=brgy)
+
+        HogSurvey.objects.create(
+            barangay=brgy, farmer_name='Juan Dela Cruz', survey_date=date(2026, 6, 15),
+            inahin=5, barako=1, fattener=44, total_pigs=50,
+        )
+        app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.RELEASED,
+            destination='Lucena City',
+            transport_date=date(2026, 6, 20),
+        )
+        TransportOrigin.objects.create(application=app, barangay=brgy, number_of_pigs=15)
+        OPVValidation.objects.create(
+            application=app, opv_staff=opv, status=OPVValidation.Status.VALIDATED, validated_at=timezone.now()
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=agri)
+        agri_charts = client.get('/dashboard/agri-metrics/').data['charts']
+        assert 'stock_vs_outflow' in agri_charts
+        assert 'stage_bottlenecks' in agri_charts
+        assert 'trade_flow' in agri_charts
+        assert 'revenue_by_channel' in agri_charts
+
+        client.force_authenticate(user=opv)
+        opv_charts = client.get('/dashboard/opv-metrics/').data['charts']
+        assert 'validation_outcome_trend' in opv_charts
+        assert len(opv_charts['turnaround_buckets']) == 4
+        assert opv_charts['top_corridors'][0]['corridor'] == 'Brgy Deep → Lucena City'
+
+        client.force_authenticate(user=farmer)
+        farmer_charts = client.get('/dashboard/farmer-metrics/').data['charts']
+        assert len(farmer_charts['approval_funnel']) == 4
+        assert farmer_charts['top_destinations'][0]['name'] == 'Lucena City'
+
+        client.force_authenticate(user=insp)
+        insp_charts = client.get('/dashboard/inspector-metrics/').data['charts']
+        assert 'daily_coverage' in insp_charts
+        assert 'top_corridors' in insp_charts
+
+        client.force_authenticate(user=brgy_user)
+        brgy_charts = client.get('/dashboard/barangay-metrics/').data['charts']
+        assert 'stock_vs_outflow_history' in brgy_charts
+        assert brgy_charts['top_raisers'][0]['name'] == 'Juan Dela Cruz'
