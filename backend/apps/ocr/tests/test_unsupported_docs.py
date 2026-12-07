@@ -139,3 +139,31 @@ def test_smart_hybrid_gemini_rescue_passes_when_ocr_fails(test_setup):
     assert ocr_res.provider == 'gemini'
     assert ocr_res.extracted_field['registration_number'] == '2025-DARFO-IV-A-003971'
 
+
+def test_gemini_endorsement_schema_includes_number_of_animals():
+    from apps.ocr.providers import GeminiDocumentParser
+    assert 'number_of_animals' in GeminiDocumentParser.SCHEMAS['endorsement_cert']
+
+
+def test_late_ocr_does_not_regress_progressed_application(test_setup):
+    from apps.ocr.validators import check_all_documents_complete
+    origin = test_setup['origin']
+    application = test_setup['application']
+    application.status = PermitApplication.Status.FORWARDED_TO_OPV
+    application.save(update_fields=['status'])
+
+    doc = SubmittedDocument.objects.create(
+        origin=origin,
+        document_type="other_unsupported_doc",
+        file=SimpleUploadedFile("late.png", b"dummy", content_type="image/png"),
+    )
+    OCRValidationResult.objects.create(
+        document=doc,
+        status=OCRValidationResult.ValidationStatus.MANUAL,
+        extracted_field={},
+    )
+
+    assert check_all_documents_complete(application.id) is False
+    application.refresh_from_db()
+    assert application.status == PermitApplication.Status.FORWARDED_TO_OPV
+
