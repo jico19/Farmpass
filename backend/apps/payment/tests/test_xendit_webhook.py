@@ -72,6 +72,7 @@ class TestXenditWebhook:
         assert application.status == PermitApplication.Status.RELEASED
         assert issued_permit.is_paid is True
         assert history.status == payment_models.PaymentHistory.Status.SUCCESS
+        assert history.confirmed_at is not None
         assert history.gateway_payment_id == "py-webhook-123"
         permit_task.enqueue.assert_called_once()
         aic_task.enqueue.assert_called_once()
