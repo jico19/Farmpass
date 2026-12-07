@@ -1,5 +1,4 @@
 import pytest
-from io import StringIO
 from django.core.files.uploadedfile import SimpleUploadedFile
 from apps.maps.models import Barangay, HogSurvey
 from apps.maps.survey_import import survey_date_value

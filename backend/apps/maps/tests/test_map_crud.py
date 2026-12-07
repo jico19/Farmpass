@@ -3,7 +3,6 @@ from rest_framework.test import APIClient
 from django.contrib.auth import get_user_model
 from apps.maps.models import Barangay, HogSurvey
 from django.urls import reverse
-from django.utils import timezone
 
 User = get_user_model()
 

@@ -14,14 +14,6 @@ class BarangayListDetailSerializer(serializers.ModelSerializer):
         return polygon_area_km2(obj.geojson)
 
 
-class BarangayWriteSerializer(serializers.ModelSerializer):
-    """Used in: POST /barangays/  |  PATCH /barangays/<id>/"""
-
-    class Meta:
-        model = Barangay
-        fields = ["name", "latitude", "longitude", "geojson"]
-
-
 class HogSurveyListDetailSerializer(serializers.ModelSerializer):
     """Used in: GET /hog-surveys/<id>/"""
     barangay_name = serializers.CharField(source="barangay.name", read_only=True)

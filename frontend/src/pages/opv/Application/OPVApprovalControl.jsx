@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle, XCircle, MessageSquare, UploadCloud, FileCheck2, CheckCircle2 } from 'lucide-react';
+import { CheckCircle, XCircle, MessageSquare, UploadCloud, FileCheck2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import RemarksSelector from '../../../components/ui/RemarksSelector';
 import { OPV_PERMIT_REMARKS } from '../../../constants/remarksPresets';

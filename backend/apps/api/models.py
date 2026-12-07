@@ -1,6 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import RegexValidator, FileExtensionValidator
+from django.core.validators import FileExtensionValidator
 from django.core.exceptions import ValidationError
 from apps.maps.models import Barangay
 from apps.api.crypto import EncryptedCharField, EncryptedJSONField

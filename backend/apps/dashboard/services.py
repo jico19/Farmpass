@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Case, Count, IntegerField, Min, Q, Sum, When
+from django.db.models import Count, Min, Q, Sum
 from django.db.models.functions import Coalesce, ExtractHour, TruncDate, TruncMonth
 from django.utils import timezone
 

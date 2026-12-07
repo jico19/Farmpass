@@ -7,7 +7,6 @@ import {
     ExternalLink, 
     FileText, 
     Info, 
-    Loader2, 
     ZoomIn, 
     ZoomOut, 
     RotateCw, 

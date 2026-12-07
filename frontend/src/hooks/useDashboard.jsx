@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 
 export const useGetAgriDashboard = () => {
@@ -60,19 +60,5 @@ export const useGetDashboardInsights = (role) => {
             return res.data;
         },
         staleTime: 1000 * 60 * 30, // 30 mins client-side cache
-    });
-};
-
-export const useRefreshDashboardInsights = (role) => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async () => {
-            const res = await api.post('/dashboard/insights/refresh/', { role });
-            return res.data;
-        },
-        onSuccess: (newData) => {
-            queryClient.setQueryData(['dashboard_insights', role], newData);
-            queryClient.invalidateQueries({ queryKey: ['dashboard_insights'] });
-        }
     });
 };
