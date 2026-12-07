@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Camera, ShieldCheck, Upload, ExternalLink, AlertCircle, Loader2, RefreshCw, QrCode } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, ExternalLink, AlertCircle, Loader2, RefreshCw, QrCode } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { toast } from 'sonner';
 

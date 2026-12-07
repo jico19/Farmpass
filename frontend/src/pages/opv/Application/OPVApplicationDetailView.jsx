@@ -271,7 +271,7 @@ const OPVApplicationDetail = () => {
                                         Animal Inspection Certificate (AIC)
                                     </h3>
                                     <p className="text-xs text-stone-600 font-normal leading-relaxed">
-                                        Certified by the Municipal Agriculture Office. Swine health & origin verified prior to provincial forwarding.
+                                        Certified by the Municipal Agriculture Office. Swine health & origin verified before provincial forwarding.
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">

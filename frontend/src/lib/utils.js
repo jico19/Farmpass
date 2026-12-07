@@ -149,12 +149,6 @@ export const formatRelativeTime = (dateString) => {
     return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: PH_TIMEZONE });
 };
 
-export const formatPeso = (amount) => {
-    if (amount === null || amount === undefined || isNaN(amount)) return '₱0.00';
-    const num = Number(amount);
-    return '₱' + num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-};
-
 /**
  * Resolves a media file path or relative URL to a fully qualified URL
  * and appends the user's JWT access token as a query parameter (?token=...)

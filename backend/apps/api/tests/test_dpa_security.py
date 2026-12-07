@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework.test import APIClient
 from django.db import connection
-from apps.api.models import User, AuditTrail, PrivacyConsentLog, FarmerDocument
+from apps.api.models import User, AuditTrail, PrivacyConsentLog
 from apps.maps.models import Barangay, HogSurvey
 from apps.permits.models import PermitApplication, IssuedPermit
 from apps.api.admin import AuditTrailAdmin, PrivacyConsentLogAdmin

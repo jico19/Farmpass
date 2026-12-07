@@ -105,7 +105,7 @@ export const KPICard = ({
             tabIndex={handleClick ? 0 : undefined}
             aria-pressed={handleClick ? active : undefined}
             aria-disabled={onClick && isLoading ? true : undefined}
-            className={`group bg-white border rounded-xl p-4 sm:p-5 flex flex-col justify-between min-h-[112px] sm:min-h-[126px] shadow-xs relative overflow-hidden transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700 ${cardStateClasses} ${
+            className={`group h-full bg-white border rounded-xl p-4 sm:p-5 flex flex-col justify-between min-h-[112px] sm:min-h-[126px] shadow-xs relative overflow-hidden transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700 ${cardStateClasses} ${
                 handleClick ? 'cursor-pointer ui-card' : 'ui-card-static'
             } ${className}`}
         >

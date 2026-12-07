@@ -156,21 +156,6 @@
   }
 }
 
-/* NAVBAR — SVG sibling selector */
-.navbar-links-rect {
-  stroke: #0a2a1a;
-  stroke-width: 2.5;
-  fill: transparent;
-  stroke-dashoffset: 5;
-  stroke-dasharray: 0 0 10 40 10 40;
-  transition: 0.5s;
-}
-.nav-link:nth-child(1):hover ~ svg .navbar-links-rect { stroke-dashoffset: 0; stroke-dasharray: 0 0.1 6 80.3 5.6 10;     }
-.nav-link:nth-child(2):hover ~ svg .navbar-links-rect { stroke-dashoffset: 0; stroke-dasharray: 0 11 9.5 50.9 10 31.6;    }
-.nav-link:nth-child(3):hover ~ svg .navbar-links-rect { stroke-dashoffset: 0; stroke-dasharray: 0 24.5 9.5 24.2 9.7 31.6; }
-.nav-link:nth-child(4):hover ~ svg .navbar-links-rect { stroke-dashoffset: 0; stroke-dasharray: 0 36.8 5.6 7.5 5.6 76;    }
-.nav-link:hover        ~ svg .navbar-links-rect       { stroke-dashoffset: 0; stroke-dasharray: 0 0 10 40 10 40; transition: 0.5s !important; }
-
 /* Shared motion tokens. Stateful entrances/exits are owned by Motion. */
 @theme {
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
@@ -251,31 +236,8 @@ html[data-ui-input="keyboard"] .landing-motion :active {
   scale: 1 !important;
 }
 
-/* HOW IT WORKS — connector arrow + nth-child ::after */
-.hiw-connector {
-  position: absolute;
-  top: 28px; left: 50%;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  pointer-events: none;
-  z-index: 0;
-}
-.hiw-connector-line {
-  flex: 1;
-  height: 2px;
-  background: linear-gradient(90deg, rgba(10,42,26,0.15), rgba(10,42,26,0.06));
-  margin-left: 28px;
-}
-.hiw-connector-arrow {
-  width: 0; height: 0;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-  border-left: 7px solid rgba(10,42,26,0.15);
-  margin-right: -2px;
-}
+/* HOW IT WORKS — nth-child ::after */
 @media (max-width: 900px) {
-  .hiw-connector { display: none; }
   .hiw-step:nth-child(1)::after,
   .hiw-step:nth-child(2)::after {
     content: '';
@@ -287,96 +249,6 @@ html[data-ui-input="keyboard"] .landing-motion :active {
   }
 }
 @media (max-width: 560px) { .hiw-step::after { display: none !important; } }
-
-/* PROFILE CARD */
-.profile-card {
-  background: #1a2e22;
-  border-radius: 1.75rem;
-  padding: 5px;
-  width: 16rem;
-  height: 26rem;
-  overflow: clip;
-  position: relative;
-  flex-shrink: 0;
-  transition: border-color 0.3s, box-shadow 0.3s;
-}
-.profile-card:hover { border-color: rgba(82,183,136,0.6); box-shadow: 0 0.75rem 2rem rgba(0,0,0,0.3); }
-.profile-card::before {
-  content: "";
-  position: absolute;
-  width: calc(100% - 10px);
-  height: 35%;
-  bottom: 0.3rem;
-  mask: linear-gradient(#0000, #000f 60%);
-  backdrop-filter: blur(0.8rem);
-  border-radius: 0 0 1.4rem 1.4rem;
-  translate: 0 0;
-  transition: translate 0.3s ease, opacity 0.3s ease;
-  z-index: 1;
-  pointer-events: none;
-}
-.profile-card:hover::before,
-.profile-card:focus-within::before { translate: 0 100%; opacity: 0; }
-.profile-card-img {
-  max-width: 100%; aspect-ratio: 2 / 3; object-fit: cover;
-  object-position: 50% 5%; border-radius: 1.4rem;
-  display: block; width: 100%; height: auto;
-  transition: aspect-ratio 0.3s ease, object-position 0.3s ease;
-}
-.profile-card:hover .profile-card-img,
-.profile-card:focus-within .profile-card-img { aspect-ratio: 0.9 / 1; object-position: 50% 10%; }
-.profile-card-section { padding: 0 0.4rem; display: flex; flex-direction: column; position: relative; z-index: 2; }
-.profile-card-name {
-  position: absolute; bottom: 1rem; left: 0.9rem; right: 0.9rem; margin-bottom: 50px;
-  font-family: 'Archivo Black', sans-serif; font-size: 1.05rem; letter-spacing: -0.01em;
-  color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,0.7); z-index: 3;
-  transition: position 0s, bottom 0.3s ease, color 0.3s ease, text-shadow 0.3s ease, font-size 0.3s ease;
-}
-.profile-card:hover .profile-card-name,
-.profile-card:focus-within .profile-card-name {
-  position: relative; bottom: auto; left: auto; right: auto;
-  color: #fff; text-shadow: none; font-size: 1.1rem; margin: 0.7rem 0 0.25rem;
-}
-.profile-card-position {
-  font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.82rem;
-  line-height: 1.5; color: #aaa; margin: 0 0 0.65rem;
-  opacity: 0; translate: 0 0.4rem;
-  transition: opacity 0.3s 0.1s ease, translate 0.3s 0.1s ease;
-}
-.profile-card:hover .profile-card-position,
-.profile-card:focus-within .profile-card-position { opacity: 1; translate: 0 0; }
-.profile-card-socials {
-  display: flex; align-items: center; gap: 0.5rem;
-  opacity: 0; translate: 0 0.4rem;
-  transition: opacity 0.3s 0.18s ease, translate 0.3s 0.18s ease;
-}
-.profile-card:hover .profile-card-socials,
-.profile-card:focus-within .profile-card-socials { opacity: 1; translate: 0 0; }
-.profile-card-social-btn {
-  position: relative; display: inline-flex; align-items: center;
-  justify-content: center; padding: 0.45rem; border-radius: 0.55rem;
-  background: rgba(255,255,255,0.08); cursor: pointer; text-decoration: none;
-  transition: background 0.2s, transform 0.2s;
-}
-.profile-card-social-btn:hover { background: rgba(255,255,255,0.9); transform: translateY(-0.2rem); }
-.profile-card-social-icon {
-  width: 1.8rem; height: 1.8rem; object-fit: contain;
-  filter: brightness(0) saturate(100%) invert(68%) sepia(60%) saturate(600%) hue-rotate(5deg) brightness(105%);
-  transition: filter 0.25s ease;
-}
-.profile-card-tooltip {
-  position: absolute; bottom: calc(100% + 0.45rem); left: 50%; translate: -50% 0;
-  background: var(--tooltip-color, #333); color: #fff;
-  font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.68rem; font-weight: 700;
-  padding: 0.25rem 0.55rem; border-radius: 0.4rem; white-space: nowrap;
-  pointer-events: none; opacity: 0; scale: 0.8;
-  transition: opacity 0.18s ease, scale 0.18s ease;
-}
-.profile-card-tooltip::after {
-  content: ''; position: absolute; top: 100%; left: 50%; translate: -50% 0;
-  border: 0.3rem solid transparent; border-top-color: var(--tooltip-color, #333);
-}
-.profile-card-social-btn:hover .profile-card-tooltip { opacity: 1; scale: 1; }
 
 /* ==========================================================================
    FARMPASS DIGNIFIED MOTION SYSTEM (Design System 2.1 + Emil Kowalski)
@@ -393,19 +265,6 @@ html[data-ui-input="keyboard"] .landing-motion :active {
 }
 .btn-tactile:active:not(:disabled) {
   scale: 0.97;
-}
-
-/* Interactive card micro-lift */
-.card-interactive {
-  transition: transform 150ms var(--ease-smooth), border-color 150ms var(--ease-smooth), box-shadow 150ms var(--ease-smooth);
-}
-@media (hover: hover) and (pointer: fine) {
-  .card-interactive:hover {
-    transform: translateY(-2px);
-  }
-}
-.card-interactive:active {
-  transform: scale(0.99);
 }
 
 /* Application feedback. Landing styles remain independently scoped above.
@@ -429,7 +288,7 @@ html[data-ui-motion="full"] [aria-disabled="true"]:not(.landing-motion *) {
 html[data-ui-motion="full"] :is(.ui-press, button[type="submit"]):active:enabled:not(.landing-motion *) { scale: 0.97; }
 html[data-ui-motion="full"] button:is(.bg-green-700, .bg-emerald-700, .bg-red-600):active:enabled:not(.landing-motion *) { scale: 0.97; }
 html[data-ui-motion="full"] .ui-press-small:active:enabled { scale: 0.95; }
-html[data-ui-motion="full"] :is(.ui-ghost, .btn-ghost, [role="tab"]):active:not(.landing-motion *) { transform: none !important; scale: 1 !important; }
+html[data-ui-motion="full"] :is(.btn-ghost, [role="tab"]):active:not(.landing-motion *) { transform: none !important; scale: 1 !important; }
 .ui-card {
   transition: transform 150ms var(--ease-smooth), scale 150ms var(--ease-smooth), border-color 150ms var(--ease-smooth), box-shadow 150ms var(--ease-smooth);
 }
@@ -479,12 +338,12 @@ html[data-ui-input="keyboard"] :is(.auth-info-card, .auth-form-card) {
   .ui-card:not([aria-disabled="true"]):hover .ui-card-icon { transform: translateY(-1px) scale(1.04); }
   .group:hover > .ui-tooltip { opacity: 1; transform: none; transition-duration: 150ms; transition-timing-function: var(--ease-out-fluid); }
 }
-html[data-ui-input="keyboard"] :is(.ui-card, .card-interactive):not(.landing-motion *),
+html[data-ui-input="keyboard"] .ui-card:not(.landing-motion *),
 html[data-ui-input="keyboard"] :is(button, a, input, select, textarea, [role="button"]):active:not(.landing-motion *) {
   transform: none !important;
   scale: 1 !important;
 }
-html[data-ui-input="keyboard"] :is(button, a, input, select, textarea, [role="tab"], .btn-tactile, .ui-card, .ui-card-icon, .ui-card-static, .card-interactive, .ui-nav-link, .animate-in):not(.landing-motion *) {
+html[data-ui-input="keyboard"] :is(button, a, input, select, textarea, [role="tab"], .btn-tactile, .ui-card, .ui-card-icon, .ui-card-static, .ui-nav-link, .animate-in):not(.landing-motion *) {
   transition: none !important;
   animation: none !important;
 }
@@ -508,9 +367,7 @@ html[data-ui-motion="full"] tbody tr:not(.landing-motion *) { transition: none; 
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .btn-tactile:active:not(:disabled),
-  .card-interactive:hover,
-  .card-interactive:active {
+  .btn-tactile:active:not(:disabled) {
     transform: none !important;
     scale: 1 !important;
   }

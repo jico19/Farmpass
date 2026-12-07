@@ -340,7 +340,7 @@ const RegisterPage = () => {
                                 Completed
                             </h2>
                             <p className="text-green-50 text-sm font-normal leading-relaxed">
-                                Your account is registered in the municipal livestock transport system. Sign in to upload your credentials.
+                                Your account is registered in the municipal livestock transport system. Sign in to upload your documents.
                             </p>
                         </div>
                     </div>
@@ -709,7 +709,7 @@ const RegisterPage = () => {
                                 )}
                                 <div className="mt-2 flex items-center gap-1.5 text-[11px] text-stone-500">
                                     <ShieldCheck size={13} className="text-green-700 shrink-0" />
-                                    <span>Protected under RA 10173 and used solely for official municipal operations.</span>
+                                    <span>Protected under RA 10173 and used only for official municipal operations.</span>
                                 </div>
                             </div>
 
@@ -1048,7 +1048,7 @@ const RegisterPage = () => {
                                         >
                                             Terms of Service
                                         </button>
-                                        <span> and consent to the collection and use of my data solely for municipal operations under the </span>
+                                        <span> and consent to the collection and use of my data only for municipal operations under the </span>
                                         <button
                                             type="button"
                                             onClick={() => setIsTermsModalOpen(true)}

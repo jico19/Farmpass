@@ -26,11 +26,11 @@ const SDGS = [
   },
   {
     code: "SDG 9", title: "Industry, Innovation & Infrastructure",
-    desc: "Deploying resilient digital infrastructure for transparent municipal livestock permit management.",
+    desc: "Using digital tools for clear, trackable municipal livestock permit management.",
   },
   {
     code: "SDG 16", title: "Peace, Justice & Strong Institutions",
-    desc: "Establishing traceable, auditable government processes with verifiable digital signatures.",
+    desc: "Keeping government records traceable with verifiable digital signatures.",
   },
 ];
 
@@ -65,15 +65,15 @@ export default function AboutContent() {
               while maintaining municipal livestock inspection standards and ASF biosecurity controls.
             </p>
             <p className="font-jakarta text-[14px] text-stone-700 leading-[1.8] mb-4">
-              The system extracts credential data using OCR, cross-references head counts against
-              quarterly barangay livestock census records, and tracks transport corridors across Sariaya.
+              The system reads document details using OCR, checks pig counts against
+              quarterly barangay livestock census records, and tracks transport routes across Sariaya.
             </p>
             <h3 className="font-archivo text-[16px] text-brand-primary tracking-[-0.01em] mb-2.5">
               Why FarmPass?
             </h3>
             <p className="font-jakarta text-[14px] text-stone-700 leading-[1.8] mb-4">
-              The traditional permit application process required multiple office visits, long waiting times,
-              and manual verification calls. FarmPass addresses these challenges by:
+              The old permit process required multiple office visits, long waiting times,
+              and manual verification calls. FarmPass solves this by:
             </p>
             <CheckList items={WHY_FEATURES} />
           </AnimatedReveal>
@@ -87,7 +87,7 @@ export default function AboutContent() {
               </h2>
             </div>
             <p className="font-jakarta text-[14px] text-stone-700 leading-[1.8] mb-4">
-              The Municipal Agriculture Office of Sariaya, Quezon plays a vital role in supporting the local
+              The Municipal Agriculture Office of Sariaya, Quezon supports the local
               agricultural sector, including livestock farming. The office is responsible for:
             </p>
             <CheckList items={OFFICE_RESPONSIBILITIES} />

@@ -18,7 +18,6 @@ from rest_framework.exceptions import ValidationError, MethodNotAllowed
 from rest_framework.fields import EmailField
 from .base import BaseModelViewSet
 from .emails import send_branded_email
-from .ordering import LatestFirstFilterBackend
 
 logger = logging.getLogger(__name__)
 

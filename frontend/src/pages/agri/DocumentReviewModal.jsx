@@ -345,7 +345,7 @@ const DocumentReviewModal = ({ farmer, onClose, onApprove, onReject, isSubmittin
                     title={pendingAction === 'approve' ? 'Approve Farmer Verification?' : 'Mark Documents Not Approved?'}
                     message={
                         pendingAction === 'approve'
-                            ? `Verify ${farmer.first_name} ${farmer.last_name}'s standing documents and unlock permit applications?`
+                            ? `Verify ${farmer.first_name} ${farmer.last_name}'s standing documents and allow permit applications?`
                             : `Return ${farmer.first_name} ${farmer.last_name}'s documents as not approved and send your remarks via SMS/notification?`
                     }
                     yesText={pendingAction === 'approve' ? 'Yes, Approve' : 'Yes, Return'}

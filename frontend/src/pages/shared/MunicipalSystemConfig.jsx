@@ -219,8 +219,8 @@ const MunicipalSystemConfig = () => {
                 {/* Auto-Calculated Total */}
                 <div className="flex items-center justify-between py-4 border-t border-stone-100">
                     <div>
-                        <p className="text-xs font-bold text-stone-800">Total Statutory Fee</p>
-                        <p className="text-xs text-stone-500 font-normal">Sum calculated across all 3 regulatory components</p>
+                        <p className="text-xs font-bold text-stone-800">Total Fee</p>
+                        <p className="text-xs text-stone-500 font-normal">Total of all 3 permit fees</p>
                     </div>
                     <span className="text-xl font-bold text-green-700 font-mono tabular-nums">
                         ₱{totalFee.toFixed(2)}
@@ -232,7 +232,7 @@ const MunicipalSystemConfig = () => {
             <SectionCard
                 icon={Calendar}
                 title="Permit Validity Window"
-                subtitle="Prescribed maximum lifespan of transport clearances before required re-inspection"
+                subtitle="How many days a transport permit stays valid before a new inspection is needed"
             >
                 <SettingField
                     id="permit-validity-days"

@@ -9,7 +9,7 @@ export default function ReqHero() {
         </h1>
 
         <p className="font-jakarta text-base sm:text-lg text-green-100/70 leading-relaxed max-w-[560px] mx-auto">
-          Complete checklist of documentary clearances, municipal fees, and step-by-step procedures.
+          Checklist of required documents, permit fees, and application steps.
         </p>
       </AnimatedEntrance>
     </section>

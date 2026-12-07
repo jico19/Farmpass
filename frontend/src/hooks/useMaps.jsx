@@ -63,17 +63,6 @@ export const useGetBarangayDirectory = (barangayId, year, quarter) => {
     })
 }
 
-export const useGetCheckpoints = () => {
-    return useQuery({
-        queryKey: ['checkpoints'],
-        queryFn: async () => {
-            const res = await api.get('/checkpoints/');
-            return res.data;
-        },
-        staleTime: 1000 * 60 * 5,
-    })
-}
-
 export const usePreviewHogSurvey = () => {
     return useMutation({
         mutationFn: async (file) => {

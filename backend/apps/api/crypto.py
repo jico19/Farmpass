@@ -138,38 +138,6 @@ class EncryptedCharField(models.CharField):
         return value
 
 
-class EncryptedTextField(models.TextField):
-    """
-    A TextField that automatically encrypts large text blocks.
-    """
-
-    def __init__(self, *args, deterministic: bool = False, **kwargs):
-        self.deterministic = deterministic
-        super().__init__(*args, **kwargs)
-
-    def deconstruct(self):
-        name, path, args, kwargs = super().deconstruct()
-        if self.deterministic:
-            kwargs["deterministic"] = True
-        return name, path, args, kwargs
-
-    def get_prep_value(self, value):
-        val = super().get_prep_value(value)
-        if val is None or val == "":
-            return val
-        return encrypt_value(str(val), deterministic=self.deterministic)
-
-    def from_db_value(self, value, expression, connection):
-        if value is None or value == "":
-            return value
-        return decrypt_value(value)
-
-    def to_python(self, value):
-        if isinstance(value, str):
-            return decrypt_value(value)
-        return value
-
-
 class EncryptedJSONField(models.TextField):
     """
     Stores dictionaries or lists encrypted as JSON in the database,

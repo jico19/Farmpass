@@ -38,7 +38,7 @@ const CATEGORIES = [
     items: [
       {
         q: "How long does approval take?",
-        a: "15 to 30 minutes during regular office hours (Monday to Friday, 8:00 AM to 5:00 PM). Staff reviews your application after automated credential extraction. You receive SMS notifications at each status update."
+        a: "15 to 30 minutes during regular office hours (Monday to Friday, 8:00 AM to 5:00 PM). Staff review your application after our system reads your uploaded documents. You receive SMS updates at each step."
       },
       {
         q: "Can I track my application?",
@@ -46,7 +46,7 @@ const CATEGORIES = [
       },
       {
         q: "What if my application is rejected?",
-        a: "You will receive an SMS explaining the reason for rejection. Correct the flagged items and submit an updated application. Rejected applications incur no fees; you only pay upon approval."
+        a: "You will receive an SMS explaining why it was rejected. Fix the flagged items and submit an updated application. Rejected applications have no fees; you only pay after approval."
       },
     ],
   },
@@ -55,7 +55,7 @@ const CATEGORIES = [
     items: [
       {
         q: "How much does a permit cost?",
-        a: "Standard statutory permit fees:\n• Veterinary Health Certificate: ₱50\n• Transportation Pass: ₱50\n• Local Transport Permit (Sariaya): ₱50\n\nTotal: ₱150 statutory fee per application."
+        a: "Standard permit fees:\n• Veterinary Health Certificate: ₱50\n• Transportation Pass: ₱50\n• Local Transport Permit (Sariaya): ₱50\n\nTotal: ₱150 per application."
       },
       {
         q: "What payment methods are accepted?",
@@ -72,15 +72,15 @@ const CATEGORIES = [
     items: [
       {
         q: "Is my data protected and what is it used for?",
-        a: "All data collected in FarmPass is strictly protected under the Data Privacy Act of 2012 (Republic Act No. 10173). All collected information is used solely and exclusively for municipal livestock transport operations, official biosecurity verification, and statutory permit issuance. Your data is never sold, shared with unauthorized third parties, or used outside official municipal operations."
+        a: "All data collected in FarmPass is protected under the Data Privacy Act of 2012 (Republic Act No. 10173). Your information is used only for municipal livestock transport operations, biosecurity checks, and issuing permits. Your data is never sold or shared with unauthorized third parties."
       },
       {
         q: "How is my personal information secured?",
-        a: "Sensitive citizen records—including mobile contact numbers, origin farm details, and uploaded credentials—are encrypted at rest using industry-standard AES encryption. Access is strictly restricted through role-based permissions to authorized Municipal Agriculture Office (MAO) and Provincial Veterinary Office (OPV) personnel."
+        a: "Your personal records, including mobile numbers, farm details, and uploaded documents, are encrypted and stored safely. Only authorized Municipal Agriculture Office (MAO) and Provincial Veterinary Office (OPV) staff can view them."
       },
       {
         q: "Can I access or export my personal data?",
-        a: "Yes. In compliance with citizen rights under the Data Privacy Act of 2012, registered users can view their credentials, review permit activity, and request an official machine-readable export of their personal data archive at any time."
+        a: "Yes. Under the Data Privacy Act of 2012, registered users can view their documents, check permit activity, and request a downloadable copy of their personal data at any time."
       },
     ],
   },

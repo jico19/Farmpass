@@ -9,7 +9,6 @@ from apps.dashboard.models import CachedInsight
 from apps.dashboard.insights_engine import (
     RoleMetricExtractor,
     FallbackInsightsBuilder,
-    get_or_generate_insight,
 )
 
 @pytest.mark.django_db

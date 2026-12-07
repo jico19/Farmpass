@@ -301,10 +301,10 @@ export default function MAOCertificatePanel({
                                 {application.status === 'RELEASED'
                                     ? 'Permit fee has been paid and all official transport documents have been released to the farmer.'
                                     : application.status === 'PAYMENT_PENDING'
-                                        ? 'Permit has been issued. Awaiting farmer payment before documents are unlocked for download.'
+                                        ? 'Permit has been issued. Waiting for farmer payment before documents are ready for download.'
                                         : confirmed
                                             ? 'MAO confirmation is complete. Review the configured municipal fees and issue the permit.'
-                                            : 'Complete Step 1 (Confirm & Generate MAO Certificate) to unlock permit issuance.'}
+                                            : 'Complete Step 1 (Confirm & Generate MAO Certificate) to allow permit issuance.'}
                             </p>
                         </div>
                     </div>

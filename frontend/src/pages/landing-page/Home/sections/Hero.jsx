@@ -26,7 +26,7 @@ export default function Hero() {
 
           {/* Subtitle */}
           <p className="font-jakarta text-[16px] leading-[1.75] text-white/70 mb-10 max-w-[480px] max-[900px]:mx-auto font-normal">
-            Submit livestock transport permit applications, monitor Municipal Agriculture Office and provincial veterinary reviews, and carry verified QR credentials for municipal checkpoints.
+            Submit livestock transport permit applications, track Municipal Agriculture Office and provincial veterinary reviews, and get a QR permit pass for municipal checkpoints.
           </p>
 
           {/* Actions */}

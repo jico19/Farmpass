@@ -7,14 +7,14 @@ const BENEFITS = [
     icon: Timer,
     color: "text-amber-300",
     title: "Reduced Transit Delays",
-    desc: "Apply online prior to transport. Skip long checkpoint queues and avoid unnecessary travel to the municipal hall.",
+    desc: "Apply online before transport. Skip long checkpoint queues and avoid extra trips to the municipal hall.",
     bg: "bg-amber-400/15 border-amber-400/30",
   },
   {
     icon: Clock,
     color: "text-emerald-300",
     title: "24/7 Portal Access",
-    desc: "Submit permit requests outside regular office hours for early morning livestock dispatches.",
+    desc: "Submit permit requests outside regular office hours for early morning livestock trips.",
     bg: "bg-emerald-400/15 border-emerald-400/30",
   },
   {
@@ -35,7 +35,7 @@ const BENEFITS = [
     icon: FileCheck2,
     color: "text-indigo-300",
     title: "Document Accuracy",
-    desc: "Instant document checks flag incomplete or unverified credentials before submission.",
+    desc: "Instant document checks flag missing or unverified documents before you submit.",
     bg: "bg-indigo-400/15 border-indigo-400/30",
   },
   {
@@ -97,7 +97,7 @@ export default function Benefits() {
                 Benefits for Farmers & Inspectors
               </h2>
               <p className="font-jakarta text-[15px] text-white/70 leading-[1.7] max-w-[520px] max-[960px]:mx-auto">
-                Built specifically for the Municipality of Sariaya to ensure regulatory compliance without administrative delays.
+                Built for the Municipality of Sariaya to keep livestock transport legal and easy to process.
               </p>
             </AnimatedReveal>
 

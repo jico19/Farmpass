@@ -486,40 +486,6 @@ class OPVValidationDetailSerializer(serializers.ModelSerializer):
         ]
 
 
-class OPVValidationWriteSerializer(serializers.ModelSerializer):
-    """Used in: POST /opv-validations/  |  PATCH /opv-validations/<id>/
-    Note: 'opv_staff' is excluded — set it via perform_create(serializer.save(opv_staff=request.user))
-    """
-
-    class Meta:
-        model = OPVValidation
-        fields = [
-            "application",
-            "status",
-            "remarks",
-            "aic_verified",
-            "aic_verified_at",
-            "veterinary_health_certificate",
-            "transportation_pass",
-        ]
-
-    def validate_veterinary_health_certificate(self, value):
-        """Check if file size is less than 30MB."""
-        limit = 30 * 1024 * 1024
-        if value and value.size > limit:
-            raise ValidationError(
-                "Veterinary Health Certificate size cannot exceed 30MB."
-            )
-        return value
-
-    def validate_transportation_pass(self, value):
-        """Check if file size is less than 30MB."""
-        limit = 30 * 1024 * 1024
-        if value and value.size > limit:
-            raise ValidationError("Transportation Pass size cannot exceed 30MB.")
-        return value
-
-
 # ─────────────────────────────────────────
 # ISSUED PERMIT
 # ─────────────────────────────────────────

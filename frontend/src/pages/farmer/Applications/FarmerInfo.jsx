@@ -428,7 +428,7 @@ const FarmerInfo = ({
                                                             usingOwnProfile ? "text-green-800" : "text-stone-500"
                                                         }`}>
                                                             {usingOwnProfile
-                                                                ? "Filled with your account details — tap to clear or edit below."
+                                                                ? "Filled with your account details. Tap to clear or edit below."
                                                                 : `Auto-fill ${profileFillSummary} below if you own these pigs.`}
                                                         </span>
                                                     </div>

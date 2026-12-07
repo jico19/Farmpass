@@ -345,7 +345,7 @@ const DocumentCredentialCard = ({
                                 onPreviewFile({
                                     url: stagedPreview,
                                     title: config.title,
-                                    subtitle: 'New upload — not submitted yet',
+                                    subtitle: 'New upload, not submitted yet',
                                 })
                             }
                         />
