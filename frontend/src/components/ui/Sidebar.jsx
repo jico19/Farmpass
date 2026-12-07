@@ -86,15 +86,15 @@ const NAVIGATION_CONFIG = {
             title: "Permit Services",
             items: [
                 { icon: FilePlus2, label: "Apply for Permit", to: "/farmer/application/create/" },
-                { icon: FolderCheck, label: "My Documents", to: "/farmer/documents/" },
+                { icon: FolderCheck, label: "My Documents", to: "/farmer/documents/", badgeKey: "farmers" },
                 { icon: FilesIcon, label: "My Applications", to: "/farmer/application", badgeKey: "applications" },
             ],
         },
         {
             title: "Account",
             items: [
-                { icon: Bell, label: "Notifications", to: "/farmer/notification/" },
-                { icon: Settings, label: "Settings", to: "/farmer/settings/", badgeKey: "farmers" },
+                { icon: Bell, label: "Notifications", to: "/farmer/notification/", badgeKey: "__unread__" },
+                { icon: Settings, label: "Settings", to: "/farmer/settings/" },
             ],
         },
     ],
@@ -125,7 +125,7 @@ const NAVIGATION_CONFIG = {
         {
             title: "System & Account",
             items: [
-                { icon: Bell, label: "Notifications", to: "/agri/notification/" },
+                { icon: Bell, label: "Notifications", to: "/agri/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/agri/settings/" },
             ],
         },
@@ -148,7 +148,7 @@ const NAVIGATION_CONFIG = {
             title: "Records & Account",
             items: [
                 { icon: History, label: "Audit Logs", to: "/barangay/audit-logs/" },
-                { icon: Bell, label: "Notifications", to: "/barangay/notification/" },
+                { icon: Bell, label: "Notifications", to: "/barangay/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/barangay/settings/" },
             ],
         },
@@ -164,7 +164,7 @@ const NAVIGATION_CONFIG = {
         {
             title: "Account",
             items: [
-                { icon: Bell, label: "Notifications", to: "/opv/notification/" },
+                { icon: Bell, label: "Notifications", to: "/opv/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/opv/settings/" },
             ],
         },
@@ -181,7 +181,7 @@ const NAVIGATION_CONFIG = {
         {
             title: "Account",
             items: [
-                { icon: Bell, label: "Notifications", to: "/inspector/notification/" },
+                { icon: Bell, label: "Notifications", to: "/inspector/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/inspector/settings/" },
             ],
         },
@@ -239,11 +239,11 @@ const Sidebar = ({ children }) => {
     // Auto-clear unread notification indicator when visiting the respective section
     useEffect(() => {
         const path = location.pathname;
-        if (path.includes('/application') && sectionCounts.applications > 0) {
+        if (path.includes('/application') && !path.includes('/application/create') && sectionCounts.applications > 0) {
             markSectionRead('applications');
         } else if (path.includes('/payment') && sectionCounts.payments > 0) {
             markSectionRead('payments');
-        } else if ((path.includes('/farmers') || path.includes('/settings')) && sectionCounts.farmers > 0) {
+        } else if ((path.includes('/farmers') || path.includes('/documents') || path.includes('/verification')) && sectionCounts.farmers > 0) {
             markSectionRead('farmers');
         } else if (path.includes('/hog-surveys') && sectionCounts.surveys > 0) {
             markSectionRead('surveys');
@@ -280,7 +280,13 @@ const Sidebar = ({ children }) => {
                         icon={item.icon}
                         label={item.label}
                         to={item.to}
-                        badgeCount={item.badgeKey ? (sectionCounts[item.badgeKey] || 0) : 0}
+                        badgeCount={
+                            item.badgeKey === "__unread__"
+                                ? unreadTotal
+                                : item.badgeKey
+                                    ? (sectionCounts[item.badgeKey] || 0)
+                                    : 0
+                        }
                     />
                 ))}
             </MenuSection>

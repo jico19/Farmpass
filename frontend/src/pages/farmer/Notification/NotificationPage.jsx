@@ -114,7 +114,7 @@ const NotificationPage = () => {
     const markAllAsRead = async () => {
         setIsMarkingAll(true);
         try {
-            await api.get('/notification/mark_all_read/');
+            await api.post('/notification/mark_all_read/');
             query.invalidateQueries({ queryKey: ['notification'] });
             toast.success("Messages Updated", {
                 description: "All notifications marked as read."

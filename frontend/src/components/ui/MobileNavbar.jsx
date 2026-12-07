@@ -107,7 +107,7 @@ const MobileNavbar = () => {
                                     {user.role === 'Farmer' && item.label === 'Apps' && (
                                         <NotificationBadge count={sectionCounts.applications || 0} dotOnly={true} />
                                     )}
-                                    {user.role === 'Farmer' && item.label === 'Settings' && (
+                                    {user.role === 'Farmer' && item.label === 'Docs' && (
                                         <NotificationBadge count={sectionCounts.farmers || 0} dotOnly={true} />
                                     )}
                                     {user.role === 'Barangay' && item.label === 'Surveys' && (

@@ -538,7 +538,7 @@ class NotificationViewSet(BaseModelViewSet):
 
         return queryset
 
-    @action(detail=False, methods=["get", "post"])
+    @action(detail=False, methods=["post"])
     def mark_all_read(self, request):
 
         data = models.Notification.objects.filter(recipient=request.user).update(

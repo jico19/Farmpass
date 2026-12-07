@@ -125,3 +125,12 @@ class NotificationFilterTests(APITestCase):
         self.assertTrue(notif.is_read)
         self.assertEqual(notif.title, original_title)
         self.assertEqual(notif.message, original_message)
+
+    def test_mark_all_read_requires_post(self):
+        url = reverse('notification-mark-all-read')
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.client.post(url).status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            Notification.objects.filter(recipient=self.user, is_read=False).count(),
+            0,
+        )
