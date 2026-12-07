@@ -492,3 +492,55 @@ class TestStatusTransitionGuard:
             app.refresh_from_db()
             assert app.status == status
 
+    def test_approve_notification_includes_generated_aic_number(self, farmer_user, agri_user):
+        from apps.api.models import Notification
+        from apps.permits.services.application import approve_application
+
+        app = self._app(farmer_user, PermitApplication.Status.OCR_VALIDATED)
+        approve_application(app, agri_user, remarks="Cleared")
+        app.refresh_from_db()
+        assert app.aic_number
+
+        notif = Notification.objects.filter(
+            recipient=farmer_user,
+            title="Animal Inspection Certificate (AIC) Issued",
+        ).first()
+        assert notif is not None
+        assert f"AIC #{app.aic_number}" in notif.message
+
+    def test_opv_validated_notifies_farmer_and_agri_and_payment_uses_payments_section(self, farmer_user, agri_user):
+        from django.utils import timezone
+        from apps.api.models import Notification
+
+        app = self._app(farmer_user, PermitApplication.Status.FORWARDED_TO_OPV)
+        app.mao_confirmed_by = agri_user
+        app.mao_confirmed_at = timezone.now()
+        app.mao_confirmation_reference = "Official records reviewed"
+        app.save()
+
+        handle_application_status_change(app, PermitApplication.Status.OPV_VALIDATED)
+        assert Notification.objects.filter(
+            recipient=farmer_user,
+            title="OPV Validation Approved",
+            section=Notification.Section.APPLICATIONS,
+        ).exists()
+        assert Notification.objects.filter(
+            recipient=agri_user,
+            title="OPV Validation Approved — Action Required",
+            section=Notification.Section.APPLICATIONS,
+        ).exists()
+
+        handle_application_status_change(app, PermitApplication.Status.PAYMENT_PENDING)
+        assert Notification.objects.filter(
+            recipient=farmer_user,
+            title="Permit is Ready",
+            section=Notification.Section.PAYMENTS,
+        ).exists()
+
+        handle_application_status_change(app, PermitApplication.Status.RELEASED)
+        assert Notification.objects.filter(
+            recipient=farmer_user,
+            title="Payment Confirmed — Documents Unlocked",
+            section=Notification.Section.PAYMENTS,
+        ).exists()
+

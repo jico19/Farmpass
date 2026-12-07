@@ -77,6 +77,13 @@ class TestXenditWebhook:
         aic_task.enqueue.assert_called_once()
         mao_task.enqueue.assert_called_once()
 
+        from apps.api.models import Notification
+        assert Notification.objects.filter(
+            recipient=agri_user,
+            section=Notification.Section.PAYMENTS,
+            title="Online Payment Received",
+        ).count() == 1
+
     @override_settings(XENDIT_WEBHOOK_TOKEN="secret-token")
     def test_amount_mismatch_does_not_release(self, farmer_user, agri_user):
         application, issued_permit = make_releasable_application(agri_user, farmer_user)
@@ -158,3 +165,10 @@ class TestXenditWebhook:
         assert json.loads(response.content)["processed"] is False
         history.refresh_from_db()
         assert history.status == payment_models.PaymentHistory.Status.FAILED
+
+        from apps.api.models import Notification
+        assert Notification.objects.filter(
+            recipient=farmer_user,
+            section=Notification.Section.PAYMENTS,
+            title="Payment Session Expired or Failed",
+        ).exists()

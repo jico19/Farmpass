@@ -15,9 +15,29 @@ from django.utils import timezone
 from datetime import timedelta
 from apps.permits.services.numbers import get_aic_number
 from apps.documents.services import generate_permit_pdf, generate_aic_pdf, generate_mao_certificate_pdf, generate_collection_report_pdf
-from apps.api.models import AuditTrail
+from apps.api.models import AuditTrail, Notification, User
 
 logger = logging.getLogger(__name__)
+
+
+def _notify_agri_online_payment(application, issued_permit):
+    """Notify Agri/MAO staff in the Payments section when an online payment clears."""
+    agri_users = User.objects.filter(role="Agri")
+    notifs = [
+        Notification(
+            recipient=staff,
+            type=Notification.Type.SUCCESS,
+            section=Notification.Section.PAYMENTS,
+            title="Online Payment Received",
+            message=(
+                f"Online payment of PHP {int(issued_permit.permit_fee)} confirmed for "
+                f"Permit #{issued_permit.permit_number} (App #{application.application_id})."
+            ),
+        )
+        for staff in agri_users
+    ]
+    if notifs:
+        Notification.objects.bulk_create(notifs)
 
 def _release_permit_and_queue_pdfs(application, *, queue_mao=True):
     """Advance application to RELEASED status; queue PDF tasks after commit."""
@@ -408,7 +428,8 @@ def verify_session(application_pk: int, user):
             issued_permit.save()
 
             # C. Advance the Application status to RELEASED
-            _release_permit_and_queue_pdfs(application)
+            if _release_permit_and_queue_pdfs(application):
+                _notify_agri_online_payment(application, issued_permit)
         
         return True, payment_history
 
@@ -432,6 +453,17 @@ def process_xendit_webhook(event_type, data):
         if history:
             history.status = models.PaymentHistory.Status.FAILED
             history.save(update_fields=["status"])
+            application = history.issued_permit.application
+            Notification.objects.create(
+                recipient=application.farmer,
+                type=Notification.Type.WARNING,
+                section=Notification.Section.PAYMENTS,
+                title="Payment Session Expired or Failed",
+                message=(
+                    f"Your online payment attempt for application #{application.application_id} "
+                    "expired or failed. Please try paying again before the deadline."
+                ),
+            )
         return False
 
     if event_type not in ("payment_session.completed", "payment.capture"):
@@ -513,7 +545,8 @@ def process_xendit_webhook(event_type, data):
         ensure_mao_cert_number(issued_permit)
         issued_permit.save()
 
-        _release_permit_and_queue_pdfs(application)
+        if _release_permit_and_queue_pdfs(application):
+            _notify_agri_online_payment(application, issued_permit)
 
     AuditTrail.objects.create(
         what_performed=(
@@ -623,7 +656,8 @@ def farmer_simulate_payment(application_pk: int, user, payment_method: str):
         issued_permit.save()
 
         # Advance to RELEASED (triggers SMS + notifications to farmer)
-        _release_permit_and_queue_pdfs(application)
+        if _release_permit_and_queue_pdfs(application):
+            _notify_agri_online_payment(application, issued_permit)
 
         AuditTrail.objects.create(
             who_performed=user,
