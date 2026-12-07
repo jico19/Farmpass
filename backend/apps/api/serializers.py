@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import InvalidToken
@@ -247,6 +248,18 @@ class AuditTrailSerializer(serializers.ModelSerializer):
 
 
 class CustomTokenObtainSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        username = attrs.get(self.username_field)
+        password = attrs.get("password")
+        if username and password:
+            user = models.User.objects.filter(**{self.username_field: username}).first()
+            if user and not user.is_active and user.check_password(password):
+                raise AuthenticationFailed(
+                    "Your account has been deactivated. Please contact the Municipal Agriculture Office (MAO) for assistance.",
+                    code="account_disabled",
+                )
+        return super().validate(attrs)
+
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
@@ -264,12 +277,6 @@ class CustomTokenObtainSerializer(TokenObtainPairSerializer):
 
 
 class CustomTokenRefreshSerializer(TokenRefreshSerializer):
-    def validate_phone_no(self, value):
-        if value is None:
-            return None
-        cleaned = str(value).strip()
-        return cleaned or None
-
     def validate(self, attrs):
         # Inspect user claims before super().validate() potentially blacklists the token
         try:

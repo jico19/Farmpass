@@ -118,9 +118,10 @@ const LoginPage = () => {
                     description: throttleMsg,
                 });
             } else {
+                const isAccountDisabled = err.response?.data?.code === "account_disabled";
                 const errDetail = err.userMessage || err.response?.data?.detail || err.response?.data?.error || "Incorrect username or password. Please try again.";
                 setApiError(errDetail);
-                toast.error("Log In Failed", {
+                toast.error(isAccountDisabled ? "Account Deactivated" : "Log In Failed", {
                     description: errDetail,
                 });
             }

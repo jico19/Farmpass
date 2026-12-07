@@ -49,10 +49,16 @@ def custom_exception_handler(exc, context):
             }
 
         elif isinstance(exc, (NotAuthenticated, AuthenticationFailed)):
-            response.data = {
-                "error": "Authentication credentials were not provided or are invalid.",
-                "code": "not_authenticated",
-            }
+            if isinstance(exc, AuthenticationFailed) and exc.get_codes() == "account_disabled":
+                response.data = {
+                    "error": str(exc.detail),
+                    "code": "account_disabled",
+                }
+            else:
+                response.data = {
+                    "error": "Authentication credentials were not provided or are invalid.",
+                    "code": "not_authenticated",
+                }
 
     else:
         # Unhandled exception — return a generic 500
