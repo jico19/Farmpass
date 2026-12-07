@@ -4,7 +4,7 @@ import logging
 import os
 from io import BytesIO, StringIO
 
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -82,20 +82,30 @@ def generate_collection_report_pdf(start_date, end_date, requesting_user=None):
     """
     payments = (
         PaymentHistory.objects.filter(
-            status=PaymentHistory.Status.SUCCESS,
-            created_at__date__range=[start_date, end_date],
+            status__in=[PaymentHistory.Status.SUCCESS, PaymentHistory.Status.CONFIRMED],
+        )
+        .filter(
+            Q(confirmed_at__date__range=[start_date, end_date])
+            | Q(confirmed_at__isnull=True, created_at__date__range=[start_date, end_date])
         )
     )
 
     total_amount = payments.aggregate(Sum("amount"))["amount__sum"] or 0
     total_transactions = payments.count()
 
-    # Breakdown by gateway (ONLINE = Xendit checkout, qrph = Xendit QRPh)
-    online_payments = payments.filter(method__in=['ONLINE', 'qrph'])
+    # Breakdown by gateway (digital gateways vs over-the-counter / manual)
+    digital_methods = [
+        PaymentHistory.Method.ONLINE,
+        PaymentHistory.Method.QRPH,
+        PaymentHistory.Method.GCASH,
+        PaymentHistory.Method.CARD,
+        PaymentHistory.Method.PAYMAYA,
+    ]
+    online_payments = payments.filter(method__in=digital_methods)
     online_amount = online_payments.aggregate(Sum("amount"))["amount__sum"] or 0
     online_count = online_payments.count()
 
-    manual_payments = payments.exclude(method__in=['ONLINE', 'qrph'])
+    manual_payments = payments.exclude(method__in=digital_methods)
     manual_amount = manual_payments.aggregate(Sum("amount"))["amount__sum"] or 0
     manual_count = manual_payments.count()
 

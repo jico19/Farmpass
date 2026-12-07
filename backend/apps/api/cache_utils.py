@@ -1,7 +1,29 @@
 import logging
+import uuid
 from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
+
+
+def get_cache_version(version_key: str) -> str:
+    """Return the current version token for a family of parameterized cache keys."""
+    try:
+        version = cache.get(version_key)
+        if version:
+            return str(version)
+    except Exception as exc:
+        logger.warning("Cache version get error for key %s: %s", version_key, exc)
+    return "1"
+
+
+def bump_cache_version(version_key: str) -> str:
+    """Rotate the version token so all parameterized keys under this namespace miss."""
+    new_version = uuid.uuid4().hex
+    try:
+        cache.set(version_key, new_version, timeout=None)
+    except Exception as exc:
+        logger.warning("Cache version bump error for key %s: %s", version_key, exc)
+    return new_version
 
 def get_or_set_cached_data(cache_key: str, data_fn, timeout: int = 120):
     """

@@ -8,6 +8,7 @@ urlpatterns = [
     path('opv-metrics/', views.OPVDashboardView.as_view(), name='opv-metrics'),
     path('opv-analytics/', views.OPVAnalyticsView.as_view(), name='opv-analytics'),
     path('inspector-metrics/', views.InspectorDashboardView.as_view(), name='inspector-metrics'),
+    path('barangay-metrics/', views.BarangayDashboardView.as_view(), name='barangay-metrics'),
     path('insights/', views.DashboardInsightsView.as_view(), name='dashboard-insights'),
     path('insights/refresh/', views.DashboardInsightsRefreshView.as_view(), name='dashboard-insights-refresh'),
 ]

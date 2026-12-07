@@ -3,9 +3,10 @@ Report Drafting Engine for the Municipal Agriculture Office (MAO)
 Synthesizes database metrics into authentic Philippine LGU Memorandum & Accomplishment Reports.
 """
 
-from django.db.models import Sum, Count
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
-from apps.permits.models import IssuedPermit, TransportOrigin
+from apps.permits.models import IssuedPermit, OPVValidation, TransportOrigin
+from apps.maps.models import Barangay
 from apps.inspector.models import InspectorLogs
 from apps.payment.models import PaymentHistory
 from apps.permits.services.signatory import resolve_report_signatories
@@ -130,6 +131,28 @@ def draft_permit_issuance_report(start_date, end_date, requesting_user=None):
     )
     external_pct = round((outside_sariaya_count / total_permits * 100), 1) if total_permits > 0 else 0.0
 
+    checked_count = permits.filter(application__is_checked=True).count()
+    checked_pct = round((checked_count / total_permits * 100), 1) if total_permits > 0 else 0.0
+
+    validations = (
+        OPVValidation.objects.filter(
+            application__issued_permit__in=permits,
+            status=OPVValidation.Status.VALIDATED,
+            validated_at__isnull=False,
+        )
+        .select_related("application")
+    )
+    turnaround_hours = [
+        (v.validated_at - v.application.created_at).total_seconds() / 3600.0
+        for v in validations
+        if v.validated_at and v.application and v.application.created_at
+    ]
+    avg_turnaround_hours = (
+        round(sum(turnaround_hours) / len(turnaround_hours), 1)
+        if turnaround_hours
+        else None
+    )
+
     date_str = _format_date_range(start_date, end_date)
     officer_name = _officer_name("LIVESTOCK REGULATORY STAFF", requesting_user)
 
@@ -145,23 +168,27 @@ def draft_permit_issuance_report(start_date, end_date, requesting_user=None):
         f"of {total_permits:,} Livestock Transport Permits, authorizing the regulated conveyance of {total_pigs:,} "
         f"head of swine across {active_origins} active origin barangays within the Municipality of Sariaya. "
         f"{top_brgy_narrative}"
-        f"All shipments were subjected to rigorous pre-transport verification, negative clinical signs for "
-        f"African Swine Fever (ASF), and compliance with accredited transport carrier standards."
+        f"All issued permits recorded in FarmPass completed pre-transport veterinary validation prior to release."
     )
 
     biosecurity_findings = (
-        f"Inter-municipal commercial shipments destined for outside jurisdictions (including registered abattoirs "
-        f"in Lucban, Tayabas City, and Metro Manila) comprised {external_pct}% of total movements ({outside_sariaya_count:,} permits). "
-        f"The remaining shipments represented intra-municipal replenishment and local meat establishment supplies. "
-        f"All origin hog raisers were validated against the active Barangay Hog Survey census, and no anomalous swine mortality "
-        f"or transmissible disease outbreaks were recorded during this reporting window."
+        f"Inter-municipal commercial shipments destined for outside jurisdictions comprised {external_pct}% of total "
+        f"movements ({outside_sariaya_count:,} permits), while the remaining shipments represented intra-municipal "
+        f"replenishment and local meat establishment supplies. "
+        f"Of the {total_permits:,} permits issued during this window, {checked_count:,} ({checked_pct}%) have been "
+        f"verified at roadside inspection checkpoints."
     )
 
+    turnaround_observation = (
+        f"Average veterinary validation turnaround for issued permits was {avg_turnaround_hours} hours from farmer submission."
+        if avg_turnaround_hours is not None
+        else "No veterinary validation timestamps were recorded for permits issued in this period."
+    )
     observations = [
         f"Processed {total_permits:,} transport permits with an average volume of {round(total_pigs / total_permits, 1) if total_permits > 0 else 0} pigs per shipment.",
-        f"Enforced strict boundary loading restrictions across {active_origins} origin barangays with 100% compliance.",
-        "Zero unauthorized route diversions or biosecurity breaches were reported by checkpoint personnel.",
-        "Average processing and clearance turnaround maintained under 24 hours from farmer submission.",
+        f"Recorded shipments originating from {active_origins} barangays, with {outside_sariaya_count:,} inter-municipal permits ({external_pct}%).",
+        f"Checkpoint inspectors verified {checked_count:,} of {total_permits:,} issued permits ({checked_pct}%).",
+        turnaround_observation,
     ]
 
     recommendations = [
@@ -248,30 +275,30 @@ def draft_barangay_distribution_report(start_date, end_date, requesting_user=Non
     total_pigs = sum(s["total_pigs"] or 0 for s in origin_stats)
     total_apps = sum(s["total_applications"] or 0 for s in origin_stats)
     total_active_brgys = len(origin_stats)
+    total_barangays = Barangay.objects.count()
 
     top_3 = origin_stats[:3]
     top_3_str = ", ".join(f"{b['barangay__name']} ({b['total_pigs']:,} heads)" for b in top_3) if top_3 else "None"
 
+    top_3_pct = round((sum(b["total_pigs"] or 0 for b in top_3) / total_pigs * 100), 1) if total_pigs > 0 else 0.0
+
     executive_summary = (
-        f"This report details the geographical livestock movement distribution across the 43 barangays of Sariaya "
-        f"for the period of {date_str}. A cumulative total of {total_pigs:,} heads were dispatched across "
-        f"{total_apps:,} approved consignments originating from {total_active_brgys} active farming barangays. "
-        f"Leading source communities during this cycle include: {top_3_str}. "
-        f"Surveillance data confirms all origins maintain compliant biosecurity fencing and up-to-date hog survey records."
+        f"This report details the geographical livestock movement distribution across the {total_barangays} barangays of Sariaya "
+        f"for the period of {date_str}. A cumulative total of {total_pigs:,} heads were logged across "
+        f"{total_apps:,} permit applications originating from {total_active_brgys} active farming barangays. "
+        f"Leading source communities during this cycle include: {top_3_str}."
     )
 
     biosecurity_findings = (
-        f"Spatial tracking reveals that {round((sum(b['total_pigs'] or 0 for b in top_3) / total_pigs * 100), 1) if total_pigs > 0 else 0}% "
-        f"of all livestock volume was concentrated within the top 3 producer barangays. "
-        f"Movement density aligns with municipal zoning classifications, with zero unauthorized pig pickups detected "
-        f"outside designated boundary perimeters. Continuous surveillance ensures that high-density hubs undergo regular "
-        f"disinfection and veterinary health screening prior to transit clearance."
+        f"Spatial tracking reveals that {top_3_pct}% of all recorded livestock volume was concentrated within the "
+        f"top 3 producer barangays. High-volume origin hubs should be prioritized for routine disinfection, "
+        f"hog survey updates, and veterinary health screening prior to transit clearance."
     )
 
     observations = [
-        f"Active production confirmed across {total_active_brgys} out of 43 barangays in Sariaya.",
-        "High concentration of commercial swine movement recorded in rural agrarian corridors.",
-        "Zero cross-contamination or reported disease spikes in active loading clusters.",
+        f"Recorded livestock transport activity across {total_active_brgys} out of {total_barangays} barangays in Sariaya.",
+        f"Top 3 origin barangays accounted for {top_3_pct}% of total declared swine volume ({total_pigs:,} heads).",
+        f"Logged {total_apps:,} origin-linked permit applications during the reporting period.",
     ]
 
     recommendations = [
@@ -318,7 +345,7 @@ def draft_barangay_distribution_report(start_date, end_date, requesting_user=Non
         key_metrics=[
             {"label": "TOTAL LIVESTOCK VOLUME", "value": f"{total_pigs:,} heads"},
             {"label": "TOTAL APPLICATIONS", "value": f"{total_apps:,} applications"},
-            {"label": "ACTIVE PRODUCER BARANGAYS", "value": f"{total_active_brgys} of 43 barangays"},
+            {"label": "ACTIVE PRODUCER BARANGAYS", "value": f"{total_active_brgys} of {total_barangays} barangays"},
             {"label": "TOP PRODUCER CONCENTRATION", "value": f"{round((sum(b['total_pigs'] or 0 for b in top_3) / total_pigs * 100), 1) if total_pigs > 0 else 0}%"},
         ],
         evidence_table_headers=["BARANGAY", "APPLICATIONS", "SWINE TRANSPORTED", "VOLUME SHARE"],
@@ -357,26 +384,31 @@ def draft_inspector_report(start_date, end_date, requesting_user=None):
         .order_by("-count")
     )
 
+    total_pigs_verified = (
+        TransportOrigin.objects.filter(
+            application_id__in=logs.values("application_id").distinct()
+        ).aggregate(Sum("number_of_pigs"))["number_of_pigs__sum"]
+        or 0
+    )
+
     executive_summary = (
         f"This enforcement audit synthesizes field verification activities conducted across municipal livestock "
         f"checkpoints for the period of {date_str}. A total of {total_verifications:,} physical scanner inspections "
         f"were logged by {active_inspectors} active checkpoint enforcement officers, validating {total_permits_checked:,} "
-        f"unique digital transport permits. Field verifications ensured that 100% of passing livestock cargo aligned "
-        f"with declared animal head counts, carrier accreditations, and sanitary clearances."
+        f"unique digital transport permits covering {total_pigs_verified:,} declared swine heads."
     )
 
     biosecurity_findings = (
-        f"Inspection logs confirm rigorous enforcement along major transport corridors (Maharlika Highway and boundary checkpoints). "
-        f"Zero transit violations, counterfeit QR permits, or unaccredited livestock carriers were documented. "
-        f"Each digital checkpoint scan automatically dispatched real-time SMS alerts to source farmers, enhancing "
-        f"traceability and farmer assurance during inter-municipal transit."
+        f"Inspection logs record {total_verifications:,} digital QR verifications along municipal transport corridors "
+        f"during the reporting window. Each logged scan ties checkpoint verification timestamps to the underlying "
+        f"permit manifest for traceability."
     )
 
+    avg_scans_per_officer = round(total_verifications / active_inspectors, 1) if active_inspectors > 0 else 0.0
     observations = [
-        f"Logged {total_verifications:,} successful digital checkpoint verifications.",
-        f"Mobilized {active_inspectors} accredited field enforcement inspectors across scheduled shifts.",
-        "Zero permit counterfeiting or tampered livestock documents detected.",
-        "Real-time SMS notifications successfully triggered upon every checkpoint scan.",
+        f"Logged {total_verifications:,} digital checkpoint verifications across {total_permits_checked:,} unique permits.",
+        f"Mobilized {active_inspectors} field enforcement inspectors (average {avg_scans_per_officer} scans per active officer).",
+        f"Verified transport manifests covering a combined {total_pigs_verified:,} declared swine heads.",
     ]
 
     recommendations = [
@@ -425,7 +457,7 @@ def draft_inspector_report(start_date, end_date, requesting_user=None):
             {"label": "TOTAL CHECKPOINT SCANS", "value": f"{total_verifications:,} scans"},
             {"label": "ACTIVE ENFORCEMENT OFFICERS", "value": f"{active_inspectors} officers"},
             {"label": "UNIQUE PERMITS AUDITED", "value": f"{total_permits_checked:,} permits"},
-            {"label": "COMPLIANCE RATE", "value": "100.0%"},
+            {"label": "SWINE HEADS VERIFIED", "value": f"{total_pigs_verified:,} heads"},
         ],
         evidence_table_headers=["OFFICER NAME", "USERNAME", "SCANS LOGGED", "ACTIVITY SHARE"],
         evidence_table_rows=evidence_rows,
@@ -448,14 +480,30 @@ def draft_revenue_report(start_date, end_date, requesting_user=None):
     date_str = _format_date_range(start_date, end_date)
     officer_name = _officer_name("REVENUE & ADMINISTRATIVE OFFICER", requesting_user)
 
-    # Query completed payments
+    # Query completed payments using canonical confirmed_at (falling back to created_at)
     payments = PaymentHistory.objects.filter(
-        created_at__date__range=[start_date, end_date],
         status__in=[PaymentHistory.Status.SUCCESS, PaymentHistory.Status.CONFIRMED]
+    ).filter(
+        Q(confirmed_at__date__range=[start_date, end_date])
+        | Q(confirmed_at__isnull=True, created_at__date__range=[start_date, end_date])
     )
 
     total_revenue = payments.aggregate(Sum("amount"))["amount__sum"] or 0
     total_transactions = payments.count()
+
+    digital_methods = [
+        PaymentHistory.Method.ONLINE,
+        PaymentHistory.Method.QRPH,
+        PaymentHistory.Method.GCASH,
+        PaymentHistory.Method.CARD,
+        PaymentHistory.Method.PAYMAYA,
+    ]
+    digital_count = payments.filter(method__in=digital_methods).count()
+    digital_share_pct = round((digital_count / total_transactions * 100), 1) if total_transactions > 0 else 0.0
+    non_cleared_count = PaymentHistory.objects.filter(
+        created_at__date__range=[start_date, end_date],
+        status__in=[PaymentHistory.Status.PENDING, PaymentHistory.Status.FAILED],
+    ).count()
 
     method_breakdown = list(
         payments.values("method")
@@ -465,22 +513,21 @@ def draft_revenue_report(start_date, end_date, requesting_user=None):
 
     executive_summary = (
         f"This financial accomplishment report details regulatory fee collections for livestock transport permits "
-        f"issued during the period of {date_str}. A total of PHP {total_revenue:,.2f} was collected across "
-        f"{total_transactions:,} successful payment transactions, directly remitted to the Municipal Treasury "
-        f"under the Livestock Biosecurity & Regulatory Trust Account. "
-        f"The digital collection workflow ensured 100% electronic reconciliation with zero reported cash discrepancies."
+        f"cleared during the period of {date_str}. A total of PHP {total_revenue:,.2f} was collected across "
+        f"{total_transactions:,} cleared payment transactions, remitted to the Municipal Treasury "
+        f"under the Livestock Biosecurity & Regulatory Trust Account."
     )
 
     biosecurity_findings = (
-        f"All permit fee assessments complied with the schedule of rates established under the Municipal Revenue Code. "
-        f"Adoption of digital and cashless payment channels accounted for the vast majority of transactions, drastically "
-        f"reducing administrative queue times and securing audit trails for local regulatory operations."
+        f"Permit fee assessments recorded in FarmPass follow the schedule of rates under the Municipal Revenue Code. "
+        f"Digital payment channels accounted for {digital_share_pct}% of cleared transactions ({digital_count:,} of "
+        f"{total_transactions:,}), while {non_cleared_count:,} payment records created in this period remain pending or failed."
     )
 
     observations = [
-        f"Collected total gross regulatory revenue of PHP {total_revenue:,.2f}.",
-        f"Processed {total_transactions:,} completed payment transactions with 100% clearance accuracy.",
-        "Zero chargebacks, payment disputes, or reconciliation variances encountered.",
+        f"Collected total gross regulatory revenue of PHP {total_revenue:,.2f} across {total_transactions:,} cleared transactions.",
+        f"Digital payment channels represented {digital_share_pct}% ({digital_count:,} transactions) of cleared volume.",
+        f"Recorded {non_cleared_count:,} pending or failed payment attempts created during the reporting period.",
     ]
 
     recommendations = [
@@ -527,7 +574,7 @@ def draft_revenue_report(start_date, end_date, requesting_user=None):
             {"label": "TOTAL REVENUE COLLECTED", "value": f"PHP {total_revenue:,.2f}"},
             {"label": "TOTAL PAID TRANSACTIONS", "value": f"{total_transactions:,} transactions"},
             {"label": "AVERAGE REVENUE PER PERMIT", "value": f"PHP {round(total_revenue / total_transactions, 2) if total_transactions > 0 else 0:,.2f}"},
-            {"label": "RECONCILIATION ACCURACY", "value": "100.0%"},
+            {"label": "DIGITAL CHANNEL SHARE", "value": f"{digital_share_pct}%"},
         ],
         evidence_table_headers=["PAYMENT METHOD", "TRANSACTIONS", "COLLECTED AMOUNT", "REVENUE SHARE"],
         evidence_table_rows=evidence_rows,

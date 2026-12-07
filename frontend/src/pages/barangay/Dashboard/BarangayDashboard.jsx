@@ -1,15 +1,14 @@
 import LoadingLayout from '../../../components/ui/LoadingLayout';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../../../lib/api';
 import useAuthStore from '../../../store/authStore';
 import KPICard from '../../../components/ui/KPICard';
 import BarChartComponent from '../../../components/charts/BarChart';
-import LineChartComponent from '../../../components/charts/LineChart';
-import { 
-    Activity, 
-    TrendingUp, 
-    FileText, 
-    Calendar,
+import MultiSeriesBarChart from '../../../components/charts/MultiSeriesBarChart';
+import HorizontalBarChart from '../../../components/charts/HorizontalBarChart';
+import {
+    Activity,
+    TrendingUp,
+    FileText,
+    Truck,
     ArrowRight,
     MapPin,
     Shield,
@@ -18,70 +17,19 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ChartTakeaway from '../../../components/ui/ChartTakeaway';
-import { useGetDashboardInsights } from '../../../hooks/useDashboard';
+import { useGetBarangayDashboard, useGetDashboardInsights } from '../../../hooks/useDashboard';
 import DataTable from '../../../components/ui/DataTable';
 
 const BarangayDashboard = () => {
     const { user } = useAuthStore();
+    const { data: metrics, isLoading: isPageLoading, isError: hasLoadError, refetch: handleRetryAll } = useGetBarangayDashboard();
     const { data: insightData, isLoading: isInsightLoading } = useGetDashboardInsights('Barangay');
 
-    // Query for current density data of their barangay
-    const { data: densityData = [], isLoading: isDensityLoading, isError: isDensityError, refetch: refetchDensity } = useQuery({
-        queryKey: ['barangay-density-data'],
-        queryFn: async () => {
-            const res = await api.get('/hog-survey/survey_data/');
-            return res.data;
-        }
-    });
-
-    // Query for latest surveys of their barangay
-    const { data: surveysData, isLoading: isSurveysLoading, isError: isSurveysError, refetch: refetchSurveys } = useQuery({
-        queryKey: ['barangay-surveys-recent'],
-        queryFn: async () => {
-            const res = await api.get('/hog-survey/', {
-                params: { limit: 10 } // raw observation history
-            });
-            return res.data;
-        }
-    });
-
-    const { data: censusHistory = [], isLoading: isHistoryLoading, isError: isHistoryError, refetch: refetchHistory } = useQuery({
-        queryKey: ['barangay-census-history', user?.barangay],
-        queryFn: async () => (await api.get('/hog-survey/census_history/')).data,
-    });
-
-    const hasLoadError = isDensityError || isSurveysError || isHistoryError;
-    const handleRetryAll = () => {
-        refetchDensity();
-        refetchSurveys();
-        refetchHistory();
-    };
-
-    const barangayStats = densityData[0] || {
-        total_pigs: null,
-        density_level: 'No data',
-        breakdown: { inahin: 0, barako: 0, fattener: 0, grower: 0, bulaw: 0, starter: 0 }
-    };
-
-    const recentSurveys = surveysData?.results || [];
-
-    const isPageLoading = isDensityLoading || isSurveysLoading || isHistoryLoading;
-
-    // Chart 1: Current Stage Breakdown mapping (canonical lifecycle order)
-    const stageChartData = [
-        { type: 'Inahin', count: barangayStats.breakdown.inahin },
-        { type: 'Barako', count: barangayStats.breakdown.barako },
-        { type: 'Starter', count: barangayStats.breakdown.starter },
-        { type: 'Grower', count: barangayStats.breakdown.grower },
-        { type: 'Fattener', count: barangayStats.breakdown.fattener },
-        { type: 'Bulaw', count: barangayStats.breakdown.bulaw },
-    ];
-
-    // One census total per quarter, with null values preserving reporting gaps.
-    const trendChartData = censusHistory.map(s => ({
-        date: s.census_date,
-        count: s.total_pigs
-    }));
+    const { kpis = {}, deltas = {}, census = {}, charts = {} } = metrics || {};
+    const recentSurveys = metrics?.recent_surveys || [];
+    const stageChartData = charts.stage_breakdown || [];
+    const stockOutflowData = charts.stock_vs_outflow_history || [];
+    const topRaisersData = charts.top_raisers || [];
 
     return (
         <LoadingLayout loading={isPageLoading}>
@@ -117,37 +65,47 @@ const BarangayDashboard = () => {
 
             {/* KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <KPICard 
-                    title="Total Swine" 
-                    value={barangayStats.total_pigs ?? 'No data'}
-                    subtitle={barangayStats.census_date ? `Census: ${barangayStats.census_date}` : 'Awaiting census'}
-                    icon={Activity} 
-                    colorClass="bg-white text-stone-800 border-stone-200" 
+                <KPICard
+                    title="Registered Swine"
+                    value={kpis.total_pigs != null ? kpis.total_pigs.toLocaleString() : 'No data'}
+                    delta={deltas.total_pigs_qoq}
+                    deltaLabel="vs prior qtr"
+                    subtitle={
+                        census.date
+                            ? `Census: ${census.date} · ${census.raiser_count ?? 0} raisers`
+                            : 'Awaiting census'
+                    }
+                    icon={Activity}
+                    colorClass="bg-white text-stone-800 border-stone-200"
                 />
-                <KPICard 
-                    title="Density Level" 
-                    value={barangayStats.density_level} 
-                    subtitle="Population Classification"
-                    icon={TrendingUp} 
+                <KPICard
+                    title="Breeding Herd"
+                    value={kpis.breeder_share_pct != null ? kpis.breeder_share_pct : '—'}
+                    isPercent={kpis.breeder_share_pct != null}
+                    subtitle={`Sows: ${kpis.inahin ?? 0} · Boars: ${kpis.barako ?? 0}`}
+                    icon={Shield}
+                    colorClass="bg-sky-50 text-sky-700 border-sky-200"
+                />
+                <KPICard
+                    title="Originating Permits (30d)"
+                    value={kpis.permits_originating_30d ?? 0}
+                    delta={deltas.permits_originating}
+                    deltaLabel="vs prior 30d"
+                    subtitle={`${(kpis.pigs_shipped_30d ?? 0).toLocaleString()} heads shipped`}
+                    icon={Truck}
+                    colorClass="bg-green-50 text-green-700 border-green-200"
+                />
+                <KPICard
+                    title="Outflow vs Stock (30d)"
+                    value={kpis.outflow_to_stock_pct != null ? kpis.outflow_to_stock_pct : '—'}
+                    isPercent={kpis.outflow_to_stock_pct != null}
+                    subtitle={`Density: ${kpis.density_level || 'No data'}`}
+                    icon={TrendingUp}
                     colorClass={`${
-                        barangayStats.density_level === 'Very High' || barangayStats.density_level === 'High'
+                        kpis.density_level === 'Very High' || kpis.density_level === 'High'
                             ? 'bg-red-50 text-red-700 border-red-200'
-                            : 'bg-green-50 text-green-700 border-green-200'
-                    }`} 
-                />
-                <KPICard 
-                    title="Sows (Inahin)" 
-                    value={barangayStats.breakdown.inahin} 
-                    subtitle="Breeders" 
-                    icon={Shield} 
-                    colorClass="bg-sky-50 text-sky-700 border-sky-200" 
-                />
-                <KPICard 
-                    title="Boars (Barako)" 
-                    value={barangayStats.breakdown.barako} 
-                    subtitle="Breeders" 
-                    icon={Calendar} 
-                    colorClass="bg-amber-50 text-amber-700 border-amber-200" 
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}
                 />
             </div>
 
@@ -156,11 +114,11 @@ const BarangayDashboard = () => {
                 {/* Distribution Chart */}
                 <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 flex flex-col">
                     <div className="mb-6 border-l-4 border-green-700 pl-4">
-                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Swine Stage Breakdown</h2>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">Current distribution of pigs by category in {user?.barangay_name}.</p>
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Herd Lifecycle: Breeders vs. Market Stock</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Blue = breeding stock (Inahin, Barako); Green = grow-out stock in {user?.barangay_name}.</p>
                     </div>
                     <div className="flex-1 min-h-[250px] bg-white border border-stone-100 rounded-lg p-4">
-                        {isPageLoading || barangayStats.total_pigs > 0 ? (
+                        {isPageLoading || (kpis.total_pigs || 0) > 0 ? (
                             <>
                                 <BarChartComponent
                                     data={stageChartData}
@@ -177,27 +135,30 @@ const BarangayDashboard = () => {
                         ) : (
                             <div className="flex flex-col items-center justify-center h-full text-stone-500 py-12">
                                 <Activity size={48} className="mb-2 text-stone-400" />
-                                <p className="text-xs font-black uppercase tracking-wider">{barangayStats.has_observations ? 'No pigs recorded in this census' : 'No observations in this census quarter'}</p>
+                                <p className="text-xs font-black uppercase tracking-wider">{census.has_observations ? 'No pigs recorded in this census' : 'No observations in this census quarter'}</p>
                             </div>
                         )}
                     </div>
                 </div>
 
-                {/* Historical Population Trend Chart */}
+                {/* Quarterly Stock vs Outflow Comparison */}
                 <div className="bg-white border border-stone-200 rounded-xl shadow-xs p-6 flex flex-col">
-                    <div className="mb-6 border-l-4 border-green-700 pl-4">
-                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Hog Population Trend</h2>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">Quarterly census totals, using the latest observation per raiser.</p>
+                    <div className="mb-6 border-l-4 border-amber-500 pl-4">
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Quarterly Stock vs. Released Outflow</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Compares census herd size against permitted outflows per quarter.</p>
                     </div>
                     <div className="flex-1 min-h-[250px] bg-white border border-stone-100 rounded-lg p-4">
-                        {isPageLoading || trendChartData.length > 0 ? (
+                        {isPageLoading || stockOutflowData.length > 0 ? (
                             <>
-                                <LineChartComponent
-                                    data={trendChartData}
+                                <MultiSeriesBarChart
+                                    data={stockOutflowData}
                                     xKey="date"
-                                    yKey="count"
+                                    formatX={false}
                                     height={250}
-                                    lineColor="#15803d"
+                                    series={[
+                                        { key: 'stock', label: 'Registered Stock', color: '#15803d' },
+                                        { key: 'outflow', label: 'Released Outflow', color: '#f59e0b' },
+                                    ]}
                                 />
                                 <ChartTakeaway
                                     takeaway={insightData?.chart_insights?.survey_velocity}
@@ -207,9 +168,31 @@ const BarangayDashboard = () => {
                         ) : (
                             <div className="flex flex-col items-center justify-center h-full text-stone-500 py-12">
                                 <TrendingUp size={48} className="mb-2 text-stone-400" />
-                                <p className="text-xs font-black uppercase tracking-wider">No historical data to display trend</p>
+                                <p className="text-xs font-black uppercase tracking-wider">No historical data to display comparison</p>
                             </div>
                         )}
+                    </div>
+                </div>
+
+                {/* Top Local Hog Raisers (Herd Concentration) */}
+                <div className="lg:col-span-2 bg-white border border-stone-200 rounded-xl shadow-xs p-6 flex flex-col">
+                    <div className="mb-6 border-l-4 border-sky-600 pl-4">
+                        <h2 className="text-sm font-black text-stone-800 uppercase tracking-tight">Top Local Hog Raisers (Current Quarter)</h2>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">Identifies herd concentration across surveyed raisers in {user?.barangay_name}.</p>
+                    </div>
+                    <div className="bg-white border border-stone-100 rounded-lg p-4">
+                        <HorizontalBarChart
+                            data={topRaisersData}
+                            labelKey="name"
+                            valueKey="count"
+                            height={220}
+                            barColor="#0284c7"
+                            yAxisWidth={155}
+                        />
+                        <ChartTakeaway
+                            takeaway={insightData?.chart_insights?.top_raisers}
+                            isLoading={isInsightLoading}
+                        />
                     </div>
                 </div>
             </div>

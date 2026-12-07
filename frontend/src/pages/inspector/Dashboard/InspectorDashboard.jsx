@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { useGetInspectorDashboard, useGetDashboardInsights } from '../../../hooks/useDashboard';
 import KPICard from "../../../components/ui/KPICard";
-import BarChartComponent from '../../../components/charts/BarChart';
+import MultiSeriesBarChart from '../../../components/charts/MultiSeriesBarChart';
+import HorizontalBarChart from '../../../components/charts/HorizontalBarChart';
 import LineChartComponent from '../../../components/charts/LineChart';
 import ChartTakeaway from '../../../components/ui/ChartTakeaway';
 import DataTable from '../../../components/ui/DataTable';
@@ -42,7 +43,7 @@ const InspectorDashboard = () => {
         );
     }
 
-    const { kpis = {}, charts = {} } = metrics || {};
+    const { kpis = {}, deltas = {}, charts = {} } = metrics || {};
     const recentActivity = metrics?.recent_activity || [];
 
     return (
@@ -104,44 +105,59 @@ const InspectorDashboard = () => {
             </div>
 
             {/* KPI Cards: Responsive Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 lg:gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <KPICard
-                    title="My Total Scans"
-                    value={kpis.my_total_scans}
-                    subtitle="Lifetime verification activity"
+                    title="Scans (14d)"
+                    value={kpis.scans_14d ?? 0}
+                    delta={deltas.scans_14d}
+                    deltaLabel="vs prior 14d"
+                    subtitle={`Today: ${kpis.scans_today ?? 0} · Total: ${kpis.my_total_scans ?? 0}`}
                     icon={Scan}
                     colorClass="bg-sky-50 text-sky-700"
                 />
                 <KPICard
-                    title="Scans Today"
-                    value={kpis.scans_today}
-                    subtitle="Activity for current shift"
-                    icon={Calendar}
+                    title="Heads Inspected"
+                    value={(kpis.swine_heads_inspected_14d ?? 0).toLocaleString()}
+                    delta={deltas.swine_heads_inspected_14d}
+                    deltaLabel="vs prior 14d"
+                    subtitle={`${kpis.unique_permits_scanned_14d ?? 0} unique permit(s) (14d)`}
+                    icon={Truck}
                     colorClass="bg-green-50 text-green-700"
                 />
                 <KPICard
-                    title="System Active"
-                    value={kpis.total_active_permits_in_system}
-                    subtitle="Live permits currently on road"
+                    title="Checkpoint Coverage"
+                    value={kpis.checkpoint_coverage_pct != null ? kpis.checkpoint_coverage_pct : '—'}
+                    isPercent={kpis.checkpoint_coverage_pct != null}
+                    subtitle="14d released permits checked"
+                    icon={Calendar}
+                    colorClass="bg-amber-50 text-amber-700"
+                />
+                <KPICard
+                    title="Active on Road"
+                    value={kpis.total_active_permits_in_system ?? 0}
+                    subtitle="Live permits currently in transit"
                     icon={ShieldCheck}
                     colorClass="bg-stone-100 text-stone-700"
                 />
             </div>
 
-            {/* Verification Trend Charts */}
+            {/* Verification & Coverage Charts */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                 <div className="bg-white border border-stone-200 p-4 sm:p-6 rounded-xl shadow-xs">
                     <div className="mb-4 border-l-3 border-green-700 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Activity Monitoring</span>
-                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Recent Scan Trend</h2>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Enforcement Gap (14d)</span>
+                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Daily Verified vs. Unverified Permits</h2>
                     </div>
                     <div className="w-full overflow-hidden">
-                        <BarChartComponent
-                            data={charts.activity_trend}
+                        <MultiSeriesBarChart
+                            data={charts.daily_coverage}
                             xKey="date"
-                            yKey="count"
+                            stacked={true}
                             height={240}
-                            barColor="#15803d"
+                            series={[
+                                { key: 'verified', label: 'Verified', color: '#15803d' },
+                                { key: 'unverified', label: 'Unverified', color: '#f59e0b' },
+                            ]}
                         />
                     </div>
                     <ChartTakeaway
@@ -152,8 +168,8 @@ const InspectorDashboard = () => {
 
                 <div className="bg-white border border-stone-200 p-4 sm:p-6 rounded-xl shadow-xs">
                     <div className="mb-4 border-l-3 border-sky-600 pl-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Shift Optimization</span>
-                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Peak Checkpoint Hours</h2>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Shift Timing</span>
+                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Peak Hauling Hours (24h)</h2>
                     </div>
                     <div className="w-full overflow-hidden">
                         <LineChartComponent
@@ -161,11 +177,32 @@ const InspectorDashboard = () => {
                             xKey="hour"
                             yKey="count"
                             height={240}
-                            lineColor="#15803d"
+                            lineColor="#0284c7"
                         />
                     </div>
                     <ChartTakeaway
                         takeaway={insightData?.chart_insights?.peak_activity}
+                        isLoading={isInsightLoading}
+                    />
+                </div>
+
+                <div className="bg-white border border-stone-200 p-4 sm:p-6 rounded-xl shadow-xs lg:col-span-2">
+                    <div className="mb-4 border-l-3 border-amber-500 pl-3">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-stone-500 block">Route Volume (14d)</span>
+                        <h2 className="text-base sm:text-lg font-black text-stone-900 uppercase tracking-tight">Top Inspected Transit Corridors (Swine Heads)</h2>
+                    </div>
+                    <div className="w-full overflow-hidden">
+                        <HorizontalBarChart
+                            data={charts.top_corridors}
+                            labelKey="corridor"
+                            valueKey="count"
+                            height={240}
+                            barColor="#15803d"
+                            yAxisWidth={190}
+                        />
+                    </div>
+                    <ChartTakeaway
+                        takeaway={insightData?.chart_insights?.top_corridors}
                         isLoading={isInsightLoading}
                     />
                 </div>
