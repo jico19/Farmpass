@@ -19,6 +19,7 @@ import uuid
 import datetime
 from datetime import timedelta
 from decimal import Decimal
+from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.utils import timezone
@@ -38,6 +39,23 @@ from apps.sms.models import SMSLog
 from apps.dashboard.models import CachedInsight
 
 COMPLETION_MARKER = "[FARMPASS_REALISTIC_OPERATIONS_SEEDED_V1]"
+MIN_APPLICATIONS = 100
+MAX_APPLICATIONS = 500
+DEFAULT_APPLICATIONS = 300
+
+OPV_REJECTION_REMARKS = [
+    ("Disapproved: Incomplete or invalid supporting documents (missing barangay clearance / license pass).", 0.35),
+    ("Disapproved: Expired clearance date outside the prescribed 14-day schedule window.", 0.25),
+    ("Disapproved: Missing wet signature from attending veterinarian and certifying officer.", 0.18),
+    ("Disapproved: Declared swine head count discrepancy between manifest and origin pig count.", 0.12),
+    ("Disapproved: Origin barangay route currently under temporary quarantine movement restriction.", 0.10),
+]
+
+# Diurnal hauling weights across hours 00..23 (peaks 04:00-08:00 and 14:00-17:00)
+INSPECTOR_HOUR_WEIGHTS = [
+    1, 1, 2, 4, 12, 18, 22, 16, 10, 5, 3, 2,
+    2, 4, 8, 10, 9, 6, 3, 2, 2, 1, 1, 1,
+]
 
 
 # ---------------------------------------------------------------------------
@@ -56,76 +74,112 @@ SAMPLE_VEHICLES = [
 ]
 
 DESTINATION_CATALOG = [
+    # Intra-Sariaya (local) destinations (~28% combined weight)
+    {
+        "name": "Sariaya Municipal Public Market & Abattoir, Poblacion, Sariaya, Quezon",
+        "route_direction": "local",
+        "purpose": "For local municipal slaughter and daily meat stall distribution within Sariaya.",
+        "checkpoint": "Bucal Checkpoint",
+        "checkpoint_coords": {"lat": 13.9893, "long": 121.5231},
+        "weight": 14,
+    },
+    {
+        "name": "Sariaya Commercial Meat Depot, Lutucan, Sariaya, Quezon",
+        "route_direction": "local",
+        "purpose": "Intra-municipal dressed pork supply for Sariaya commercial meat shops.",
+        "checkpoint": "Lutucan Checkpoint",
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 8,
+    },
+    {
+        "name": "Sariaya Breeder & Repopulation Hub, Concepcion, Sariaya, Quezon",
+        "route_direction": "local",
+        "purpose": "Local breeding stock transfer and farm repopulation within Sariaya.",
+        "checkpoint": "Castañas Checkpoint",
+        "checkpoint_coords": {"lat": 13.9328, "long": 121.5287},
+        "weight": 6,
+    },
+    # Inter-municipal / external destinations (~72% combined weight)
     {
         "name": "Lucena City Public Slaughterhouse, Lucena City, Quezon",
         "route_direction": "east",
         "purpose": "For immediate commercial slaughter and distribution to Lucena Central Market.",
         "checkpoint": "Castañas Checkpoint",
-        "checkpoint_coords": {"lat": 13.9328, "long": 121.5287}
+        "checkpoint_coords": {"lat": 13.9328, "long": 121.5287},
+        "weight": 14,
     },
     {
         "name": "Batangas International Port (Inter-Island Shipping to Visayas), Batangas City",
         "route_direction": "southwest",
         "purpose": "For maritime transport and livestock trade delivery to Panay & Negros meat dealers.",
         "checkpoint": "Lutucan Checkpoint",
-        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103}
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 7,
     },
     {
         "name": "San Jose Livestock & Meat Processing Center, Lipa City, Batangas",
         "route_direction": "west",
         "purpose": "For commercial slaughter, meat cutting, and dressed pork supply to CALABARZON supermarkets.",
         "checkpoint": "Lutucan Checkpoint",
-        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103}
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 9,
     },
     {
         "name": "Tondo Central Slaughterhouse & Meat Depot, Vitas, Tondo, Manila",
         "route_direction": "northwest",
         "purpose": "Wholesale delivery for direct auction and supply to Divisoria & Pritil wet markets.",
         "checkpoint": "Lutucan Checkpoint",
-        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103}
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 10,
     },
     {
         "name": "Calamba Livestock Distribution Hub & Growing Facility, Calamba, Laguna",
         "route_direction": "northwest",
         "purpose": "For grower swine restocking and contracted fattening facility transfer.",
         "checkpoint": "Lutucan Checkpoint",
-        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103}
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 6,
     },
     {
         "name": "Dasmariñas Commercial Livestock Market, Dasmariñas, Cavite",
         "route_direction": "northwest",
         "purpose": "Live swine delivery for retail butchers and local institutional buyers.",
         "checkpoint": "Lutucan Checkpoint",
-        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103}
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 5,
     },
     {
         "name": "Tayabas City Public Abattoir, Tayabas, Quezon",
         "route_direction": "northeast",
         "purpose": "Local meat distribution to Tayabas Public Market and institutional meat shops.",
         "checkpoint": "Bucal Checkpoint",
-        "checkpoint_coords": {"lat": 13.9893, "long": 121.5231}
+        "checkpoint_coords": {"lat": 13.9893, "long": 121.5231},
+        "weight": 8,
     },
     {
         "name": "San Fernando Wholesale Food Terminal, City of San Fernando, Pampanga",
         "route_direction": "north",
         "purpose": "Inter-regional live hog transfer for North Luzon meat processing contracts.",
         "checkpoint": "Lutucan Checkpoint",
-        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103}
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 4,
     },
     {
         "name": "Pasay City Public Abattoir & Cold Storage, Pasay City, Metro Manila",
         "route_direction": "northwest",
         "purpose": "For slaughter and daily carcass deliveries to Pasay and Parañaque commercial outlets.",
         "checkpoint": "Lutucan Checkpoint",
-        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103}
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 5,
     },
     {
         "name": "Candelaria Livestock Trading Post, Candelaria, Quezon",
         "route_direction": "west",
         "purpose": "Live hog trade and consignment to registered regional swine traders.",
         "checkpoint": "Lutucan Checkpoint",
-        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103}
-    }
+        "checkpoint_coords": {"lat": 13.9654, "long": 121.5103},
+        "weight": 4,
+    },
 ]
 
 
@@ -191,7 +245,7 @@ def ensure_sample_media_file(relative_path: str, file_type: str = "pdf") -> str:
 # ---------------------------------------------------------------------------
 
 @transaction.atomic
-def run(*args, total_applications: int = 160, months: int = 12, clean: bool = False,
+def run(*args, total_applications: int = DEFAULT_APPLICATIONS, months: int = 12, clean: bool = False,
         mode="apply", as_of=None, seed=42):
     _SEED_SAMPLE_FILES.clear()
     import argparse
@@ -202,11 +256,26 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
     parser.add_argument("--replace", action="store_true", default=clean)
     parser.add_argument("--as-of", default=as_of)
     parser.add_argument("--seed", type=int, default=seed)
+    parser.add_argument("--applications", type=int, default=total_applications)
     parser.add_argument("--accounts-only", action="store_true")
-    options = parser.parse_args(["--accounts-only" if arg == "accounts-only" else arg
-                                 for arg in script_arguments(args)])
+    normalized_args = []
+    for arg in script_arguments(args):
+        if arg == "accounts-only":
+            normalized_args.append("--accounts-only")
+        elif arg.startswith("applications="):
+            normalized_args.append(f"--{arg}")
+        else:
+            normalized_args.append(arg)
+    options = parser.parse_args(normalized_args)
     if options.accounts_only and options.replace:
         raise ValueError("accounts-only cannot be combined with replace.")
+    if not options.accounts_only and not (MIN_APPLICATIONS <= options.applications <= MAX_APPLICATIONS):
+        raise ValueError(
+            f"total_applications must be between {MIN_APPLICATIONS} and {MAX_APPLICATIONS} "
+            f"(got {options.applications})."
+        )
+    total_applications = options.applications
+    random.seed(options.seed)
     if options.mode == "apply":
         if not settings.DEBUG and os.environ.get("FARMPASS_SEED_ENABLED", "").lower() != "true":
             raise RuntimeError("Seed script execution is strictly forbidden in production (DEBUG=False).")
@@ -530,35 +599,63 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
     released_outflows = {}  # (period_key, bg_id) -> cumulative RELEASED pigs
 
     now = timezone.now()
-    latest_survey_end = quarter_end(*sorted_survey_periods[-1]) if sorted_survey_periods else now.date()
-    end_date = min(now.date(), latest_survey_end)
+    end_date = now.date()
     start_date = end_date - timedelta(days=months * 30)
-    # Seasonal trading weights (Jan-Dec):
-    # Q1 (Jan-Mar): Lower trading activity (fewer pig shipments)
-    # Q2 (Apr-Jun): Moderate activity (regular trading)
-    # Q3 (Jul-Sep): Variable activity (preparation for year-end demand)
-    # Q4 (Oct-Dec): Highest trading activity (Christmas and New Year)
+    latest_survey_period = sorted_survey_periods[-1] if sorted_survey_periods else None
+
+    def _resolve_stock_period(year, quarter):
+        period = (year, quarter)
+        if period in quarter_stock:
+            return period
+        return latest_survey_period
+
+    # Seasonal trading weights (Jan-Dec)
     seasonal_weights = (
         0.55, 0.60, 0.65,
         0.95, 1.05, 1.00,
         0.85, 1.15, 1.00,
         1.35, 1.50, 1.75,
     )
-    candidate_days = []
-    day_weights = []
+    historical_days = []
+    historical_weights = []
+    prior_30_days = []
+    recent_30_days = []
+    recent_14_days = []
+
     total_days = (end_date - start_date).days + 1
     for day_offset in range(total_days):
         day = start_date + timedelta(days=day_offset)
-        if day.weekday() == 6:
-            continue
-        day_period = (day.year, (day.month - 1) // 3 + 1)
-        if sorted_survey_periods and day_period not in quarter_stock:
-            continue
-        candidate_days.append(day)
-        day_weights.append(seasonal_weights[day.month - 1])
+        days_ago = (end_date - day).days
+        if days_ago <= 13:
+            recent_14_days.append(day)
+        elif days_ago <= 29:
+            recent_30_days.append(day)
+        elif days_ago <= 59:
+            prior_30_days.append(day)
+        else:
+            if day.weekday() == 6:
+                continue
+            historical_days.append(day)
+            historical_weights.append(seasonal_weights[day.month - 1])
+
+    # Allocate operational records so recent 14d, 30d, prior 30d, and full 12m history are all richly populated
+    n_recent_14 = max(16, int(total_applications * 0.14))
+    n_recent_15_30 = max(14, int(total_applications * 0.14))
+    n_prior_30 = max(20, int(total_applications * 0.22))
+    n_historical = max(0, total_applications - n_recent_14 - n_recent_15_30 - n_prior_30)
+
+    sampled_days = []
+    if historical_days and n_historical > 0:
+        sampled_days.extend(random.choices(historical_days, weights=historical_weights, k=n_historical))
+    if prior_30_days:
+        sampled_days.extend(random.choices(prior_30_days, k=n_prior_30))
+    if recent_30_days:
+        sampled_days.extend(random.choices(recent_30_days, k=n_recent_15_30))
+    if recent_14_days:
+        sampled_days.extend(random.choices(recent_14_days, k=n_recent_14))
 
     timestamps = []
-    for day in random.choices(candidate_days, weights=day_weights, k=total_applications):
+    for day in sampled_days:
         hour = random.randint(7, 16)
         minute = random.randint(0, 59)
         second = random.randint(0, 59)
@@ -567,33 +664,50 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
             timezone.get_current_timezone(),
         )
         if app_dt > now:
-            app_dt = now - timedelta(minutes=random.randint(1, 120))
+            app_dt = now - timedelta(minutes=random.randint(15, 240))
         timestamps.append(app_dt)
 
     timestamps.sort()
     latest_ts = timestamps[-1] if timestamps else now
-    recent_cutoff = latest_ts - timedelta(days=14)
+    active_queue_cutoff = now - timedelta(hours=72)
 
-    recent_status_weights = [
-        ('DRAFT', 0.08), ('SUBMITTED', 0.10), ('RESUBMISSION', 0.06),
-        ('OCR_VALIDATED', 0.08), ('MANUAL', 0.08), ('FORWARDED_TO_OPV', 0.10),
-        ('OPV_VALIDATED', 0.08), ('OPV_REJECTED', 0.08), ('PAYMENT_PENDING', 0.12),
-        ('RELEASED', 0.22)
+    active_status_weights = [
+        ('DRAFT', 0.05), ('SUBMITTED', 0.12), ('RESUBMISSION', 0.05),
+        ('OCR_VALIDATED', 0.08), ('MANUAL', 0.07), ('FORWARDED_TO_OPV', 0.14),
+        ('OPV_VALIDATED', 0.10), ('OPV_REJECTED', 0.08), ('PAYMENT_PENDING', 0.12),
+        ('RELEASED', 0.19)
     ]
-    recent_statuses, recent_weights = zip(*recent_status_weights)
+    recent_statuses, recent_weights = zip(*active_status_weights)
 
     guaranteed_demo_statuses = [
         'DRAFT', 'SUBMITTED', 'RESUBMISSION', 'OCR_VALIDATED',
         'MANUAL', 'FORWARDED_TO_OPV', 'OPV_VALIDATED', 'PAYMENT_PENDING',
         'RELEASED', 'OPV_REJECTED'
     ]
+    dest_weights = [d.get("weight", 10) for d in DESTINATION_CATALOG]
+    rej_remarks, rej_weights = zip(*OPV_REJECTION_REMARKS)
+
+    def _sample_opv_turnaround():
+        bucket = random.choices(
+            ("under_2h", "2_to_6h", "6_to_24h", "over_24h"),
+            weights=(0.35, 0.40, 0.18, 0.07),
+            k=1,
+        )[0]
+        if bucket == "under_2h":
+            return timedelta(minutes=random.randint(25, 110))
+        if bucket == "2_to_6h":
+            return timedelta(minutes=random.randint(125, 350))
+        if bucket == "6_to_24h":
+            return timedelta(hours=random.randint(6, 22))
+        return timedelta(hours=random.randint(25, 42))
 
     apps_created = 0
+    rejections_seeded = 0
 
     def _pick_correlated_barangay(year, quarter, exclude_ids=None):
         exclude_ids = exclude_ids or set()
-        period_key = (year, quarter)
-        stock_map = quarter_stock.get(period_key, {})
+        period_key = _resolve_stock_period(year, quarter)
+        stock_map = quarter_stock.get(period_key, {}) if period_key else {}
 
         eligible_bgs = []
         eligible_weights = []
@@ -625,22 +739,24 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
     with transaction.atomic():
         for idx, created_at in enumerate(timestamps):
             farmer = random.choice(farmers)
-            dest_info = random.choice(DESTINATION_CATALOG)
+            dest_info = random.choices(DESTINATION_CATALOG, weights=dest_weights, k=1)[0]
             vehicle_info = random.choice(SAMPLE_VEHICLES)
 
-            is_recent = created_at >= recent_cutoff
+            is_active_window = created_at >= active_queue_cutoff
             last_records_start = total_applications - len(guaranteed_demo_statuses)
 
             if idx >= last_records_start:
                 status = guaranteed_demo_statuses[idx - last_records_start]
-            elif not is_recent:
-                status = 'RELEASED' if random.random() < 0.94 else 'OPV_REJECTED'
+                created_at = now - timedelta(hours=random.randint(2, 48))
+            elif not is_active_window:
+                status = 'RELEASED' if random.random() < 0.88 else 'OPV_REJECTED'
             else:
                 status = random.choices(recent_statuses, weights=recent_weights, k=1)[0]
 
-            raw_transport_date = (created_at + timedelta(days=random.randint(1, 4))).date()
-            created_q_end = quarter_end(created_at.year, (created_at.month - 1) // 3 + 1)
-            transport_date = min(raw_transport_date, created_q_end, end_date)
+            raw_transport_date = (created_at + timedelta(days=random.randint(0, 3))).date()
+            transport_date = min(raw_transport_date, end_date)
+            if status == 'RELEASED' and idx >= last_records_start:
+                transport_date = end_date
             purpose_text = f"{dest_info['purpose']} Transport via {vehicle_info['type']} (Plate: {vehicle_info['plate']})."
 
             # 1. Create PermitApplication
@@ -714,10 +830,10 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                         file=doc_filename
                     )
 
-                # 2. Transport Origins & Breakdown (strictly from barangays with HogSurvey stock in the same quarter)
+                # 2. Transport Origins & Breakdown (strictly from barangays with HogSurvey stock)
                 t_quarter = (transport_date.month - 1) // 3 + 1
-                t_period = (transport_date.year, t_quarter)
-                stock_map = quarter_stock.get(t_period, {})
+                t_period = _resolve_stock_period(transport_date.year, t_quarter)
+                stock_map = quarter_stock.get(t_period, {}) if t_period else {}
 
                 origin_bg = _pick_correlated_barangay(transport_date.year, t_quarter)
                 chosen_bgs = [origin_bg] if origin_bg is not None else []
@@ -871,8 +987,12 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
 
                 # 4. OPV Validation (Quezon Provincial Veterinary Review)
                 opv_eligible = status in ['OPV_VALIDATED', 'OPV_REJECTED', 'PAYMENT_PENDING', 'RELEASED']
+                opv_time = None
+                payment_time = None
                 if opv_eligible:
-                    opv_time = submitted_at + timedelta(hours=random.randint(2, 18))
+                    opv_time = min(submitted_at + _sample_opv_turnaround(), now - timedelta(minutes=5))
+                    if opv_time <= submitted_at:
+                        opv_time = submitted_at + timedelta(minutes=30)
                     opv_staff = random.choice(opv_staffs)
                     opv_status = OPVValidation.Status.REJECTED if status == 'OPV_REJECTED' else OPVValidation.Status.VALIDATED
 
@@ -883,7 +1003,11 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                     else:
                         vhc_file = None
                         pass_file = None
-                        remarks_msg = "Disapproved: Missing updated ASF negative test certificate from source farm within the prescribed 14-day validity."
+                        if opv_time >= now - timedelta(days=30):
+                            remarks_msg = rej_remarks[rejections_seeded % len(rej_remarks)]
+                        else:
+                            remarks_msg = random.choices(rej_remarks, weights=rej_weights, k=1)[0]
+                        rejections_seeded += 1
 
                     opv_val = OPVValidation.objects.create(
                         application=app,
@@ -958,12 +1082,16 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                             valid_until=issued_time.date() + timedelta(days=2)
                         )
 
-                        # Synchronize PermitApplication AIC and issuance fields
+                        # Synchronize PermitApplication AIC, MAO confirmation, and issuance fields
+                        mao_officer = random.choice(agri_officers)
                         app.is_issued = is_paid
                         app.issued_at = issued_time if is_paid else None
                         app.aic_number = aic_number if is_paid else ""
                         app.aic_pdf = aic_pdf_path if is_paid else None
                         app.aic_issued_at = issued_time if is_paid else None
+                        app.mao_confirmed_by = mao_officer
+                        app.mao_confirmed_at = issued_time
+                        app.mao_confirmation_reference = f"MAO-CERT-{issued_time.strftime('%Y%m%d')}-{idx + 100:04d}"
                         app.save()
 
                         AuditTrail.objects.create(
@@ -976,25 +1104,35 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                             when_performed=issued_time
                         )
 
-                        # Payment History
-                        payment_time = issued_time + timedelta(minutes=random.randint(15, 120))
-                        pay_status = PaymentHistory.Status.SUCCESS if is_paid else PaymentHistory.Status.PENDING
-
-                        pay_channel = random.choice(['gcash', 'paymaya', 'card', 'qrph'])
-                        confirming_officer = None
+                        # Payment History (~78% Digital SUCCESS, ~22% OTC CONFIRMED)
+                        payment_time = min(issued_time + timedelta(minutes=random.randint(15, 120)), now - timedelta(minutes=2))
+                        is_otc = is_paid and (random.random() < 0.22)
+                        if not is_paid:
+                            pay_status = PaymentHistory.Status.PENDING
+                            pay_channel = random.choice(['gcash', 'paymaya', 'card', 'qrph'])
+                            confirming_officer = None
+                        elif is_otc:
+                            pay_status = PaymentHistory.Status.CONFIRMED
+                            pay_channel = 'otc'
+                            confirming_officer = mao_officer
+                        else:
+                            pay_status = PaymentHistory.Status.SUCCESS
+                            pay_channel = random.choice(['gcash', 'paymaya', 'card', 'qrph'])
+                            confirming_officer = None
 
                         pay_history = PaymentHistory.objects.create(
                             issued_permit=issued_permit,
                             method=pay_channel,
                             status=pay_status,
                             amount=150,
-                            gateway_payment_id=f"py-{uuid.uuid4().hex[:20]}" if is_paid else "",
-                            gateway_session_id=f"ps-{uuid.uuid4().hex[:20]}" if is_paid else "",
-                            gateway_request_id=f"pr-{uuid.uuid4().hex[:20]}" if is_paid else "",
+                            gateway_payment_id=f"py-{uuid.uuid4().hex[:20]}" if (is_paid and not is_otc) else "",
+                            gateway_session_id=f"ps-{uuid.uuid4().hex[:20]}" if (is_paid and not is_otc) else "",
+                            gateway_request_id=f"pr-{uuid.uuid4().hex[:20]}" if (is_paid and not is_otc) else "",
                             confirmed_by=confirming_officer,
                             confirmed_at=payment_time if is_paid else None,
                             or_number=f"{random.randint(1000000, 9999999)}" if is_paid else ""
                         )
+                        PaymentHistory.objects.filter(pk=pay_history.pk).update(created_at=issued_time)
 
                         if is_paid:
                             AuditTrail.objects.create(
@@ -1024,12 +1162,14 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
 
                             # 6. Checkpoint Verification (Field Inspector Logs)
                             is_past_transport = transport_date <= now.date()
-                            if is_past_transport and random.random() < 0.90:
-                                scan_hour = random.randint(6, 17)
+                            if is_past_transport and random.random() < 0.80:
+                                scan_hour = random.choices(range(24), weights=INSPECTOR_HOUR_WEIGHTS, k=1)[0]
                                 scan_min = random.randint(0, 59)
                                 scan_time = timezone.make_aware(
                                     datetime.datetime.combine(transport_date, datetime.time(scan_hour, scan_min))
                                 )
+                                if scan_time > now:
+                                    scan_time = now - timedelta(minutes=random.randint(5, 90))
 
                                 if "Lutucan" in dest_info['checkpoint']:
                                     inspector = inspectors[0]
@@ -1076,45 +1216,45 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
                                     sent_at=scan_time
                                 )
 
-            # Seeded gateway attempts give the payment timeline failed-attempt entries too.
-            if random.random() < 0.18:
-                attempt_time = issued_time + timedelta(minutes=random.randint(1, 14))
-                AuditTrail.objects.create(
-                    who_performed=farmer,
-                    target_user=farmer,
-                    action_type=AuditTrail.ActionType.UPDATE,
-                    what_performed=(
-                        f"[PAYMENT_GATEWAY_ERROR] - Xendit returned HTTP 401 (account_not_enabled) "
-                        f"while opening checkout for Application #{app.application_id} "
-                        f"(Permit #{permit_number}). Payment not released; farmer retried."
-                    ),
-                    ip_address="127.0.0.1",
-                    user_agent="FarmPass Seed Engine/2.0",
-                    when_performed=attempt_time
-                )
+                        # Seeded gateway attempts give the payment timeline failed-attempt entries too.
+                        if random.random() < 0.18:
+                            attempt_time = issued_time + timedelta(minutes=random.randint(1, 14))
+                            AuditTrail.objects.create(
+                                who_performed=farmer,
+                                target_user=farmer,
+                                action_type=AuditTrail.ActionType.UPDATE,
+                                what_performed=(
+                                    f"[PAYMENT_GATEWAY_ERROR] - Xendit returned HTTP 401 (account_not_enabled) "
+                                    f"while opening checkout for Application #{app.application_id} "
+                                    f"(Permit #{permit_number}). Payment not released; farmer retried."
+                                ),
+                                ip_address="127.0.0.1",
+                                user_agent="FarmPass Seed Engine/2.0",
+                                when_performed=attempt_time
+                            )
 
-            if is_paid and random.random() < 0.5:
-                verify_time = payment_time - timedelta(minutes=random.randint(1, 10))
-                AuditTrail.objects.create(
-                    who_performed=farmer,
-                    target_user=farmer,
-                    action_type=AuditTrail.ActionType.UPDATE,
-                    what_performed=(
-                        f"[PAYMENT_VERIFY_SUCCESS] - Xendit confirmed payment for "
-                        f"Application #{app.application_id} / Permit #{permit_number}."
-                    ),
-                    ip_address="127.0.0.1",
-                    user_agent="FarmPass Seed Engine/2.0",
-                    when_performed=verify_time
-                )
+                        if is_paid and not is_otc and random.random() < 0.5:
+                            verify_time = payment_time - timedelta(minutes=random.randint(1, 10))
+                            AuditTrail.objects.create(
+                                who_performed=farmer,
+                                target_user=farmer,
+                                action_type=AuditTrail.ActionType.UPDATE,
+                                what_performed=(
+                                    f"[PAYMENT_VERIFY_SUCCESS] - Xendit confirmed payment for "
+                                    f"Application #{app.application_id} / Permit #{permit_number}."
+                                ),
+                                ip_address="127.0.0.1",
+                                user_agent="FarmPass Seed Engine/2.0",
+                                when_performed=verify_time
+                            )
 
             # Update auto_now timestamps to match the realistic timeline
             final_updated = created_at
             if submitted_at:
                 final_updated = submitted_at
-                if status in ['OPV_VALIDATED', 'OPV_REJECTED', 'PAYMENT_PENDING', 'RELEASED']:
-                    final_updated = opv_time if 'opv_time' in locals() else submitted_at
-                    if status == 'RELEASED' and 'payment_time' in locals():
+                if status in ['OPV_VALIDATED', 'OPV_REJECTED', 'PAYMENT_PENDING', 'RELEASED'] and opv_time:
+                    final_updated = opv_time
+                    if status == 'RELEASED' and payment_time:
                         final_updated = payment_time
 
             PermitApplication.objects.filter(pk=app.pk).update(
@@ -1125,6 +1265,10 @@ def run(*args, total_applications: int = 160, months: int = 12, clean: bool = Fa
             )
 
             apps_created += 1
+
+    # Clear cached insights and Django cache so dashboards immediately reflect fresh data
+    CachedInsight.objects.all().delete()
+    transaction.on_commit(cache.clear)
 
     # The completion marker commits with the entire seed, never after a partial failure.
     AuditTrail.objects.create(
