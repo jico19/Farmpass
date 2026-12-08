@@ -141,6 +141,12 @@ def test_generate_permit_pdf_short_text(test_setup):
     assert issued_permit.permit_pdf
     content = issued_permit.permit_pdf.read()
     assert content.startswith(b"%PDF-")
+    text = pdf_text(content)
+    assert "LIVESTOCK TRANSPORT PERMIT" in text
+    assert "CLEARED FOR MOVEMENT" in text
+    assert "Manggalang 1" in text
+    assert "Not on file" in text
+    assert "TEN" in text and "HEADS ONLY" in text
 
 
 @pytest.mark.django_db
@@ -203,6 +209,12 @@ def test_generate_permit_pdf_long_text_does_not_break(test_setup):
     assert issued_permit.permit_pdf
     content = issued_permit.permit_pdf.read()
     assert content.startswith(b"%PDF-")
+    text = pdf_text(content)
+    assert "LIVESTOCK TRANSPORT PERMIT" in text
+    assert "CLEARED FOR MOVEMENT" in text
+    assert "Manggalang 1" in text
+    assert "Not on file" in text
+    assert "TWENTY-EIGHT" in text and "HEADS ONLY" in text
     assert len(content) > 5000
 
 

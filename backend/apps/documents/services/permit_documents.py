@@ -15,7 +15,15 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Table, TableStyle, Paragraph, Image as RLImage
+from reportlab.platypus import (
+    Image as RLImage,
+    KeepTogether,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 from reportlab.lib.styles import ParagraphStyle
 
 from apps.documents.pdf_builder import (
@@ -88,14 +96,528 @@ def format_heads_in_words(n):
     return " ".join(parts).strip()
 
 
+def render_permit_pdf_buffer(ctx):
+    """
+    Render a redesigned Modern Official Security Pass Livestock Transport Permit
+    as a ReportLab Platypus PDF BytesIO buffer.
+    """
+    PRIMARY_GREEN = colors.HexColor("#166534")
+    DARK_GREEN = colors.HexColor("#14532d")
+    MINT_TINT = colors.HexColor("#f0fdf4")
+    MINT_TEXT = colors.HexColor("#dcfce7")
+    SLATE_900 = colors.HexColor("#0f172a")
+    SLATE_700 = colors.HexColor("#334155")
+    SLATE_500 = colors.HexColor("#64748b")
+    SLATE_300 = colors.HexColor("#cbd5e1")
+    SLATE_200 = colors.HexColor("#e2e8f0")
+    SLATE_100 = colors.HexColor("#f1f5f9")
+    SLATE_50 = colors.HexColor("#f8fafc")
+    TABLE_HDR_BG = colors.HexColor("#1e293b")
+    WATERMARK_COLOR = colors.HexColor("#f1f5f9")
+
+    CONTENT_W = A4[0] - 2.8 * cm  # 18.2 cm inside 1.4 cm left/right margins
+    generated_ts = ctx.get("generated_ts") or timezone.localtime().strftime("%Y-%m-%d %I:%M:%S %p")
+
+    def _draw_permit_chrome(canv, doc):
+        canv.saveState()
+        w, h = A4
+
+        # Subtle diagonal security watermark behind content
+        canv.saveState()
+        canv.translate(w / 2, h / 2)
+        canv.rotate(34)
+        canv.setFont("Helvetica-Bold", 34)
+        canv.setFillColor(WATERMARK_COLOR)
+        canv.drawCentredString(0, 12, "OFFICIAL TRANSPORT PASS")
+        canv.setFont("Helvetica-Bold", 18)
+        canv.drawCentredString(0, -16, "MUNICIPALITY OF SARIAYA • MAO")
+        canv.restoreState()
+
+        # Outer forest-green frame + inner hairline frame
+        canv.setStrokeColor(PRIMARY_GREEN)
+        canv.setLineWidth(1.25)
+        canv.rect(0.9 * cm, 0.9 * cm, w - 1.8 * cm, h - 1.8 * cm, fill=False, stroke=True)
+
+        canv.setStrokeColor(SLATE_300)
+        canv.setLineWidth(0.45)
+        canv.rect(1.06 * cm, 1.06 * cm, w - 2.12 * cm, h - 2.12 * cm, fill=False, stroke=True)
+
+        # Micro-footer
+        canv.setStrokeColor(SLATE_200)
+        canv.setLineWidth(0.5)
+        canv.line(1.4 * cm, 1.42 * cm, w - 1.4 * cm, 1.42 * cm)
+
+        canv.setFont("Helvetica", 6.5)
+        canv.setFillColor(SLATE_500)
+        canv.drawString(
+            1.4 * cm,
+            1.18 * cm,
+            f"FarmPass Electronic Livestock Clearance System • Municipality of Sariaya • Generated {generated_ts}",
+        )
+        canv.drawRightString(
+            w - 1.4 * cm,
+            1.18 * cm,
+            "Computer-generated clearance. Any alteration, tampering, or erasure voids this permit.",
+        )
+        canv.restoreState()
+
+    def _esc(val):
+        return html.escape("" if val is None else str(val))
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=1.4 * cm,
+        rightMargin=1.4 * cm,
+        topMargin=1.3 * cm,
+        bottomMargin=1.65 * cm,
+        title=f"Livestock Transport Permit {ctx['permit_number']}",
+        author="Office of the Municipal Agriculturist — Sariaya, Quezon",
+    )
+
+    # Typography styles
+    st_inst_sub = ParagraphStyle("PInstSub", fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=SLATE_500, alignment=1)
+    st_inst_main = ParagraphStyle("PInstMain", fontName="Helvetica-Bold", fontSize=9.5, leading=11.5, textColor=SLATE_900, alignment=1)
+    st_inst_office = ParagraphStyle("PInstOff", fontName="Helvetica-Bold", fontSize=10.5, leading=12.5, textColor=PRIMARY_GREEN, alignment=1)
+
+    st_banner_title = ParagraphStyle("PBannerTitle", fontName="Helvetica-Bold", fontSize=13.5, leading=16, textColor=colors.white)
+    st_banner_sub = ParagraphStyle("PBannerSub", fontName="Helvetica", fontSize=7, leading=9, textColor=MINT_TEXT)
+    st_status_badge = ParagraphStyle("PStatusBadge", fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, textColor=colors.white, alignment=1)
+
+    st_ref_lbl = ParagraphStyle("PRefLbl", fontName="Helvetica-Bold", fontSize=6.5, leading=8, textColor=SLATE_500, alignment=1)
+    st_ref_num = ParagraphStyle("PRefNum", fontName="Courier-Bold", fontSize=11.5, leading=13.5, textColor=PRIMARY_GREEN, alignment=1)
+    st_ref_dark = ParagraphStyle("PRefDark", fontName="Helvetica-Bold", fontSize=9.5, leading=11.5, textColor=SLATE_900, alignment=1)
+    st_ref_green = ParagraphStyle("PRefGreen", fontName="Helvetica-Bold", fontSize=9.5, leading=11.5, textColor=PRIMARY_GREEN, alignment=1)
+
+    st_sec_hdr = ParagraphStyle("PSecHdr", fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, textColor=PRIMARY_GREEN)
+    st_field_lbl = ParagraphStyle("PFieldLbl", fontName="Helvetica-Bold", fontSize=6.5, leading=8, textColor=SLATE_500)
+    st_field_val = ParagraphStyle("PFieldVal", fontName="Helvetica-Bold", fontSize=8.5, leading=10.5, textColor=SLATE_900, wordWrap="CJK")
+    st_field_norm = ParagraphStyle("PFieldNorm", fontName="Helvetica", fontSize=8.2, leading=10.2, textColor=SLATE_900, wordWrap="CJK")
+
+    st_tbl_hdr_l = ParagraphStyle("PTblHdrL", fontName="Helvetica-Bold", fontSize=7, leading=9, textColor=colors.white, alignment=0)
+    st_tbl_hdr_r = ParagraphStyle("PTblHdrR", fontName="Helvetica-Bold", fontSize=7, leading=9, textColor=colors.white, alignment=2)
+    st_tbl_cell_l = ParagraphStyle("PTblCellL", fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=SLATE_900, alignment=0)
+    st_tbl_cell_r = ParagraphStyle("PTblCellR", fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=SLATE_900, alignment=2)
+    st_tbl_tot_l = ParagraphStyle("PTblTotL", fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, textColor=SLATE_900, alignment=0)
+    st_tbl_tot_r = ParagraphStyle("PTblTotR", fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, textColor=PRIMARY_GREEN, alignment=2)
+    st_words = ParagraphStyle("PWords", fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, textColor=SLATE_700)
+
+    st_qr_title = ParagraphStyle("PQRTitle", fontName="Helvetica-Bold", fontSize=8.5, leading=10.5, textColor=SLATE_900)
+    st_qr_body = ParagraphStyle("PQRBody", fontName="Helvetica", fontSize=7.2, leading=9.5, textColor=SLATE_500)
+    st_qr_token = ParagraphStyle("PQRToken", fontName="Courier-Bold", fontSize=7.8, leading=9.8, textColor=PRIMARY_GREEN)
+
+    st_attest = ParagraphStyle("PAttest", fontName="Helvetica-Oblique", fontSize=7.3, leading=9.5, textColor=SLATE_700, alignment=1)
+    st_sig_meta_hdr = ParagraphStyle("PSigMetaH", fontName="Helvetica-Bold", fontSize=7.2, leading=9.5, textColor=SLATE_700)
+    st_sig_meta = ParagraphStyle("PSigMeta", fontName="Helvetica", fontSize=7, leading=9.5, textColor=SLATE_500)
+    st_sig_name = ParagraphStyle("PSigName", fontName="Helvetica-Bold", fontSize=9.5, leading=11.5, textColor=SLATE_900, alignment=1)
+    st_sig_role = ParagraphStyle("PSigRole", fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=SLATE_500, alignment=1)
+
+    story = []
+
+    # 1. Institutional Masthead
+    logo_sz = 1.55 * cm
+    left_logo = RLImage(OFFICIAL_LOGO, width=logo_sz, height=logo_sz) if os.path.exists(OFFICIAL_LOGO) else ""
+    right_logo = RLImage(AGRI_LOGO, width=logo_sz, height=logo_sz) if os.path.exists(AGRI_LOGO) else ""
+    masthead = Table(
+        [
+            [
+                left_logo,
+                [
+                    Paragraph("Republic of the Philippines • Province of Quezon", st_inst_sub),
+                    Paragraph("MUNICIPALITY OF SARIAYA", st_inst_main),
+                    Paragraph("OFFICE OF THE MUNICIPAL AGRICULTURIST", st_inst_office),
+                ],
+                right_logo,
+            ]
+        ],
+        colWidths=[2.0 * cm, CONTENT_W - 4.0 * cm, 2.0 * cm],
+    )
+    masthead.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    story.append(masthead)
+
+    # 2. Forest-Green Security Identity Banner
+    badge_tbl = Table(
+        [[Paragraph("CLEARED FOR MOVEMENT", st_status_badge)]],
+        colWidths=[4.2 * cm],
+    )
+    badge_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), DARK_GREEN),
+                ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#86efac")),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    banner = Table(
+        [
+            [
+                [
+                    Paragraph("LIVESTOCK TRANSPORT PERMIT", st_banner_title),
+                    Paragraph("OFFICIAL LIVESTOCK MOVEMENT CLEARANCE &amp; MANIFEST", st_banner_sub),
+                ],
+                badge_tbl,
+            ]
+        ],
+        colWidths=[CONTENT_W - 4.6 * cm, 4.6 * cm],
+    )
+    banner.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), PRIMARY_GREEN),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+                ("TOPPADDING", (0, 0), (-1, -1), 7),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+                ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+            ]
+        )
+    )
+    story.append(banner)
+
+    # 3. 3-Column Identity Strip (Permit #, Date Issued, Valid Until)
+    id_strip = Table(
+        [
+            [
+                [Paragraph("PERMIT NUMBER", st_ref_lbl), Paragraph(_esc(ctx["permit_number"]), st_ref_num)],
+                [Paragraph("DATE ISSUED", st_ref_lbl), Paragraph(_esc(ctx["date_issued_str"]), st_ref_dark)],
+                [Paragraph("VALID UNTIL", st_ref_lbl), Paragraph(_esc(ctx["valid_until_str"]), st_ref_green)],
+            ]
+        ],
+        colWidths=[CONTENT_W * 0.36, CONTENT_W * 0.32, CONTENT_W * 0.32],
+    )
+    id_strip.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), SLATE_50),
+                ("BOX", (0, 0), (-1, -1), 0.6, SLATE_300),
+                ("LINEBEFORE", (1, 0), (2, 0), 0.5, SLATE_200),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    story.append(id_strip)
+    story.append(Spacer(1, 7))
+
+    # 4. Section I: Permittee, Route & Carrier Specifications
+    carrier_str = (
+        f"Plate: {_esc(ctx['plate_number'])}  |  Reg #: {_esc(ctx['carrier_reg'])}"
+        if ctx["plate_number"] != "Not on file" or ctx["carrier_reg"] != "Not on file"
+        else "Not on file"
+    )
+    route_tbl = Table(
+        [
+            [Paragraph("I. PERMITTEE, ROUTE &amp; CARRIER SPECIFICATIONS", st_sec_hdr), ""],
+            [
+                [Paragraph("REGISTERED PERMITTEE (FARMER)", st_field_lbl), Paragraph(_esc(ctx["farmer_name"]), st_field_val)],
+                [Paragraph("SYSTEM APPLICATION ID", st_field_lbl), Paragraph(_esc(ctx["application_id"]), st_field_val)],
+            ],
+            [
+                [Paragraph("FINAL DESTINATION ADDRESS", st_field_lbl), Paragraph(_esc(ctx["destination"]), st_field_norm)],
+                [Paragraph("SCHEDULED TRANSPORT DATE", st_field_lbl), Paragraph(_esc(ctx["transport_date_str"]), st_field_val)],
+            ],
+            [
+                [Paragraph("AUTHORIZED PURPOSE", st_field_lbl), Paragraph(_esc(ctx["purpose"]), st_field_norm)],
+                [Paragraph("TRANSPORT CARRIER / VEHICLE", st_field_lbl), Paragraph(carrier_str, st_field_norm)],
+            ],
+        ],
+        colWidths=[CONTENT_W * 0.54, CONTENT_W * 0.46],
+    )
+    route_tbl.setStyle(
+        TableStyle(
+            [
+                ("SPAN", (0, 0), (1, 0)),
+                ("BACKGROUND", (0, 0), (1, 0), MINT_TINT),
+                ("LINEBEFORE", (0, 0), (0, 0), 2.5, PRIMARY_GREEN),
+                ("BOX", (0, 0), (-1, -1), 0.5, SLATE_300),
+                ("INNERGRID", (0, 1), (-1, -1), 0.4, SLATE_200),
+                ("LINEBELOW", (0, 0), (1, 0), 0.5, SLATE_200),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ]
+        )
+    )
+    story.append(route_tbl)
+    story.append(Spacer(1, 7))
+
+    # 5. Section II: Per-Origin Livestock Consignment Manifest Table
+    manifest_hdr_bar = Table(
+        [[Paragraph("II. LIVESTOCK CONSIGNMENT MANIFEST (BY ORIGIN BARANGAY)", st_sec_hdr)]],
+        colWidths=[CONTENT_W],
+    )
+    manifest_hdr_bar.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), MINT_TINT),
+                ("LINEBEFORE", (0, 0), (0, 0), 2.5, PRIMARY_GREEN),
+                ("BOX", (0, 0), (-1, -1), 0.5, SLATE_300),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ]
+        )
+    )
+    story.append(manifest_hdr_bar)
+
+    m_cols = [
+        CONTENT_W * 0.30,
+        CONTENT_W * 0.10,
+        CONTENT_W * 0.10,
+        CONTENT_W * 0.10,
+        CONTENT_W * 0.10,
+        CONTENT_W * 0.10,
+        CONTENT_W * 0.09,
+        CONTENT_W * 0.11,
+    ]
+    manifest_matrix = [
+        [
+            Paragraph("Origin Barangay", st_tbl_hdr_l),
+            Paragraph("Fattener", st_tbl_hdr_r),
+            Paragraph("Grower", st_tbl_hdr_r),
+            Paragraph("Starter", st_tbl_hdr_r),
+            Paragraph("Inahin", st_tbl_hdr_r),
+            Paragraph("Barako", st_tbl_hdr_r),
+            Paragraph("Bulaw", st_tbl_hdr_r),
+            Paragraph("Subtotal", st_tbl_hdr_r),
+        ]
+    ]
+    for row in ctx["origin_rows"]:
+        manifest_matrix.append(
+            [
+                Paragraph(_esc(row["barangay"]), st_tbl_cell_l),
+                Paragraph(f"{row['fattener']:,}", st_tbl_cell_r),
+                Paragraph(f"{row['grower']:,}", st_tbl_cell_r),
+                Paragraph(f"{row['starter']:,}", st_tbl_cell_r),
+                Paragraph(f"{row['inahin']:,}", st_tbl_cell_r),
+                Paragraph(f"{row['barako']:,}", st_tbl_cell_r),
+                Paragraph(f"{row['bulaw']:,}", st_tbl_cell_r),
+                Paragraph(f"<b>{row['total']:,}</b>", st_tbl_cell_r),
+            ]
+        )
+    tot = ctx["totals"]
+    manifest_matrix.append(
+        [
+            Paragraph(f"GRAND TOTAL ({len(ctx['origin_rows'])} Origin{'s' if len(ctx['origin_rows']) != 1 else ''})", st_tbl_tot_l),
+            Paragraph(f"{tot['fattener']:,}", st_tbl_tot_l if False else st_tbl_tot_r),
+            Paragraph(f"{tot['grower']:,}", st_tbl_tot_r),
+            Paragraph(f"{tot['starter']:,}", st_tbl_tot_r),
+            Paragraph(f"{tot['inahin']:,}", st_tbl_tot_r),
+            Paragraph(f"{tot['barako']:,}", st_tbl_tot_r),
+            Paragraph(f"{tot['bulaw']:,}", st_tbl_tot_r),
+            Paragraph(f"{tot['total']:,} HEADS", st_tbl_tot_r),
+        ]
+    )
+
+    manifest_tbl = Table(manifest_matrix, colWidths=m_cols, repeatRows=1)
+    manifest_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), TABLE_HDR_BG),
+                ("BACKGROUND", (0, -1), (-1, -1), SLATE_100),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, SLATE_50]),
+                ("BOX", (0, 0), (-1, -1), 0.5, SLATE_300),
+                ("LINEBELOW", (0, 0), (-1, 0), 1.0, PRIMARY_GREEN),
+                ("LINEBELOW", (0, 1), (-1, -2), 0.35, SLATE_200),
+                ("LINEABOVE", (0, -1), (-1, -1), 0.9, SLATE_700),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
+    story.append(manifest_tbl)
+
+    words_bar = Table(
+        [[Paragraph(f"TOTAL IN WORDS: &nbsp;<font color='#166534'>{_esc(ctx['in_words_str'])}</font>", st_words)]],
+        colWidths=[CONTENT_W],
+    )
+    words_bar.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), SLATE_50),
+                ("BOX", (0, 0), (-1, -1), 0.5, SLATE_300),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ]
+        )
+    )
+    story.append(words_bar)
+    story.append(Spacer(1, 7))
+
+    # 6. Section III: Linked Regulatory Clearances Strip
+    ref_strip = Table(
+        [
+            [Paragraph("III. LINKED REGULATORY CLEARANCES &amp; PAYMENT REFERENCE", st_sec_hdr), "", ""],
+            [
+                [Paragraph("ANIMAL INSPECTION CERT (AIC #)", st_field_lbl), Paragraph(_esc(ctx["aic_number"]), st_field_val)],
+                [Paragraph("MAO ASF-FREE CERTIFICATE #", st_field_lbl), Paragraph(_esc(ctx["mao_cert_number"]), st_field_val)],
+                [Paragraph("PAYMENT / OFFICIAL RECEIPT", st_field_lbl), Paragraph(_esc(ctx["payment_ref"]), st_field_val)],
+            ],
+        ],
+        colWidths=[CONTENT_W * 0.30, CONTENT_W * 0.38, CONTENT_W * 0.32],
+    )
+    ref_strip.setStyle(
+        TableStyle(
+            [
+                ("SPAN", (0, 0), (2, 0)),
+                ("BACKGROUND", (0, 0), (2, 0), MINT_TINT),
+                ("LINEBEFORE", (0, 0), (0, 0), 2.5, PRIMARY_GREEN),
+                ("BACKGROUND", (0, 1), (-1, 1), SLATE_50),
+                ("BOX", (0, 0), (-1, -1), 0.5, SLATE_300),
+                ("INNERGRID", (0, 1), (-1, 1), 0.4, SLATE_200),
+                ("LINEBELOW", (0, 0), (2, 0), 0.5, SLATE_200),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ]
+        )
+    )
+    story.append(ref_strip)
+    story.append(Spacer(1, 7))
+
+    # 7. Section IV: Digital Security & Checkpoint QR Verification Dock
+    qr = qrcode.QRCode(version=1, box_size=10, border=1)
+    qr.add_data(ctx["qr_url"])
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    qr_buf = BytesIO()
+    qr_img.save(qr_buf, format="PNG")
+    qr_buf.seek(0)
+    qr_rl_img = RLImage(qr_buf, width=3.1 * cm, height=3.1 * cm)
+
+    qr_dock = Table(
+        [
+            [Paragraph("IV. DIGITAL SECURITY &amp; CHECKPOINT QR VERIFICATION", st_sec_hdr), ""],
+            [
+                qr_rl_img,
+                [
+                    Paragraph("SECURE FIELD INSPECTION QR VERIFICATION", st_qr_title),
+                    Spacer(1, 2),
+                    Paragraph(
+                        "This permit is registered in the FarmPass municipal livestock transport tracking registry. "
+                        "Authorized Checkpoint Officers, Police, and Abattoir Inspectors must scan this QR code using "
+                        "the FarmPass Inspector App to authenticate live validity and manifest details.",
+                        st_qr_body,
+                    ),
+                    Spacer(1, 4),
+                    Paragraph(f"<b>VERIFICATION TOKEN:</b> {_esc(ctx['qr_token'])}", st_qr_token),
+                ],
+            ],
+        ],
+        colWidths=[3.7 * cm, CONTENT_W - 3.7 * cm],
+    )
+    qr_dock.setStyle(
+        TableStyle(
+            [
+                ("SPAN", (0, 0), (1, 0)),
+                ("BACKGROUND", (0, 0), (1, 0), MINT_TINT),
+                ("LINEBEFORE", (0, 0), (0, 0), 2.5, PRIMARY_GREEN),
+                ("BACKGROUND", (0, 1), (-1, 1), SLATE_50),
+                ("BOX", (0, 0), (-1, -1), 0.5, SLATE_300),
+                ("LINEBEFORE", (1, 1), (1, 1), 0.5, SLATE_200),
+                ("LINEBELOW", (0, 0), (1, 0), 0.5, SLATE_200),
+                ("ALIGN", (0, 1), (0, 1), "CENTER"),
+                ("VALIGN", (0, 1), (-1, 1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ]
+        )
+    )
+    story.append(KeepTogether([qr_dock, Spacer(1, 7)]))
+
+    # 8. Section V: Official Attestation & Signatory Block
+    attest_p = Paragraph(
+        "This certifies that the livestock movement specified herein has complied with municipal animal welfare guidelines, "
+        "veterinary quarantine health clearances, and local transport ordinances of the Municipality of Sariaya, Province of Quezon.",
+        st_attest,
+    )
+    sig_line = Table([[""]], colWidths=[7.6 * cm], rowHeights=[1])
+    sig_line.setStyle(
+        TableStyle(
+            [
+                ("LINEABOVE", (0, 0), (-1, -1), 0.8, SLATE_900),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+            ]
+        )
+    )
+    sig_block = Table(
+        [
+            [
+                [
+                    Paragraph("OFFICIAL MUNICIPAL CLEARANCE", st_sig_meta_hdr),
+                    Paragraph(f"Electronic Authorization Ref: #{int(ctx['application_pk']):05d}", st_sig_meta),
+                    Paragraph(f"Certified Issued: {_esc(ctx['date_issued_str'])}", st_sig_meta),
+                    Paragraph("Valid strictly within stated validity window.", st_sig_meta),
+                ],
+                [
+                    Spacer(1, 16),
+                    sig_line,
+                    Spacer(1, 3),
+                    Paragraph(_esc(ctx["oic_name"].upper()), st_sig_name),
+                    Paragraph(_esc(ctx["oic_title"]), st_sig_role),
+                    Paragraph("Office of the Municipal Agriculturist — Sariaya, Quezon", st_sig_role),
+                ],
+            ]
+        ],
+        colWidths=[CONTENT_W * 0.48, CONTENT_W * 0.52],
+    )
+    sig_block.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+                ("ALIGN", (1, 0), (1, 0), "CENTER"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+            ]
+        )
+    )
+    story.append(KeepTogether([attest_p, Spacer(1, 5), sig_block]))
+
+    doc.build(story, onFirstPage=_draw_permit_chrome, onLaterPages=_draw_permit_chrome)
+    buffer.seek(0)
+    return buffer
+
+
 @task()
 def generate_permit_pdf(permit_application_id, current_attempt=1):
     """
-    Background task to generate an official executive Livestock Transport Permit.
-    Uses formal Republic of the Philippines / Municipality of Sariaya letterhead,
-    dual municipal seals, official double border, dynamic auto-wrapping tables
-    for long destinations/origins/purposes, high-resolution QR verification,
-    and official Municipal Agriculturist attestation.
+    Background task to generate the redesigned Modern Official Security Pass
+    Livestock Transport Permit PDF.
     """
     try:
         with transaction.atomic():
@@ -105,35 +627,65 @@ def generate_permit_pdf(permit_application_id, current_attempt=1):
                 .get(pk=permit_application_id)
             )
             issued_permit = application.issued_permit
-
-            # Origins and swine aggregations
             origins = list(application.origins.all())
-            total_pigs = sum(o.number_of_pigs for o in origins)
-            origin_barangays = ", ".join(o.barangay.name for o in origins)
 
-            # Categorized breakdown
-            inahin_total = sum(o.inahin for o in origins)
-            barako_total = sum(o.barako for o in origins)
-            fattener_total = sum(o.fattener for o in origins)
-            grower_total = sum(o.grower for o in origins)
-            bulaw_total = sum(o.bulaw for o in origins)
-            starter_total = sum(o.starter for o in origins)
+            origin_rows = []
+            totals = {
+                "fattener": 0,
+                "grower": 0,
+                "starter": 0,
+                "inahin": 0,
+                "barako": 0,
+                "bulaw": 0,
+                "total": 0,
+            }
+            for o in origins:
+                row = {
+                    "barangay": o.barangay.name,
+                    "fattener": o.fattener or 0,
+                    "grower": o.grower or 0,
+                    "starter": o.starter or 0,
+                    "inahin": o.inahin or 0,
+                    "barako": o.barako or 0,
+                    "bulaw": o.bulaw or 0,
+                    "total": o.number_of_pigs or 0,
+                }
+                origin_rows.append(row)
+                for key in totals:
+                    totals[key] += row[key]
 
-            breakdown_parts = []
-            if inahin_total > 0:
-                breakdown_parts.append(f"Sow (Inahin): {inahin_total}")
-            if barako_total > 0:
-                breakdown_parts.append(f"Boar (Barako): {barako_total}")
-            if fattener_total > 0:
-                breakdown_parts.append(f"Fattener: {fattener_total}")
-            if grower_total > 0:
-                breakdown_parts.append(f"Grower: {grower_total}")
-            if bulaw_total > 0:
-                breakdown_parts.append(f"Bulaw: {bulaw_total}")
-            if starter_total > 0:
-                breakdown_parts.append(f"Starter: {starter_total}")
+            # Carrier details from OCR-extracted transport_carrier_reg if present
+            transport_carrier_doc = SubmittedDocument.objects.filter(
+                origin__application=application,
+                document_type="transport_carrier_reg",
+            ).first()
+            carrier_data = {}
+            if transport_carrier_doc and hasattr(transport_carrier_doc, "ocr"):
+                ocr = transport_carrier_doc.ocr
+                carrier_data = {**(ocr.extracted_field or {}), **(ocr.overridden_fields or {})}
 
-            breakdown_str = " | ".join(breakdown_parts) if breakdown_parts else f"Live Swine (Commercial Hogs): {total_pigs}"
+            plate_number = carrier_data.get("plate_no") or "Not on file"
+            carrier_reg = (
+                carrier_data.get("license_number")
+                or carrier_data.get("registration_number")
+                or "Not on file"
+            )
+
+            # Linked regulatory clearances & payment reference
+            aic_number = issued_permit.aic_number or application.aic_number or "Not yet issued"
+            mao_cert_number = (
+                issued_permit.mao_certificate_number
+                or application.mao_certificate_number
+                or "Not yet issued"
+            )
+            payment_history = getattr(issued_permit, "payment_history", None)
+            or_num = payment_history.or_number if payment_history and payment_history.or_number else ""
+            if issued_permit.is_paid and or_num:
+                payment_ref = f"PAID (OR #{or_num})"
+            elif issued_permit.is_paid:
+                payment_ref = "PAID"
+            else:
+                payment_ref = "PENDING PAYMENT"
 
             # Signatory config — resolved per application/document type
             from apps.permits.services.signatory import resolve_signatory
@@ -144,7 +696,6 @@ def generate_permit_pdf(permit_application_id, current_attempt=1):
             farmer_name = (
                 application.farmer.get_full_name() or application.farmer.username
             ).upper()
-
             date_issued_str = (
                 issued_permit.date_issued.strftime("%B %d, %Y")
                 if issued_permit.date_issued
@@ -160,374 +711,34 @@ def generate_permit_pdf(permit_application_id, current_attempt=1):
                 if application.transport_date
                 else "N/A"
             )
-            in_words_str = f"{format_heads_in_words(total_pigs)} HEADS ONLY"
+            in_words_str = f"{format_heads_in_words(totals['total'])} ({totals['total']:,}) HEADS ONLY"
 
-            buffer = BytesIO()
-            p = canvas.Canvas(buffer, pagesize=A4)
-            width, height = A4
-
-            PRIMARY_GREEN = PDF_GREEN
-            TEXT_MAIN = PDF_TEXT_MAIN
-            TEXT_MUTED = PDF_TEXT_MUTED
-            BORDER_COLOR = PDF_BORDER_COLOR
-            ACCENT_BG = PDF_ACCENT_BG
-
-            # 1. Page Background & Double Formal Certificate Border
-            p.setFillColor(colors.white)
-            p.rect(0, 0, width, height, fill=True, stroke=False)
-
-            # Outer frame (green)
-            p.setStrokeColor(PRIMARY_GREEN)
-            p.setLineWidth(1.5)
-            p.rect(1.0 * cm, 1.0 * cm, width - 2.0 * cm, height - 2.0 * cm, fill=False, stroke=True)
-
-            # Inner hairline frame
-            p.setStrokeColor(BORDER_COLOR)
-            p.setLineWidth(0.5)
-            p.rect(1.18 * cm, 1.18 * cm, width - 2.36 * cm, height - 2.36 * cm, fill=False, stroke=True)
-
-            # 2. Letterhead Logos & Typography
-            logo_size = 2.0 * cm
-            if os.path.exists(OFFICIAL_LOGO):
-                p.drawImage(
-                    OFFICIAL_LOGO,
-                    1.6 * cm,
-                    height - 3.5 * cm,
-                    width=logo_size,
-                    height=logo_size,
-                    mask="auto",
-                )
-
-            if os.path.exists(AGRI_LOGO):
-                p.drawImage(
-                    AGRI_LOGO,
-                    width - 1.6 * cm - logo_size,
-                    height - 3.5 * cm,
-                    width=logo_size,
-                    height=logo_size,
-                    mask="auto",
-                )
-
-            p.setFillColor(TEXT_MUTED)
-            p.setFont("Helvetica", 8.5)
-            p.drawCentredString(width / 2, height - 1.6 * cm, "Republic of the Philippines")
-            p.drawCentredString(width / 2, height - 2.0 * cm, "Province of Quezon")
-            p.setFont("Helvetica-Bold", 10.5)
-            p.setFillColor(TEXT_MAIN)
-            p.drawCentredString(width / 2, height - 2.45 * cm, "MUNICIPALITY OF SARIAYA")
-            p.setFont("Helvetica-Bold", 11.5)
-            p.setFillColor(PRIMARY_GREEN)
-            p.drawCentredString(width / 2, height - 2.95 * cm, "OFFICE OF THE MUNICIPAL AGRICULTURIST")
-
-            # Green decorative separator line
-            p.setStrokeColor(PRIMARY_GREEN)
-            p.setLineWidth(1.5)
-            p.line(1.5 * cm, height - 3.35 * cm, width - 1.5 * cm, height - 3.35 * cm)
-
-            # 3. Document Title
-            p.setFillColor(TEXT_MAIN)
-            p.setFont("Helvetica-Bold", 16)
-            p.drawCentredString(width / 2, height - 4.0 * cm, "LIVESTOCK TRANSPORT PERMIT")
-            p.setFont("Helvetica-Bold", 7.5)
-            p.setFillColor(TEXT_MUTED)
-            p.drawCentredString(width / 2, height - 4.45 * cm, "OFFICIAL LIVESTOCK MOVEMENT CLEARANCE & MANIFEST")
-
-            # 4. Top Reference Banner Table (Permit #, Date Issued, Valid Until)
-            ref_label_style = ParagraphStyle(
-                'RefLabel',
-                fontName='Helvetica-Bold',
-                fontSize=7,
-                leading=8,
-                textColor=TEXT_MUTED,
-                alignment=1,
-            )
-            ref_val_style = ParagraphStyle(
-                'RefVal',
-                fontName='Helvetica-Bold',
-                fontSize=11,
-                leading=13,
-                textColor=PRIMARY_GREEN,
-                alignment=1,
-            )
-            ref_val_dark = ParagraphStyle(
-                'RefValDark',
-                fontName='Helvetica-Bold',
-                fontSize=10,
-                leading=12,
-                textColor=TEXT_MAIN,
-                alignment=1,
+            buffer = render_permit_pdf_buffer(
+                {
+                    "permit_number": issued_permit.permit_number,
+                    "application_id": application.application_id,
+                    "application_pk": application.pk,
+                    "farmer_name": farmer_name,
+                    "destination": application.destination or "N/A",
+                    "transport_date_str": transport_date_str,
+                    "purpose": application.purpose or "Livestock Trade / Transport",
+                    "date_issued_str": date_issued_str,
+                    "valid_until_str": valid_until_str,
+                    "plate_number": plate_number,
+                    "carrier_reg": carrier_reg,
+                    "origin_rows": origin_rows,
+                    "totals": totals,
+                    "in_words_str": in_words_str,
+                    "aic_number": aic_number,
+                    "mao_cert_number": mao_cert_number,
+                    "payment_ref": payment_ref,
+                    "qr_url": f"{settings.FRONTEND_URL}/inspector/verify/{issued_permit.qr_token}",
+                    "qr_token": str(issued_permit.qr_token),
+                    "oic_name": oic_name,
+                    "oic_title": oic_title,
+                }
             )
 
-            ref_table_data = [
-                [
-                    Paragraph("PERMIT NUMBER", ref_label_style),
-                    Paragraph("DATE ISSUED", ref_label_style),
-                    Paragraph("VALID UNTIL", ref_label_style),
-                ],
-                [
-                    Paragraph(html.escape(issued_permit.permit_number), ref_val_style),
-                    Paragraph(html.escape(date_issued_str), ref_val_dark),
-                    Paragraph(html.escape(valid_until_str), ref_val_style),
-                ]
-            ]
-            ref_table = Table(ref_table_data, colWidths=[6.0 * cm, 6.0 * cm, 6.0 * cm])
-            ref_table.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, -1), ACCENT_BG),
-                ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-                ('TOPPADDING', (0, 0), (-1, -1), 3),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-                ('LEFTPADDING', (0, 0), (-1, -1), 6),
-                ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ]))
-
-            current_y = height - 4.7 * cm
-            rw, rh = ref_table.wrapOn(p, 18.0 * cm, 3 * cm)
-            current_y -= rh
-            ref_table.drawOn(p, 1.5 * cm, current_y)
-
-            current_y -= 0.35 * cm
-
-            # Style definitions for data tables
-            val_style = ParagraphStyle(
-                'PermitValBold',
-                fontName='Helvetica-Bold',
-                fontSize=8.5,
-                leading=10.5,
-                textColor=TEXT_MAIN,
-                wordWrap='CJK',
-            )
-            val_style_norm = ParagraphStyle(
-                'PermitValNorm',
-                fontName='Helvetica',
-                fontSize=8.5,
-                leading=10.5,
-                textColor=TEXT_MAIN,
-                wordWrap='CJK',
-            )
-            section_hdr_style = ParagraphStyle(
-                'PermitSecHdr',
-                fontName='Helvetica-Bold',
-                fontSize=7.5,
-                leading=9,
-                textColor=PRIMARY_GREEN,
-            )
-
-            # 5. Section I: Permittee & Route Specifications (Dynamic Auto-wrapping)
-            p_data_1 = [
-                [
-                    Paragraph("<b>I. PERMITTEE & TRANSPORT ROUTE</b>", section_hdr_style),
-                    "",
-                ],
-                [
-                    Paragraph(f"<font color='#57534e'><b>REGISTERED PERMITTEE (FARMER):</b></font><br/>{html.escape(farmer_name)}", val_style),
-                    Paragraph(f"<font color='#57534e'><b>SYSTEM APPLICATION ID:</b></font><br/>{html.escape(application.application_id)}", val_style),
-                ],
-                [
-                    Paragraph(f"<font color='#57534e'><b>POINT(S) OF ORIGIN (SARIAYA BARANGAY):</b></font><br/>{html.escape(origin_barangays)}", val_style_norm),
-                    Paragraph(f"<font color='#57534e'><b>FINAL DESTINATION ADDRESS:</b></font><br/>{html.escape(application.destination or 'N/A')}", val_style_norm),
-                ],
-                [
-                    Paragraph(f"<font color='#57534e'><b>SCHEDULED TRANSPORT DATE:</b></font><br/>{html.escape(transport_date_str)}", val_style),
-                    Paragraph(f"<font color='#57534e'><b>AUTHORIZED PURPOSE:</b></font><br/>{html.escape(application.purpose or 'LIVESTOCK TRADE/TRANSPORT')}", val_style_norm),
-                ],
-            ]
-            t_route = Table(p_data_1, colWidths=[9.0 * cm, 9.0 * cm])
-            t_route.setStyle(TableStyle([
-                ('SPAN', (0, 0), (1, 0)),
-                ('BACKGROUND', (0, 0), (1, 0), colors.HexColor("#f0fdf4")),
-                ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-                ('TOPPADDING', (0, 0), (-1, -1), 3),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-                ('LEFTPADDING', (0, 0), (-1, -1), 6),
-                ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ]))
-            tw1, th1 = t_route.wrapOn(p, 18.0 * cm, 8 * cm)
-            current_y -= th1
-            t_route.drawOn(p, 1.5 * cm, current_y)
-
-            current_y -= 0.35 * cm
-
-            # 6. Section II: Consignment Breakdown Table
-            p_data_2 = [
-                [
-                    Paragraph("<b>II. LIVESTOCK CONSIGNMENT & CLASSIFICATION</b>", section_hdr_style),
-                    "",
-                ],
-                [
-                    Paragraph(f"<font color='#57534e'><b>TOTAL SWINE HEADCOUNT:</b></font><br/><font color='#166534'><b>{total_pigs} HEADS</b></font>", val_style),
-                    Paragraph(f"<font color='#57534e'><b>HEADCOUNT IN WORDS:</b></font><br/>{html.escape(in_words_str)}", val_style),
-                ],
-                [
-                    Paragraph(f"<font color='#57534e'><b>CLASSIFIED BREAKDOWN:</b></font><br/>{html.escape(breakdown_str)}", val_style_norm),
-                    Paragraph(f"<font color='#57534e'><b>REGULATORY STATUS:</b></font><br/><font color='#166534'><b>OFFICIALLY CLEARED FOR MOVEMENT</b></font>", val_style),
-                ],
-            ]
-            t_consignment = Table(p_data_2, colWidths=[9.0 * cm, 9.0 * cm])
-            t_consignment.setStyle(TableStyle([
-                ('SPAN', (0, 0), (1, 0)),
-                ('BACKGROUND', (0, 0), (1, 0), colors.HexColor("#f0fdf4")),
-                ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-                ('TOPPADDING', (0, 0), (-1, -1), 3),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-                ('LEFTPADDING', (0, 0), (-1, -1), 6),
-                ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ]))
-            tw2, th2 = t_consignment.wrapOn(p, 18.0 * cm, 6 * cm)
-            current_y -= th2
-            t_consignment.drawOn(p, 1.5 * cm, current_y)
-
-            current_y -= 0.35 * cm
-
-            # 7. Section III: Digital Security & Field Verification (QR Code)
-            qr_url = f"{settings.FRONTEND_URL}/inspector/verify/{issued_permit.qr_token}"
-            qr = qrcode.QRCode(version=1, box_size=10, border=1)
-            qr.add_data(qr_url)
-            qr.make(fit=True)
-            qr_img = qr.make_image(fill_color="black", back_color="white")
-            qr_buffer = BytesIO()
-            qr_img.save(qr_buffer, format="PNG")
-            qr_buffer.seek(0)
-
-            qr_rl_img = RLImage(qr_buffer, width=3.8 * cm, height=3.8 * cm)
-
-            qr_notice_style = ParagraphStyle(
-                'QRNotice',
-                fontName='Helvetica',
-                fontSize=7.5,
-                leading=10,
-                textColor=TEXT_MUTED,
-            )
-            qr_title_style = ParagraphStyle(
-                'QRTitle',
-                fontName='Helvetica-Bold',
-                fontSize=9,
-                leading=11,
-                textColor=TEXT_MAIN,
-            )
-            token_style = ParagraphStyle(
-                'TokenStyle',
-                fontName='Courier-Bold',
-                fontSize=8,
-                leading=10,
-                textColor=PRIMARY_GREEN,
-            )
-
-            qr_card_data = [
-                [
-                    Paragraph("<b>III. DIGITAL SECURITY & FIELD VERIFICATION</b>", section_hdr_style),
-                    "",
-                ],
-                [
-                    qr_rl_img,
-                    [
-                        Paragraph("<b>SECURE FIELD INSPECTION QR VERIFICATION</b>", qr_title_style),
-                        Paragraph(
-                            "This permit is registered with the FarmPass municipal livestock transport tracking system; its token is verified against that registry.",
-                            qr_notice_style
-                        ),
-                        Paragraph(
-                            "Authorized Checkpoint Officers, Police, and Abattoir Inspectors must scan this QR code using the official FarmPass Inspector App to authenticate active status in real-time.",
-                            qr_notice_style
-                        ),
-                        Paragraph(
-                            f"<b>VERIFICATION TOKEN:</b> {html.escape(str(issued_permit.qr_token))}",
-                            token_style
-                        ),
-                    ]
-                ]
-            ]
-
-            t_qr = Table(qr_card_data, colWidths=[4.2 * cm, 13.8 * cm])
-            t_qr.setStyle(TableStyle([
-                ('SPAN', (0, 0), (1, 0)),
-                ('BACKGROUND', (0, 0), (1, 0), colors.HexColor("#f0fdf4")),
-                ('BACKGROUND', (0, 1), (-1, -1), ACCENT_BG),
-                ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-                ('ALIGN', (0, 1), (0, 1), 'CENTER'),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('TOPPADDING', (0, 0), (-1, -1), 3),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-                ('LEFTPADDING', (0, 0), (-1, -1), 6),
-                ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-            ]))
-            tw3, th3 = t_qr.wrapOn(p, 18.0 * cm, 6 * cm)
-            current_y -= th3
-            t_qr.drawOn(p, 1.5 * cm, current_y)
-
-            current_y -= 0.35 * cm
-
-            # 8. Section IV: Official Certification & Signatory Block
-            attest_style = ParagraphStyle(
-                'AttestStyle',
-                fontName='Helvetica-Oblique',
-                fontSize=7.5,
-                leading=9.5,
-                textColor=TEXT_MAIN,
-                alignment=1,
-            )
-            attest_text = (
-                "This certifies that the livestock movement specified herein has complied with municipal animal welfare guidelines, "
-                "veterinary quarantine health clearances, and local transport ordinances of the Municipality of Sariaya, Province of Quezon."
-            )
-            p_attest = Paragraph(attest_text, attest_style)
-            aw, ah = p_attest.wrapOn(p, 18.0 * cm, 2 * cm)
-            current_y -= ah
-            p_attest.drawOn(p, 1.5 * cm, current_y)
-
-            current_y -= 0.3 * cm
-
-            # Signatory Line
-            sig_box_width = 8.5 * cm
-            sig_x = width - 1.5 * cm - sig_box_width
-            sig_y = current_y
-
-            p.setStrokeColor(TEXT_MAIN)
-            p.setLineWidth(0.8)
-            p.line(sig_x, sig_y - 0.9 * cm, sig_x + sig_box_width, sig_y - 0.9 * cm)
-
-            p.setFont("Helvetica-Bold", 10)
-            p.setFillColor(TEXT_MAIN)
-            p.drawCentredString(sig_x + (sig_box_width / 2), sig_y - 1.3 * cm, oic_name.upper())
-
-            p.setFont("Helvetica", 8)
-            p.setFillColor(TEXT_MUTED)
-            p.drawCentredString(sig_x + (sig_box_width / 2), sig_y - 1.7 * cm, oic_title)
-            p.drawCentredString(sig_x + (sig_box_width / 2), sig_y - 2.05 * cm, "Office of the Municipal Agriculturist — Sariaya, Quezon")
-
-            # Left side: Issuance timestamp note
-            p.setFont("Helvetica-Bold", 7.5)
-            p.setFillColor(TEXT_MUTED)
-            p.drawString(1.5 * cm, sig_y - 0.8 * cm, "OFFICIAL MUNICIPAL CLEARANCE")
-            p.setFont("Helvetica", 7)
-            p.drawString(1.5 * cm, sig_y - 1.2 * cm, f"Electronic Authorization Ref: #{application.pk:05d}")
-            p.drawString(1.5 * cm, sig_y - 1.55 * cm, f"Certified Issued: {date_issued_str}")
-            p.drawString(1.5 * cm, sig_y - 1.9 * cm, "Valid for transport within stated validity window.")
-
-            # 9. Micro-Footer
-            p.setStrokeColor(BORDER_COLOR)
-            p.setLineWidth(0.5)
-            p.line(1.5 * cm, 1.35 * cm, width - 1.5 * cm, 1.35 * cm)
-
-            p.setFont("Helvetica", 6.5)
-            p.setFillColor(TEXT_MUTED)
-            p.drawString(
-                1.5 * cm,
-                1.15 * cm,
-                f"FarmPass Electronic Livestock Clearance System • Municipality of Sariaya • Generated {timezone.localtime().strftime('%Y-%m-%d %I:%M:%S %p')}"
-            )
-            p.drawRightString(
-                width - 1.5 * cm,
-                1.15 * cm,
-                "Computer-generated clearance. Any alteration, tampering, or erasure voids this permit."
-            )
-
-            p.showPage()
-            p.save()
-
-            buffer.seek(0)
             filename = f"PERMIT_{issued_permit.permit_number}.pdf"
 
             application.is_issued = True
