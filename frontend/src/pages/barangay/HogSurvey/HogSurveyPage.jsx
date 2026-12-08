@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Plus, UploadCloud, Users, ChevronDown, Table2 } from 'lucide-react';
 import ConfirmationModal from '../../../components/ui/ConfirmationModal';
 import useAuthStore from '../../../store/authStore';
-import { parseValidationError, downloadBlob, getTodayPHDate } from '../../../lib/utils';
+import { parseValidationError, downloadBlob, getTodayPHDate, formatDate } from '../../../lib/utils';
 import BatchSurveyEncoder from './BatchSurveyEncoder';
 import SurveyListTable from './SurveyListTable';
 import SurveyFormModal from './SurveyFormModal';
@@ -23,8 +23,17 @@ const HogSurveyPage = () => {
 
     // Filter state for the survey list
     const [filterFarmer, setFilterFarmer]     = useState('');
+    const [debouncedFilterFarmer, setDebouncedFilterFarmer] = useState('');
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo]     = useState('');
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedFilterFarmer(filterFarmer.trim());
+            setOffset(0);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [filterFarmer]);
 
     // Farmer roster panel state
     const [rosterOpen, setRosterOpen] = useState(false);
@@ -60,14 +69,14 @@ const HogSurveyPage = () => {
 
     // Query for all hog surveys in their assigned barangay
     const { data, isLoading, isFetching, isError, refetch } = useQuery({
-        queryKey: ['barangay-hog-surveys', limit, offset, filterFarmer, filterDateFrom, filterDateTo],
+        queryKey: ['barangay-hog-surveys', limit, offset, debouncedFilterFarmer, filterDateFrom, filterDateTo],
         queryFn: async () => {
             const res = await api.get('/hog-survey/', {
                 params: {
                     limit, offset,
-                    ...(filterFarmer   && { farmer_name: filterFarmer }),
-                    ...(filterDateFrom && { date_from: filterDateFrom }),
-                    ...(filterDateTo   && { date_to: filterDateTo }),
+                    ...(debouncedFilterFarmer && { farmer_name: debouncedFilterFarmer }),
+                    ...(filterDateFrom        && { date_from: filterDateFrom }),
+                    ...(filterDateTo          && { date_to: filterDateTo }),
                 }
             });
             return res.data;
@@ -265,7 +274,7 @@ const HogSurveyPage = () => {
         {
             header: 'Last Survey',
             accessor: 'last_survey_date',
-            render: (f) => <span className="font-mono text-stone-600">{f.last_survey_date || '—'}</span>,
+            render: (f) => <span className="text-stone-600">{formatDate(f.last_survey_date)}</span>,
         },
         {
             header: 'Records',
@@ -532,7 +541,7 @@ const HogSurveyPage = () => {
                 onClose={() => setConfirmDeleteSurvey(null)}
                 onYes={executeDelete}
                 title="Delete Survey Record?"
-                message={confirmDeleteSurvey ? `Are you sure you want to permanently delete the hog survey${confirmDeleteSurvey.farmer_name ? ` for ${confirmDeleteSurvey.farmer_name}` : ''} dated ${confirmDeleteSurvey.survey_date}? This action cannot be undone.` : ""}
+                message={confirmDeleteSurvey ? `Are you sure you want to permanently delete the hog survey${confirmDeleteSurvey.farmer_name ? ` for ${confirmDeleteSurvey.farmer_name}` : ''} dated ${formatDate(confirmDeleteSurvey.survey_date)}? This action cannot be undone.` : ""}
                 yesText="Permanently Delete"
                 yesVariant="danger"
                 type="danger"

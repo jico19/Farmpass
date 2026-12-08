@@ -1,16 +1,17 @@
 import LoadingLayout from '../../../components/ui/LoadingLayout';
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { 
     FileSignature, 
     Eye, 
-    Search, 
     LayoutDashboard
 } from "lucide-react";
 import { useApplication } from '../../../hooks/useApplications';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { useNavigate } from "react-router-dom";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import DateFormatter from "../../../components/ui/DateFormatter";
 import DataTable from "../../../components/ui/DataTable";
+import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 
 /**
  * OPV Application Management Dashboard
@@ -21,19 +22,7 @@ const OpvApplicationDashboard = () => {
     const [limit] = useState(10);
     const [offset, setOffset] = useState(0);
     const [searchInput, setSearchInput] = useState("");
-    const [searchQuery, setSearchQuery] = useState("");
-
-    // Debounce search query changes
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            setSearchQuery(searchInput);
-            setOffset(0);
-        }, 350);
-
-        return () => {
-            clearTimeout(handler);
-        };
-    }, [searchInput]);
+    const searchQuery = useDebouncedValue(searchInput.trim(), 350);
     
     // We fetch only applications relevant to OPV. 
     // The backend ViewSet handles the role-based filtering.
@@ -124,22 +113,25 @@ const OpvApplicationDashboard = () => {
             </div>
 
             {/* Search Toolbar */}
-            <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-                <div className="relative w-full sm:w-80">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
-                    <input
-                        type="text"
-                        aria-label="Search OPV permit applications"
-                        placeholder="Search ID, Farmer name..."
+            <SearchFilterBar>
+                <SearchFilterBar.Row>
+                    <SearchFilterBar.Search
                         value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        className="w-full pl-10 pr-10 py-2 border border-stone-200 text-xs font-semibold bg-white focus:outline-none focus:border-green-700 rounded-lg shadow-2xs placeholder:text-stone-400 transition-colors"
+                        onChange={(val) => {
+                            setSearchInput(val);
+                            setOffset(0);
+                        }}
+                        isLoading={isFetching}
+                        ariaLabel="Search OPV permit applications"
+                        placeholder="Search ID, Farmer name..."
                     />
-                    {isFetching && (
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-500"></span>
-                    )}
-                </div>
-            </div>
+                    <SearchFilterBar.Controls>
+                        <SearchFilterBar.Meta>
+                            Showing <span className="font-bold text-stone-800">{applications.length}</span> of <span className="font-bold text-stone-800">{count}</span> Applications
+                        </SearchFilterBar.Meta>
+                    </SearchFilterBar.Controls>
+                </SearchFilterBar.Row>
+            </SearchFilterBar>
 
             {/* Registry Table Section */}
             <DataTable

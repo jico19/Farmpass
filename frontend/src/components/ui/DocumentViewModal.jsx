@@ -13,7 +13,7 @@ import {
     Download 
 } from 'lucide-react';
 import { useDocument } from '../../hooks/useApplications';
-import { getAuthenticatedMediaUrl, isPdfFile } from '../../lib/utils';
+import { formatDate, getAuthenticatedMediaUrl, isPdfFile } from '../../lib/utils';
 import { useWheelZoom } from '../../hooks/useWheelZoom';
 import { useSpacePan } from '../../hooks/useSpacePan';
 import PdfDocumentViewer from './PdfDocumentViewer';
@@ -105,7 +105,7 @@ const DocumentViewModal = ({ doc_id, onClose }) => {
                             </span>
                             <span className="text-stone-300" aria-hidden="true">•</span>
                             <span className="text-[10px] font-medium text-stone-600">
-                                Added on {isLoading ? <Skeleton width="10ch" /> : (doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : 'N/A')}
+                                Added on {isLoading ? <Skeleton width="10ch" /> : formatDate(doc.uploaded_at, { fallback: 'N/A' })}
                             </span>
                         </div>
                     </div>

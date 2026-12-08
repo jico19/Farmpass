@@ -7,32 +7,18 @@
  *   showTime — boolean, if true, includes the time (HH:MM AM/PM)
  *   fallback — text to show if date is null/undefined
  */
-import { PH_TIMEZONE } from '../../lib/utils';
+import { formatDate, parseDateValue } from '../../lib/utils';
 
 const DateFormatter = ({ date, showTime = false, fallback = '—' }) => {
-    if (!date) return <span className="text-stone-400">{fallback}</span>
-
-    const d = new Date(date);
-    
-    // Check if valid date
-    if (isNaN(d.getTime())) return <span className="text-stone-400">{fallback}</span>
-
-    const options = {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        timeZone: PH_TIMEZONE,
-    };
-
-    if (showTime) {
-        options.hour = 'numeric';
-        options.minute = '2-digit';
-        options.hour12 = true;
-        
-        return <span className="font-medium">{d.toLocaleString('en-PH', options)}</span>
+    if (!date || !parseDateValue(date)) {
+        return <span className="text-stone-400">{fallback}</span>;
     }
 
-    return <span className="font-medium">{d.toLocaleDateString('en-PH', options)}</span>
-}
+    return (
+        <span className="font-medium">
+            {formatDate(date, { includeTime: showTime, fallback })}
+        </span>
+    );
+};
 
 export default DateFormatter;

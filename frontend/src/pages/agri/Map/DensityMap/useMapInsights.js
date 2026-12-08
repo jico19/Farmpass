@@ -1,5 +1,6 @@
 import { computeGrowthTier, computeSpatialDensityTier } from "./mapTiers";
 import { getPolygonAreaKm2 } from "./mapBounds";
+import { formatDate } from "../../../../lib/utils";
 
 const PERIOD_LABELS = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
 
@@ -99,7 +100,7 @@ const useMapInsights = ({
         ? Math.round((totalPigs / observedAreaKm2) * 10) / 10
         : null;
 
-    const date = survey[0]?.census_date;
+    const date = survey[0]?.census_date ? formatDate(survey[0].census_date, { fallback: null }) : null;
     const coverage = survey[0]?.coverage;
     const isSpatialLayer = activeMapLayer === 'spatial_density';
     const insight = selectedBarangay

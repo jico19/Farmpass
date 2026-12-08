@@ -1,19 +1,22 @@
 import LoadingLayout from '../../../components/ui/LoadingLayout';
 import { useNavigate } from "react-router-dom";
-import { Eye, Inbox, AlertCircle, Clock, CheckCircle, Search, Filter } from "lucide-react";
+import { Eye, Inbox, AlertCircle, Clock, CheckCircle, Filter } from "lucide-react";
 import DateFormatter from "../../../components/ui/DateFormatter";
 import ActionGroup from '../../../components/ui/ActionButton';
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { useApplication, useApplicationSummary } from '../../../hooks/useApplications';
-import { useState, useEffect } from "react";
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { useState } from "react";
 import DataTable from "../../../components/ui/DataTable";
 import KPICard, { KPIGrid } from "../../../components/ui/KPICard";
+import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 
 const STATUS_FILTER_OPTIONS = [
     { value: 'ALL', label: 'All Permit Statuses' },
     { value: 'NEEDS_REVIEW', label: 'Needs Action (MAO)' },
     { value: 'SUBMITTED', label: 'Submitted (New)' },
     { value: 'MANUAL', label: 'Needs Manual Review' },
+    { value: 'RESUBMISSION', label: 'Returned for Resubmission' },
     { value: 'OPV_REVIEW', label: 'At Health Office (OPV)' },
     { value: 'FORWARDED_TO_OPV', label: 'Forwarded to OPV' },
     { value: 'OPV_APPROVED', label: 'OPV Validated' },
@@ -32,19 +35,7 @@ const ApplicationDashboard = () => {
     const [limit] = useState(10);
     const [offset, setOffset] = useState(0);
     const [searchInput, setSearchInput] = useState("");
-    const [searchQuery, setSearchQuery] = useState("");
-
-    // Debounce search query changes
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            setSearchQuery(searchInput);
-            setOffset(0);
-        }, 350);
-
-        return () => {
-            clearTimeout(handler);
-        };
-    }, [searchInput]);
+    const searchQuery = useDebouncedValue(searchInput.trim(), 350);
 
     const [activeFilter, setActiveFilter] = useState('ALL');
 
@@ -216,63 +207,37 @@ const ApplicationDashboard = () => {
             </KPIGrid>
 
             {/* Search & Permit Status Filter Bar */}
-            <div className="flex flex-col sm:flex-row gap-4 items-center justify-between pb-2">
-                <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-                    {/* Search Input */}
-                    <div className="relative w-full sm:w-72">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
-                        <input
-                            type="text"
-                            aria-label="Search permit applications"
-                            placeholder="Search ID, Farmer name..."
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            className="w-full pl-10 pr-10 py-2 border border-stone-200 text-xs font-semibold bg-white focus:outline-none focus:border-green-700 rounded-lg shadow-2xs placeholder:text-stone-400 transition-colors"
-                        />
-                        {isFetching && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-500"></span>
-                        )}
-                    </div>
-
-                    {/* Permit Status Filter Dropdown */}
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <Filter size={15} className="text-stone-500 shrink-0 hidden sm:block" />
-                        <select
-                            aria-label="Filter by permit status"
+            <SearchFilterBar>
+                <SearchFilterBar.Row>
+                    <SearchFilterBar.Search
+                        value={searchInput}
+                        onChange={(val) => {
+                            setSearchInput(val);
+                            setOffset(0);
+                        }}
+                        isLoading={isFetching}
+                        ariaLabel="Search permit applications"
+                        placeholder="Search ID, Farmer name..."
+                    />
+                    <SearchFilterBar.Controls>
+                        <SearchFilterBar.Select
+                            icon={Filter}
+                            ariaLabel="Filter by permit status"
                             value={activeFilter}
-                            onChange={(e) => {
-                                setActiveFilter(e.target.value);
-                                setOffset(0);
-                            }}
-                            className="w-full sm:w-auto py-2 px-3 border border-stone-200 text-xs font-bold bg-white text-stone-800 focus:outline-none focus:border-green-700 rounded-lg shadow-2xs cursor-pointer"
-                        >
-                            {STATUS_FILTER_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-
-                {activeFilter !== 'ALL' && (
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-stone-600 uppercase">
-                            Filtered by:{' '}
-                            <span className="text-green-800 font-black">
-                                {STATUS_FILTER_OPTIONS.find((o) => o.value === activeFilter)?.label || activeFilter.replace(/_/g, ' ')}
-                            </span>
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => handleFilterChange('ALL')}
-                            className="text-[10px] font-black uppercase text-red-700 hover:text-red-800 bg-red-50 border border-red-200 px-2.5 py-1 rounded-lg cursor-pointer"
-                        >
-                            Reset Filter
-                        </button>
-                    </div>
-                )}
-            </div>
+                            onChange={handleFilterChange}
+                            options={STATUS_FILTER_OPTIONS}
+                        />
+                        {(searchInput !== '' || activeFilter !== 'ALL') && (
+                            <SearchFilterBar.Reset
+                                onClick={() => {
+                                    setSearchInput('');
+                                    handleFilterChange('ALL');
+                                }}
+                            />
+                        )}
+                    </SearchFilterBar.Controls>
+                </SearchFilterBar.Row>
+            </SearchFilterBar>
 
             {/* 3. Table Container */}
             <DataTable

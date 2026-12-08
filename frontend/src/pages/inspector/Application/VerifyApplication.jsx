@@ -21,6 +21,7 @@ import {
 import { api } from "../../../lib/api";
 import { toast } from "sonner";
 import DateFormatter from "../../../components/ui/DateFormatter";
+import { formatDate } from "../../../lib/utils";
 import { useInspectorLogs } from '../../../hooks/useInspectorLogs';
 import FileViewerModal from '../../../components/ui/FileViewerModal';
 import RemarksSelector from '../../../components/ui/RemarksSelector';
@@ -484,7 +485,7 @@ const VerifyApplication = () => {
                                     {doc.document_type_display}
                                 </p>
                                 <span className="text-[10px] text-stone-400 font-mono block">
-                                    {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : 'Attached File'}
+                                    {formatDate(doc.uploaded_at, { fallback: 'Attached File' })}
                                 </span>
                             </div>
                             <button

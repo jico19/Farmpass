@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import useAuthStore from '../../../store/authStore';
 import FileViewerModal from '../../../components/ui/FileViewerModal';
+import { formatDate } from '../../../lib/utils';
 
 const DetailRow = ({ label, value }) => (
     <div className="flex flex-col sm:flex-row justify-between py-3 border-b border-stone-200 last:border-0 gap-1 sm:gap-4">
@@ -202,7 +203,7 @@ const ReviewApplication = ({
                 </div>
 
                 <DetailRow label="Where are the pigs going? (Destination)" value={formData.destination} />
-                <DetailRow label="When will you travel? (Date)" value={formData.transport_date} />
+                <DetailRow label="When will you travel? (Date)" value={formatDate(formData.transport_date)} />
                 <DetailRow label="Why are you transporting? (Purpose)" value={displayPurpose} />
             </div>
 

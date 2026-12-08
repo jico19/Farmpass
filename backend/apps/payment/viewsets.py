@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.http import FileResponse
 from django.utils import timezone
 from . import models, serializers, services, xendit
+from .filters import PaymentFilter
 from apps.permits import models as Permits
 
 from apps.api.base import BaseModelViewSet
@@ -24,6 +25,7 @@ def _can_manage_payment(user, application):
 
 class PaymentViewSet(BaseModelViewSet):
     queryset = models.PaymentHistory.objects.all()
+    filterset_class = PaymentFilter
 
     def get_queryset(self):
         user = self.request.user
@@ -38,55 +40,6 @@ class PaymentViewSet(BaseModelViewSet):
             qs = qs.filter(issued_permit__application__farmer=user)
         elif user.role not in ('Agri', 'Admin'):
             return models.PaymentHistory.objects.none()
-
-        from django.db.models import Q
-
-        # Status filter (supports comma-separated values like SUCCESS,CONFIRMED)
-        status_param = self.request.query_params.get('status')
-        if status_param and status_param != 'ALL':
-            statuses = [s.strip() for s in status_param.split(',') if s.strip()]
-            if len(statuses) == 1:
-                qs = qs.filter(status__iexact=statuses[0])
-            elif statuses:
-                status_q = Q()
-                for s in statuses:
-                    status_q |= Q(status__iexact=s)
-                qs = qs.filter(status_q)
-
-        # Method filter (supports comma-separated values like ONLINE,qrph,gcash,card,paymaya)
-        method_param = self.request.query_params.get('method')
-        if method_param and method_param != 'ALL':
-            methods = [m.strip() for m in method_param.split(',') if m.strip()]
-            if len(methods) == 1:
-                qs = qs.filter(method__iexact=methods[0])
-            elif methods:
-                method_q = Q()
-                for m in methods:
-                    method_q |= Q(method__iexact=m)
-                qs = qs.filter(method_q)
-
-        # Search filter
-        search_param = self.request.query_params.get('search')
-        if search_param:
-            clean_search = search_param.strip().replace('#TRX-', '').replace('TRX-', '')
-            id_filter = Q(id=int(clean_search)) if clean_search.isdigit() else Q()
-            qs = qs.filter(
-                Q(or_number__icontains=search_param) |
-                Q(issued_permit__permit_number__icontains=search_param) |
-                Q(issued_permit__application__farmer__first_name__icontains=search_param) |
-                Q(issued_permit__application__farmer__last_name__icontains=search_param) |
-                Q(issued_permit__application__farmer__username__icontains=search_param) |
-                Q(gateway_session_id__icontains=search_param) |
-                Q(gateway_request_id__icontains=search_param) |
-                Q(gateway_payment_id__icontains=search_param) |
-                id_filter
-            )
-
-        # Date range filter
-        start_date = self.request.query_params.get('start_date')
-        end_date = self.request.query_params.get('end_date')
-        if start_date and end_date:
-            qs = qs.filter(created_at__date__range=[start_date, end_date])
 
         return qs
 

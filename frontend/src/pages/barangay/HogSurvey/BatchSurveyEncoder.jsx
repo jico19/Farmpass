@@ -3,6 +3,7 @@ import { Table, X, Plus, Check, Trash2, RotateCcw } from 'lucide-react';
 import { api } from '../../../lib/api';
 import { PIG_CATEGORIES } from './useBatchSurvey';
 import ConfirmationModal from '../../../components/ui/ConfirmationModal';
+import { formatDate } from '../../../lib/utils';
 
 const getRowTotal = (row) =>
     PIG_CATEGORIES.reduce((acc, cat) => acc + (parseInt(row[cat], 10) || 0), 0);
@@ -544,7 +545,7 @@ const BatchSurveyEncoder = ({
                                                                 {s.is_active ? 'Active' : 'Inactive'}
                                                             </span>
                                                         </span>
-                                                        <span className="text-stone-400 text-[10px]">{s.contact_number} · Last: {s.last_survey_date}</span>
+                                                        <span className="text-stone-400 text-[10px]">{s.contact_number} · Last: {formatDate(s.last_survey_date)}</span>
                                                     </button>
                                                 ))}
                                             </div>

@@ -1,15 +1,14 @@
 import LoadingLayout from '../../../components/ui/LoadingLayout';
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApplication, useApplicationSummary } from '../../../hooks/useApplications';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import {
     Plus,
     MapPin, Inbox, FileText, CheckCircle, AlertCircle,
     HandCoins,
     Eye,
     Download,
-    Search,
-    X,
     Filter,
     Calendar
 } from "lucide-react";
@@ -17,6 +16,7 @@ import DateFormatter from "../../../components/ui/DateFormatter";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import KPICard from "../../../components/ui/KPICard";
 import DataTable from "../../../components/ui/DataTable";
+import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 
 /**
  * Farmer Application List Dashboard
@@ -27,20 +27,8 @@ const FarmerApplicationDashboard = () => {
     const [limit] = useState(10);
     const [offset, setOffset] = useState(0);
     const [searchInput, setSearchInput] = useState("");
-    const [searchQuery, setSearchQuery] = useState("");
+    const searchQuery = useDebouncedValue(searchInput.trim(), 350);
     const [statusFilter, setStatusFilter] = useState("");
-
-    // Debounce search query changes
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            setSearchQuery(searchInput);
-            setOffset(0);
-        }, 350);
-
-        return () => {
-            clearTimeout(handler);
-        };
-    }, [searchInput]);
 
 
     const isActiveOnly = statusFilter === 'ACTIVE_READY';
@@ -334,64 +322,52 @@ const FarmerApplicationDashboard = () => {
                 </div>
             </div>
 
-            {/* 3. Main Content Area */}
-            <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xs">
-
-                {/* 3.1 Unified Toolbar */}
-                <div className="p-3 sm:p-4 bg-stone-50 border-b border-stone-200 flex flex-col sm:flex-row gap-3 justify-between items-center w-full">
-                    <div className="relative w-full sm:w-80">
-                        <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" size={16} />
-                        <input
-                            type="text"
-                            aria-label="Search permit requests"
-                            placeholder="Search Permit ID..."
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            className="w-full pl-10 pr-10 py-2 border border-stone-200 text-xs font-semibold bg-white focus:outline-none focus:border-green-700 rounded-lg placeholder:text-stone-400 transition-colors"
+            {/* 3. Search & Filter Toolbar */}
+            <SearchFilterBar>
+                <SearchFilterBar.Row>
+                    <SearchFilterBar.Search
+                        value={searchInput}
+                        onChange={(val) => {
+                            setSearchInput(val);
+                            setOffset(0);
+                        }}
+                        isLoading={isFetching}
+                        ariaLabel="Search permit requests"
+                        placeholder="Search Permit ID..."
+                    />
+                    <SearchFilterBar.Controls>
+                        <SearchFilterBar.Select
+                            icon={Filter}
+                            ariaLabel="Filter by permit status"
+                            value={statusFilter}
+                            onChange={handleStatusFilterChange}
+                            className="flex-1 sm:flex-none"
+                            options={[
+                                { value: "", label: "All Permits" },
+                                { value: "PAYMENT_PENDING,RESUBMISSION,OPV_REJECTED", label: "Waiting for You" },
+                                { value: "DRAFT", label: "Draft (Unsent)" },
+                                { value: "SUBMITTED", label: "Sent (Received)" },
+                                { value: "RESUBMISSION", label: "Needs Corrections" },
+                                { value: "OCR_VALIDATED", label: "Checking Documents" },
+                                { value: "MANUAL", label: "Under Office Review" },
+                                { value: "FORWARDED_TO_OPV", label: "Under Vet Review" },
+                                { value: "OPV_VALIDATED", label: "Approved by Vet" },
+                                { value: "OPV_REJECTED", label: "Not Approved by Vet" },
+                                { value: "PAYMENT_PENDING", label: "Awaiting Payment" },
+                                { value: "ACTIVE_READY", label: "Ready Permits (Active)" },
+                                { value: "RELEASED", label: "All Released" },
+                                { value: "CANCELLED", label: "Cancelled Requests" },
+                            ]}
                         />
-                        {isFetching && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-500"></span>
+                        {(searchInput !== "" || statusFilter !== "") && (
+                            <SearchFilterBar.Reset onClick={clearFilters} />
                         )}
-                    </div>
+                    </SearchFilterBar.Controls>
+                </SearchFilterBar.Row>
+            </SearchFilterBar>
 
-                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                        <div className="flex items-center gap-2 px-3 py-2 bg-white border border-stone-200 rounded-lg flex-1 sm:flex-none">
-                            <Filter size={14} aria-hidden="true" className="text-stone-500" />
-                            <select
-                                aria-label="Filter by permit status"
-                                value={statusFilter}
-                                onChange={(e) => handleStatusFilterChange(e.target.value)}
-                                className="text-xs font-black uppercase tracking-widest text-stone-700 bg-transparent focus:outline-none cursor-pointer w-full"
-                            >
-                                <option value="">All Permits</option>
-                                <option value="DRAFT">Draft (Unsent)</option>
-                                <option value="SUBMITTED">Sent (Received)</option>
-                                <option value="RESUBMISSION">Needs Corrections</option>
-                                <option value="OCR_VALIDATED">Checking Documents</option>
-                                <option value="MANUAL">Under Office Review</option>
-                                <option value="FORWARDED_TO_OPV">Under Vet Review</option>
-                                <option value="OPV_VALIDATED">Approved by Vet</option>
-                                <option value="OPV_REJECTED">Not Approved by Vet</option>
-                                <option value="PAYMENT_PENDING">Awaiting Payment</option>
-                                <option value="ACTIVE_READY">Ready Permits (Active)</option>
-                                <option value="RELEASED">All Released</option>
-                                <option value="CANCELLED">Cancelled Requests</option>
-                            </select>
-                        </div>
-
-                        {(searchQuery || statusFilter !== "") && (
-                            <button
-                                type="button"
-                                onClick={clearFilters}
-                                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-stone-600 hover:text-red-600 transition-colors"
-                            >
-                                <X size={14} aria-hidden="true" /> Clear
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* 3.2 Unified Responsive Data Presentation */}
+            {/* 4. Main Content Area */}
+            <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xs">
                 <DataTable
                     columns={columns}
                     data={applications}

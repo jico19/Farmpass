@@ -1,4 +1,5 @@
 import { withAnimatedDialog } from '../../../lib/withAnimatedDialog';
+import { formatDate } from '../../../lib/utils';
 import {
   X,
   CheckCircle2,
@@ -237,7 +238,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction }) => {
               <div>
                 <span className="text-xs font-semibold text-stone-500">Transaction Timestamp</span>
                 <p className="font-mono text-stone-900 font-semibold mt-1">
-                  {transaction.created_at ? new Date(transaction.created_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : "N/A"}
+                  {formatDate(transaction.created_at, { includeTime: true, fallback: "N/A" })}
                 </p>
               </div>
               {(transaction.gateway_session_id || transaction.gateway_request_id) && (

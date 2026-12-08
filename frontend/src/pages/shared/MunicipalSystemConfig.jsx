@@ -1,6 +1,7 @@
 import LoadingField from '../../components/ui/LoadingField';
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
+import { formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 import {
     Calendar,
@@ -143,7 +144,7 @@ const MunicipalSystemConfig = () => {
             {lastSaved && (
                 <div className="flex items-center gap-1.5 text-xs text-stone-500">
                     <CheckCircle2 size={13} className="text-green-700" />
-                    <span>Last synchronized: {lastSaved.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}</span>
+                    <span>Last synchronized: {formatDate(lastSaved, { includeTime: true })}</span>
                 </div>
             )}
 

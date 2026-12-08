@@ -12,10 +12,8 @@ export const usePayment = (limit = 10, offset = 0, { search = '', method = '', s
             if (search) params.search = search;
             if (method && method !== 'ALL') params.method = method;
             if (status && status !== 'ALL') params.status = status;
-            if (startDate && endDate) {
-                params.start_date = startDate;
-                params.end_date = endDate;
-            }
+            if (startDate) params.start_date = startDate;
+            if (endDate) params.end_date = endDate;
 
             const res = await api.get('/payment/', { params });
             return res.data;

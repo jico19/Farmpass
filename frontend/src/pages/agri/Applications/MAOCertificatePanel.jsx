@@ -14,7 +14,7 @@ import {
     ShieldCheck,
 } from 'lucide-react';
 import { api } from '../../../lib/api';
-import { getAuthenticatedMediaUrl, getErrorMessage } from '../../../lib/utils';
+import { formatDate, getAuthenticatedMediaUrl, getErrorMessage } from '../../../lib/utils';
 
 const STATUS_BADGE = {
     OPV_VALIDATED: {
@@ -169,7 +169,7 @@ export default function MAOCertificatePanel({
                                 </div>
                                 <div>
                                     <dt className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Confirmation date</dt>
-                                    <dd className="mt-0.5 text-stone-700">{new Date(application.mao_confirmed_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</dd>
+                                    <dd className="mt-0.5 text-stone-700">{formatDate(application.mao_confirmed_at, { includeTime: true })}</dd>
                                 </div>
                                 <div className="sm:col-span-2">
                                     <dt className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Document reference / review note</dt>

@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useGetMaps } from '../../hooks/useMaps';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { 
     Users, 
-    Search, 
     UserPlus, 
     Edit, 
     Check, 
@@ -18,6 +18,7 @@ import {
     Shield
 } from 'lucide-react';
 import DataTable from '../../components/ui/DataTable';
+import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
 import ConfirmationModal from '../../components/ui/ConfirmationModal';
@@ -34,7 +35,7 @@ const BarangayOfficialManagementPage = () => {
     const [limit] = useState(10);
     const [offset, setOffset] = useState(0);
     const [searchInput, setSearchInput] = useState("");
-    const [searchQuery, setSearchQuery] = useState("");
+    const searchQuery = useDebouncedValue(searchInput.trim(), 350);
     
     // Modal states
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -42,15 +43,6 @@ const BarangayOfficialManagementPage = () => {
     const [confirmDeleteUser, setConfirmDeleteUser] = useState(null);
     const [confirmToggleStatusUser, setConfirmToggleStatusUser] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
-
-    // Debounce search query
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            setSearchQuery(searchInput);
-            setOffset(0);
-        }, 350);
-        return () => clearTimeout(handler);
-    }, [searchInput]);
 
     // Query for Barangay Officials (users with role='Barangay')
     const { data, isLoading, isError, isFetching, refetch } = useQuery({
@@ -302,25 +294,25 @@ const BarangayOfficialManagementPage = () => {
             </div>
 
             {/* Toolbar */}
-            <div className="bg-white border border-stone-200 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
-                <div className="relative w-full sm:w-80">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
-                    <input
-                        type="text"
-                        aria-label="Search barangay officials"
-                        placeholder="Search name, phone, address..."
+            <SearchFilterBar>
+                <SearchFilterBar.Row>
+                    <SearchFilterBar.Search
                         value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        className="w-full h-10 pl-9 pr-10 border border-stone-200 text-xs font-medium bg-stone-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 rounded-lg placeholder:text-stone-400 transition-all"
+                        onChange={(val) => {
+                            setSearchInput(val);
+                            setOffset(0);
+                        }}
+                        isLoading={isFetching}
+                        ariaLabel="Search barangay officials"
+                        placeholder="Search name, phone, address..."
                     />
-                    {isFetching && (
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-green-700"></span>
-                    )}
-                </div>
-                <div className="text-xs font-medium text-stone-500">
-                    Showing <span className="font-semibold text-stone-800">{officials.length}</span> of <span className="font-semibold text-stone-800">{count}</span> Officials
-                </div>
-            </div>
+                    <SearchFilterBar.Controls>
+                        <SearchFilterBar.Meta>
+                            Showing <span className="font-semibold text-stone-800">{officials.length}</span> of <span className="font-semibold text-stone-800">{count}</span> Officials
+                        </SearchFilterBar.Meta>
+                    </SearchFilterBar.Controls>
+                </SearchFilterBar.Row>
+            </SearchFilterBar>
 
             {/* Officials Table */}
             <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xs">

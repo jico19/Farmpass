@@ -18,6 +18,7 @@ import HorizontalBarChart from '../../../components/charts/HorizontalBarChart';
 import LineChartComponent from '../../../components/charts/LineChart';
 import ChartTakeaway from '../../../components/ui/ChartTakeaway';
 import DataTable from '../../../components/ui/DataTable';
+import { formatDate } from '../../../lib/utils';
 
 const InspectorDashboard = () => {
     const { data: metrics, isLoading, isError, refetch } = useGetInspectorDashboard();
@@ -65,8 +66,8 @@ const InspectorDashboard = () => {
                 <div className="flex items-center gap-2 self-stretch sm:self-auto">
                     <div className="bg-stone-50 border border-stone-200 px-3 py-2 rounded-lg text-left sm:text-right flex-1 sm:flex-initial">
                         <span className="text-[9px] font-black uppercase tracking-wider text-stone-500 block">Duty Date</span>
-                        <span className="text-xs font-black text-stone-800 font-mono">
-                            {new Date().toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })}
+                        <span className="text-xs font-black text-stone-800">
+                            {formatDate(new Date())}
                         </span>
                     </div>
                 </div>
@@ -237,7 +238,7 @@ const InspectorDashboard = () => {
                         {
                             header: "Scan Timestamp",
                             render: (log) => (
-                                <span className="text-xs text-stone-500 font-mono">{log.scanned_at}</span>
+                                <span className="text-xs text-stone-500">{formatDate(log.scanned_at, { includeTime: true })}</span>
                             ),
                         },
                         {
@@ -280,9 +281,9 @@ const InspectorDashboard = () => {
                                         <MapPin size={13} className="text-stone-400 shrink-0" />
                                         <span className="font-bold uppercase truncate">{log.destination}</span>
                                     </div>
-                                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-stone-500 pt-1 border-t border-stone-200/60">
+                                    <div className="flex items-center gap-1.5 text-[10px] text-stone-500 pt-1 border-t border-stone-200/60">
                                         <Clock size={11} className="text-stone-400 shrink-0" />
-                                        <span>{log.scanned_at}</span>
+                                        <span>{formatDate(log.scanned_at, { includeTime: true })}</span>
                                     </div>
                                 </div>
                             ))}

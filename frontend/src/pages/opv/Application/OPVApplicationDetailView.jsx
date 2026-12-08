@@ -90,44 +90,6 @@ const OPVApplicationDetail = () => {
         })
     }
 
-    const onReject = (data) => {
-        return new Promise((resolve, reject) => {
-            setConfirmModal({
-                title: "Permanently Reject Application?",
-                message: "Are you sure you want to PERMANENTLY reject this livestock transport request? This action is irreversible and the farmer will have to restart the request process.",
-                yesText: "Yes, Reject",
-                yesVariant: "danger",
-                type: "danger",
-                onYes: async () => {
-                    setIsActionPending(true)
-                    try {
-                        await api.post(`opv/${id}/reject/`, data)
-                        query.invalidateQueries({ queryKey: ['application'] })
-                        query.invalidateQueries({ queryKey: ['opv_metrics'] })
-                        query.invalidateQueries({ queryKey: ['agri_metrics'] })
-                        query.invalidateQueries({ queryKey: ['farmer_metrics'] })
-                        toast.success("Application Not Approved", {
-                            description: "The application has been permanently marked as not approved."
-                        })
-                        resolve()
-                    } catch (error) {
-                        toast.error("Action Failed", {
-                            description: error.response?.data?.error || error.response?.data?.detail || "Could not complete this action."
-                        })
-                        reject(error)
-                    } finally {
-                        setIsActionPending(false)
-                        setConfirmModal(null)
-                    }
-                },
-                onClose: () => {
-                    resolve()
-                    setConfirmModal(null)
-                }
-            })
-        })
-    }
-
     const onResubmit = (data) => {
         return new Promise((resolve, reject) => {
             setConfirmModal({
@@ -352,7 +314,6 @@ const OPVApplicationDetail = () => {
                                 aicNumber={application.aic_number}
                                 onInspectAic={() => viewDocument(`aic-${application.id}`)}
                                 onApprove={onApprove}
-                                onReject={onReject}
                                 onResubmit={onResubmit}
                             />
                         </div>

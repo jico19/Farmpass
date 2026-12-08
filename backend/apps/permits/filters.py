@@ -1,4 +1,5 @@
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import Concat
 import django_filters
 from .models import PermitApplication
 
@@ -28,10 +29,17 @@ class PermitApplicationFilter(django_filters.FilterSet):
         return queryset.filter(status__in=statuses)
 
     def filter_search(self, queryset, name, value):
+        query = (value or "").strip()
+        if not query:
+            return queryset
+        queryset = queryset.annotate(
+            farmer_full_name=Concat("farmer__first_name", Value(" "), "farmer__last_name")
+        )
         return queryset.filter(
-            Q(application_id__icontains=value) |
-            Q(destination__icontains=value) |
-            Q(farmer__first_name__icontains=value) |
-            Q(farmer__last_name__icontains=value) |
-            Q(farmer__username__icontains=value)
+            Q(application_id__icontains=query) |
+            Q(destination__icontains=query) |
+            Q(farmer__first_name__icontains=query) |
+            Q(farmer__last_name__icontains=query) |
+            Q(farmer_full_name__icontains=query) |
+            Q(farmer__username__icontains=query)
         )

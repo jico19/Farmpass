@@ -1,5 +1,92 @@
+from django.db.models import Case, CharField, Q, Value, When
 from django.utils import timezone
 from .models import AuditTrail
+
+
+AUDIT_CATEGORY_LABELS = {
+    "census": "Census & Geospatial",
+    "overrides": "Reviews & Overrides",
+    "admin": "User & System Admin",
+    "rejections": "Rejections & Flags",
+    "releases": "Permits & Releases",
+    "submissions": "Submissions & Requests",
+    "general": "General Event",
+}
+
+
+def get_audit_category_expr():
+    """
+    Single source of truth for categorizing AuditTrail rows.
+    Specific domain tags and negative outcomes are matched before generic verbs
+    so logs like '[HOG SURVEY ADDED] ... submitted successfully' or
+    '[OCR DATA CORRECTION] ... issued for Application' are not hijacked.
+    """
+    return Case(
+        When(
+            Q(what_performed__icontains="[HOG SURVEY")
+            | Q(what_performed__icontains="survey")
+            | Q(what_performed__icontains="hog")
+            | Q(what_performed__icontains="census")
+            | Q(what_performed__icontains="barangay")
+            | Q(what_performed__icontains="pig"),
+            then=Value("census"),
+        ),
+        When(
+            Q(what_performed__icontains="[OCR DATA CORRECTION]")
+            | Q(what_performed__icontains="[DOCUMENT VERIFICATION]")
+            | Q(what_performed__icontains="override")
+            | Q(what_performed__icontains="manual")
+            | Q(what_performed__icontains="ocr")
+            | Q(what_performed__icontains="modified"),
+            then=Value("overrides"),
+        ),
+        When(
+            Q(what_performed__icontains="[MUNICIPAL CONFIG")
+            | Q(what_performed__icontains="[SIGNATORY")
+            | Q(what_performed__icontains="[DPA_DATA_PORTABILITY]")
+            | Q(what_performed__icontains="licenses for kyc")
+            | Q(what_performed__icontains="documents for farmer")
+            | Q(what_performed__icontains="user")
+            | Q(what_performed__icontains="account")
+            | Q(what_performed__icontains="login")
+            | Q(what_performed__icontains="password")
+            | Q(what_performed__icontains="role"),
+            then=Value("admin"),
+        ),
+        When(
+            Q(what_performed__icontains="NOT_RELEASED")
+            | Q(what_performed__icontains="EXPIRED")
+            | Q(what_performed__icontains="[APPLICATION CANCELLED]")
+            | Q(what_performed__icontains="returned for resubmission")
+            | Q(what_performed__icontains="reject")
+            | Q(what_performed__icontains="flag")
+            | Q(what_performed__icontains="denied")
+            | Q(what_performed__icontains="cancelled")
+            | Q(what_performed__icontains="failed"),
+            then=Value("rejections"),
+        ),
+        When(
+            Q(what_performed__icontains="[PERMIT ISSUANCE]")
+            | Q(what_performed__icontains="[MAO CERTIFICATE CONFIRMED]")
+            | Q(what_performed__icontains="[PAYMENT")
+            | Q(what_performed__icontains="OPV_VALIDATED")
+            | Q(what_performed__icontains="Result: VERIFIED")
+            | Q(what_performed__icontains="release")
+            | Q(what_performed__icontains="approved")
+            | Q(what_performed__icontains="issued")
+            | Q(what_performed__icontains="confirmed"),
+            then=Value("releases"),
+        ),
+        When(
+            Q(what_performed__icontains="submit")
+            | Q(what_performed__icontains="applied")
+            | Q(what_performed__icontains="application")
+            | Q(what_performed__icontains="requested"),
+            then=Value("submissions"),
+        ),
+        default=Value("general"),
+        output_field=CharField(),
+    )
 
 
 def get_client_ip(request):

@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom';
 import ChartTakeaway from '../../../components/ui/ChartTakeaway';
 import { useGetBarangayDashboard, useGetDashboardInsights } from '../../../hooks/useDashboard';
 import DataTable from '../../../components/ui/DataTable';
+import { formatDate } from '../../../lib/utils';
 
 const BarangayDashboard = () => {
     const { user } = useAuthStore();
@@ -72,7 +73,7 @@ const BarangayDashboard = () => {
                     deltaLabel="vs prior qtr"
                     subtitle={
                         census.date
-                            ? `Census: ${census.date} · ${census.raiser_count ?? 0} raisers`
+                            ? `Census: ${formatDate(census.date)} · ${census.raiser_count ?? 0} raisers`
                             : 'Awaiting census'
                     }
                     icon={Activity}
@@ -212,7 +213,7 @@ const BarangayDashboard = () => {
                         columns={[
                             {
                                 header: "Survey Date",
-                                render: (s) => <span className="font-mono font-bold">{s.survey_date}</span>,
+                                render: (s) => <span className="font-bold">{formatDate(s.survey_date)}</span>,
                             },
                             {
                                 header: "Inahin (Sow)",

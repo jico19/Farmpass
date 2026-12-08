@@ -65,7 +65,7 @@ export const OPV_PERMIT_REMARKS = [
     },
     {
         id: "issue",
-        title: "Return / Rejection Reasons",
+        title: "Return / Issues Found",
         tone: "issue",
         options: [
             {
