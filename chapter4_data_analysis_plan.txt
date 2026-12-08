@@ -1,0 +1,342 @@
+======================================================================
+CHAPTER 4: DATA ANALYSIS PLAN
+DESCRIPTIVE STATISTICAL COMPUTATIONS — FARMPASS SYSTEM
+======================================================================
+
+
+======================================================================
+1. MAO AND OPV DASHBOARDS
+======================================================================
+
+# Period-over-Period Change (%)
+# Period-over-period change (%) = ((Current period value - Previous period value) / Previous period value) * 100
+- The period-over-period change measures the relative increase or decrease of an operational metric compared with the immediately preceding period of equal length. It is used across dashboard key performance indicators such as submissions, released permits, swine volume, and revenue to highlight directional trends.
+
+# Rate Change (Percentage Points)
+# Rate change (pp) = Current period rate (%) - Previous period rate (%)
+- The rate change measures the direct arithmetic difference between two percentage rates across consecutive periods. It is used to evaluate shifts in rate-based indicators such as the OPV validation pass rate without distorting proportional changes.
+
+# Average Queue Waiting Time
+# Average queue waiting time (hours) = Total waiting hours of queued applications / Number of queued applications
+- The average queue waiting time determines how long pending applications remain in a workflow stage before progressing. It helps municipal and veterinary officers identify review bottlenecks across intake, validation, confirmation, and payment stages.
+
+# Oldest Queue Waiting Time
+# Oldest queue waiting time (hours) = Current timestamp - Earliest timestamp among queued applications
+- The oldest queue waiting time identifies the longest-waiting pending application in a specific review stage. It alerts staff to aging records that require urgent attention to maintain service turnaround standards.
+
+# Processing / Turnaround Time
+# Processing time (hours) = (OPV validation timestamp - Application creation timestamp) / 3,600
+- The processing time measures the duration between an application's creation and its veterinary validation. The result is converted from seconds into hours to determine the time spent processing an application.
+
+# Average Turnaround Time
+# Average turnaround time (hours) = Total processing hours of validated applications / Number of validated applications
+- The average turnaround time computes the mean duration required for applications to complete review and receive OPV validation. It serves as an overall efficiency benchmark for the permit review pipeline.
+
+# Submissions Change (%)
+# Submissions change (%) = ((Current 30-day submissions - Previous 30-day submissions) / Previous 30-day submissions) * 100
+- The submissions change measures the percentage growth or decline in permit applications filed over the current 30-day window relative to the prior 30-day window. It tracks shifts in farmer demand for livestock transport permits.
+
+# Released Permits Change (%)
+# Released permits change (%) = ((Current 30-day released permits - Previous 30-day released permits) / Previous 30-day released permits) * 100
+- The released permits change measures the percentage change in fully cleared and released transport permits over consecutive 30-day windows. It reflects the throughput of completed permit issuances.
+
+# Swine Shipped Change (%)
+# Swine shipped change (%) = ((Current 30-day shipped pigs - Previous 30-day shipped pigs) / Previous 30-day shipped pigs) * 100
+- The swine shipped change evaluates the percentage increase or decrease in total pigs transported under released permits across consecutive 30-day periods. It monitors short-term changes in municipal livestock outflow volume.
+
+# Revenue Change (%)
+# Revenue change (%) = ((Current 30-day revenue - Previous 30-day revenue) / Previous 30-day revenue) * 100
+- The revenue change measures the percentage increase or decrease in cleared permit fee collections compared with the preceding 30-day period. It helps the Municipal Agriculture Office monitor collection performance over time.
+
+# Digital Payment Share (%)
+# Digital payment share (%) = (Digital payment transactions / Total cleared payment transactions) * 100
+- The digital payment share measures the proportion of cleared permit fee transactions completed through electronic payment channels. It indicates the adoption rate of digital payment methods relative to total collections.
+
+# Over-the-Counter Revenue
+# Over-the-counter revenue (PHP) = Total 30-day revenue - Total 30-day digital revenue
+- The over-the-counter revenue represents the portion of cleared permit fee collections received outside electronic payment channels during the 30-day reporting period. It supports revenue reconciliation across collection modes.
+
+# Leading Barangay Population Share (%)
+# Leading barangay population share (%) = (Registered pigs in leading barangay / Total municipal registered pigs) * 100
+- The leading barangay population share determines the percentage of the municipality's total surveyed swine inventory concentrated in the highest-producing barangay. It highlights spatial concentration of livestock production for biosecurity planning.
+
+# Unreported Barangays
+# Unreported barangays = Total municipal barangays - Observed barangays in latest completed census
+- The unreported barangays count identifies how many barangays lack recorded hog survey submissions in the latest completed census quarter. It indicates gaps in municipal livestock inventory coverage.
+
+# Barangay 30-Day Outflow-to-Stock Ratio (%)
+# Barangay 30-day outflow-to-stock ratio (%) = (Pigs shipped from barangay in 30 days / Registered pigs in barangay) * 100
+- The barangay 30-day outflow-to-stock ratio compares recent swine shipments originating from a barangay against its latest registered hog population. It helps identify unusually rapid inventory drawdown or outdated census figures.
+
+# External Shipment Share (%)
+# External shipment share (%) = ((Total shipped pigs - Shipped pigs within Sariaya) / Total shipped pigs) * 100
+- The external shipment share calculates the percentage of transported swine bound for destinations outside the Municipality of Sariaya. It quantifies inter-municipal livestock trade volume for quarantine and movement control.
+
+# OPV Validation Pass Rate (%)
+# OPV validation pass rate (%) = (Validated applications in 30 days / Total processed validations in 30 days) * 100
+- The OPV validation pass rate measures the proportion of veterinary reviews that resulted in approval over the last 30 days. It reflects overall farmer compliance with veterinary health and documentary requirements.
+
+# OPV Validation Rejection Rate (%)
+# OPV validation rejection rate (%) = (Rejected applications in 30 days / Total processed validations in 30 days) * 100
+- The OPV validation rejection rate measures the proportion of processed OPV reviews that were rejected over the last 30 days. It helps monitor compliance issues and recurring submission defects.
+
+# Within-24-Hour SLA Compliance Rate (%)
+# Within-24-hour SLA compliance rate (%) = ((Sampled validated applications - Validated applications exceeding 24 hours) / Sampled validated applications) * 100
+- The within-24-hour SLA compliance rate calculates the percentage of validated applications completed within the 24-hour service target. It evaluates how consistently veterinary reviews meet municipal response time standards.
+
+# Rejection Reason Share (%)
+# Rejection reason share (%) = (Rejections under a specific reason category / Total rejected validations in 30 days) * 100
+- The rejection reason share determines the percentage of OPV rejections attributable to each classified issue category, such as missing documents, missing signatures, or date discrepancies. It identifies the primary causes of application delays.
+
+# Top Shipping Corridor Share (%)
+# Top shipping corridor share (%) = (Pigs transported on top origin-to-destination route / Total swine volume validated in 30 days) * 100
+- The top shipping corridor share measures the percentage of validated swine volume moving along the single busiest origin-barangay-to-destination route. It identifies priority transport corridors for checkpoint monitoring.
+
+# Top Origin Barangay Share (%)
+# Top origin barangay share (%) = (Pigs transported from leading origin barangay / Total swine volume validated in 30 days) * 100
+- The top origin barangay share computes the proportion of OPV-validated swine originating from the single highest-volume source barangay. It highlights the primary supply hub during the 30-day period.
+
+# Top Destination Share (%)
+# Top destination share (%) = (Pigs transported to leading destination / Total swine volume validated in 30 days) * 100
+- The top destination share calculates the percentage of validated swine volume delivered to the most frequent destination market or municipality. It reveals the main outbound trade target for local hog producers.
+
+
+======================================================================
+2. APPLICATION AND TRANSPORT MONITORING
+======================================================================
+
+# Swine Headcount per Origin
+# Swine headcount per origin = Inahin + Barako + Fattener + Grower + Bulaw + Starter
+- The swine headcount per origin aggregates all six swine classification counts declared for a single farm or barangay origin. It establishes the total number of animals sourced from each origin within a transport permit application.
+
+# Total Swine Headcount per Application
+# Total swine headcount per application = Origin 1 swine headcount + Origin 2 swine headcount + ... + Origin n swine headcount
+- The total swine headcount per application combines the headcounts across all declared transport origins in one permit request. It determines the total shipment size for veterinary verification, permit documentation, and checkpoint inspection.
+
+# Slaughterable Swine Headcount
+# Slaughterable swine headcount = Fattener + Inahin + Barako
+- The slaughterable swine headcount sums the mature swine categories eligible for slaughter transport purposes. It is used during application encoding to verify eligibility when the declared transport purpose is slaughter.
+
+# Non-Slaughterable Swine Headcount
+# Non-slaughterable swine headcount = Starter + Grower + Bulaw
+- The non-slaughterable swine headcount sums the younger or non-slaughter swine categories in an application. It helps distinguish grow-out and breeding-replacement stock from market-ready slaughter animals.
+
+# Application Pending Age
+# Application pending age (hours) = (Current timestamp - Application creation timestamp) / 3,600
+- The application pending age calculates the number of hours an application has remained awaiting MAO review since creation. Applications reaching 48 hours or more are flagged as overdue to prioritize administrative follow-up.
+
+# Average Pigs per Shipment
+# Average pigs per shipment = Total swine shipped in 30 days / Total released shipments in 30 days
+- The average pigs per shipment computes the mean number of pigs transported per released permit within a 30-day window. It helps characterize typical farmer shipment sizes and transport capacity utilization.
+
+# Farmer Approval Rate (%)
+# Farmer approval rate (%) = (Approved applications in 30 days / (Approved applications in 30 days + Rejected applications in 30 days)) * 100
+- The farmer approval rate measures the percentage of decided permit applications that passed review over the last 30 days. It summarizes a farmer's application readiness and documentary compliance.
+
+# Document Review Completion
+# Document review completion = Reviewed attached documents / Total attached documents
+- The document review completion tracks how many uploaded supporting documents have been inspected by MAO staff out of all required attachments in an application. All attached documents must be reviewed before approval is permitted.
+
+# Average Pigs per Checkpoint Inspection
+# Average pigs per checkpoint inspection = Total swine heads inspected in 14 days / Unique permits scanned in 14 days
+- The average pigs per checkpoint inspection measures the mean headcount verified per QR-scanned permit over a 14-day period. It summarizes the average livestock load handled by field inspectors during checkpoint verifications.
+
+# Checkpoint Coverage Rate (%)
+# Checkpoint coverage rate (%) = (Checked released permits in 14 days / Total released permits in 14 days) * 100
+- The checkpoint coverage rate calculates the percentage of released transport permits that were physically scanned and verified at inspection checkpoints within a 14-day window. It evaluates field enforcement coverage across active shipments.
+
+# Peak Inspection Hour Concentration (%)
+# Peak inspection hour concentration (%) = (Checkpoint scans during top 3 busiest hours / Total checkpoint scans) * 100
+- The peak inspection hour concentration determines the percentage of all checkpoint verifications occurring within the three busiest hours of the day. It informs inspector shift scheduling and peak-hour checkpoint staffing.
+
+# Post-Release Survey Stock Deduction
+# Updated category stock = Previous category stock - Transported category headcount
+- The post-release survey stock deduction adjusts a barangay's matching hog survey inventory downward by the number of pigs released for transport in each swine category, floored at zero. The updated survey total is then recomputed as the sum of all six adjusted categories.
+
+
+======================================================================
+3. HOG SURVEY AND BARANGAY DASHBOARD
+======================================================================
+
+# Total Pigs per Survey Record
+# Total pigs per survey record = Inahin + Barako + Fattener + Grower + Bulaw + Starter
+- The total pigs per survey record computes the complete herd size of an individual hog raiser by summing all six swine categories recorded during a barangay survey. It serves as the foundational unit for barangay and municipal inventory aggregation.
+
+# Barangay Quarterly Hog Population
+# Barangay quarterly hog population = Total pigs across all latest deduplicated raiser records in the barangay for the quarter
+- The barangay quarterly hog population represents the total swine inventory of a barangay within a calendar quarter after retaining only the most recent survey entry per hog raiser. Deduplication prevents double-counting when a raiser is surveyed more than once in the same quarter.
+
+# Census Coverage Rate (%)
+# Census coverage rate (%) = (Observed barangays with survey records / Total municipal barangays) * 100
+- The census coverage rate calculates the percentage of Sariaya's barangays that have submitted at least one hog survey record for the selected census quarter. It measures the completeness of municipal livestock reporting.
+
+# Breeding Herd Count
+# Breeding herd count = Inahin + Barako
+- The breeding herd count sums the total number of sows (inahin) and boars (barako) registered in a barangay. It represents the reproductive livestock base responsible for sustaining future swine supply.
+
+# Grow-Out Herd Count
+# Grow-out herd count = Starter + Grower + Fattener + Bulaw
+- The grow-out herd count combines all non-breeding swine stages in a barangay's registered inventory. It reflects the current pipeline of young and market-bound hogs.
+
+# Breeding Herd Share (%)
+# Breeding herd share (%) = (Breeding herd count / Total registered pigs in barangay) * 100
+- The breeding herd share measures the proportion of a barangay's total swine inventory composed of breeding animals. It helps barangay and agricultural officers assess reproductive sustainability and flag low breeding stock levels.
+
+# Dominant Swine Stage Share (%)
+# Dominant swine stage share (%) = (Highest swine category count / Total registered pigs in barangay) * 100
+- The dominant swine stage share identifies the percentage of a barangay's herd represented by its largest single swine category. It describes the prevailing production profile of the barangay.
+
+# Quarter-over-Quarter Hog Population Change (%)
+# Quarter-over-quarter hog population change (%) = ((Current quarter total pigs - Prior observed quarter total pigs) / Prior observed quarter total pigs) * 100
+- The quarter-over-quarter hog population change measures the percentage growth or contraction in a barangay's registered swine inventory between consecutive observed census quarters. It tracks seasonal herd expansion, restocking, or depletion.
+
+# Originating Permits Change (%)
+# Originating permits change (%) = ((Current 30-day originating permits - Previous 30-day originating permits) / Previous 30-day originating permits) * 100
+- The originating permits change compares the volume of transport permit applications originating from a barangay over the current 30 days against the prior 30 days. It indicates changes in local outbound shipping activity.
+
+# Barangay Outflow-to-Stock Ratio (%)
+# Barangay outflow-to-stock ratio (%) = (Pigs shipped from barangay in 30 days / Total registered pigs in barangay) * 100
+- The barangay outflow-to-stock ratio expresses the volume of pigs shipped out of a barangay over 30 days as a percentage of its registered hog population. High ratios alert officials to heavy drawdown or the need for updated hog surveys.
+
+# Top Hog Raiser Concentration Share (%)
+# Top hog raiser concentration share (%) = (Leading hog raiser's total pigs in quarter / Total registered pigs in barangay) * 100
+- The top hog raiser concentration share measures the percentage of a barangay's total swine inventory held by its single largest raiser. It identifies biosecurity exposure where a large portion of local stock is concentrated in one farm.
+
+# Active Farmer Recency Status
+# Active farmer status = Days since last survey <= 180 days
+- The active farmer recency status classifies a hog raiser as active if their latest survey record falls within 180 days of the current date, and inactive or due for survey beyond 180 days. It guides barangay encoders in scheduling follow-up farm visits.
+
+
+======================================================================
+4. GEOSPATIAL MAPPING
+======================================================================
+
+# Barangay Spatial Density
+# Barangay spatial density (pigs per km^2) = Total registered pigs in barangay / Barangay land area (km^2)
+- The barangay spatial density measures the concentration of registered swine per square kilometer of geodesic barangay land area. Normalizing headcount by area allows fair spatial comparison between small and large barangays for disease risk assessment.
+
+# Municipal Area-Weighted Spatial Density
+# Municipal spatial density (pigs per km^2) = Total registered pigs across observed barangays / Total land area of observed barangays (km^2)
+- The municipal area-weighted spatial density computes the overall swine density across all surveyed barangays in Sariaya. It serves as the municipal baseline for evaluating whether individual barangays are densely or sparsely stocked.
+
+# Filtered Area-Weighted Spatial Density
+# Filtered spatial density (pigs per km^2) = Total registered pigs in filtered observed barangays / Total land area of filtered observed barangays (km^2)
+- The filtered area-weighted spatial density recalculates swine density per square kilometer specifically for the subset of barangays matching the user's active map tier or selection filters. It enables targeted regional analysis on the map.
+
+# Barangay Municipal Population Share (%)
+# Barangay municipal population share (%) = (Selected barangay total pigs / Total municipal registered pigs) * 100
+- The barangay municipal population share computes the percentage of Sariaya's total observed swine population located within a selected barangay. It quantifies each barangay's relative contribution to municipal swine inventory.
+
+# Barangay Herd Group and Stage Share (%)
+# Barangay stage share (%) = (Swine group or stage count in barangay / Total registered pigs in barangay) * 100
+- The barangay herd group and stage share expresses each swine category or herd group (breeding stock versus market and growing stock) as a percentage of the selected barangay's total population. It provides an at-a-glance herd composition breakdown inside the map inspection panel.
+
+# Year-over-Year Population Difference
+# Year-over-year population difference (heads) = Target quarter total pigs - Baseline same-quarter total pigs
+- The year-over-year population difference measures the absolute headcount gain or loss in a barangay compared with the same quarter of a baseline year. It powers the map's population change layer to highlight expanding or declining swine zones.
+
+# Barangay Year-over-Year Population Change (%)
+# Barangay year-over-year change (%) = ((Target quarter total pigs - Baseline same-quarter total pigs) / Baseline same-quarter total pigs) * 100
+- The barangay year-over-year population change expresses a barangay's annual headcount shift as a percentage of its baseline same-quarter population. It contextualizes whether a headcount gain or loss is proportionally significant for that barangay.
+
+# Municipal Year-over-Year Net Change (%)
+# Municipal year-over-year net change (%) = (Absolute difference between paired target and baseline total pigs / Paired baseline total pigs) * 100
+- The municipal year-over-year net change measures the overall percentage change in swine inventory across all barangays that have survey observations in both the target quarter and the baseline quarter. Pairing ensures that missing barangays do not skew the year-over-year comparison.
+
+# Barangay Census-to-Outflow Ratio (%)
+# Barangay census-to-outflow ratio (%) = (Quarterly transported pigs from barangay / Quarterly registered pigs in barangay) * 100
+- The barangay census-to-outflow ratio compares the total swine shipped out of a barangay during a quarter against its surveyed stock in the same quarter. It classifies barangays into reconciliation statuses such as aligned (below 50%), high drawdown (50% to 100%), exceeds stock (above 100%), or unreported outflow.
+
+# Municipal Outflow-to-Stock Ratio (%)
+# Municipal outflow-to-stock ratio (%) = (Total quarterly transported pigs / Total quarterly registered pigs across observed barangays) * 100
+- The municipal outflow-to-stock ratio evaluates total outbound swine shipments across Sariaya relative to the municipality's surveyed quarterly hog population. It provides an aggregate check on census alignment versus permitted transport volume.
+
+# Choropleth Density Tier Classification
+# Density tiers = Fixed threshold classification across four map layers
+- Population layer (heads): Zero (0), Low (1 to 99), Medium (100 to 499), High (500 to 1,499), and Very High (1,500 and above).
+- Spatial density layer (pigs per km^2): Zero (0), Low (below 25), Medium (25 to below 100), High (100 to below 200), and Very High (200 and above).
+- Transport outflow layer (heads): Zero (0), Low (1 to 19), Moderate (20 to 99), High (100 to 299), and Very High (300 and above).
+- Population change layer (heads): High Drop (below -50), Moderate Drop (-50 to -1), Stable (0), Moderate Growth (1 to 50), and High Growth (above 50).
+- These fixed classification tiers group barangays into color-coded visual categories so agricultural officers can immediately spot high-density clusters, heavy shipping hubs, and sharp population shifts.
+
+
+======================================================================
+5. PERMIT ISSUANCE AND PAYMENT
+======================================================================
+
+# Total Municipal Permit Fee
+# Total municipal permit fee (PHP) = Veterinary Health Certificate fee + Transport Pass fee + Local Transport Permit fee
+- The total municipal permit fee sums the three configured regulatory fee components into a single flat fee charged per issued permit (defaulting to 50 + 50 + 50 = 150 PHP). It ensures standardized billing across all livestock transport applications.
+
+# Permit Validity Expiration Date
+# Permit validity expiration date = Permit issuance or payment confirmation date + Configured validity period (days)
+- The permit validity expiration date adds the configured municipal validity window (defaulting to 2 days) to the issuance or payment confirmation date. It determines the active travel window during which a permit remains valid at inspection checkpoints.
+
+# Payment Window Deadline
+# Payment deadline = Permit issuance timestamp + 24 hours
+- The payment window deadline establishes a 24-hour period from permit issuance for the farmer to settle the permit fee (with QRPh checkout sessions expiring after 2.5 hours). It prevents unpaid permits from remaining open indefinitely.
+
+# Total Revenue Collected
+# Total revenue collected (PHP) = Cleared transaction 1 amount + Cleared transaction 2 amount + ... + Cleared transaction n amount
+- The total revenue collected sums the payment amounts of all confirmed and successful permit fee transactions in the payment ledger. It provides the cumulative financial collection total for municipal accounting.
+
+# Total Digital Transactions
+# Total digital transactions = Online transactions + QRPh transactions + GCash transactions + Card transactions + PayMaya transactions
+- The total digital transactions metric aggregates all cleared transactions processed across electronic payment channels. It tracks overall usage of digital payment facilities in the permit system.
+
+# Card and Maya Combined Transactions
+# Card and Maya transactions = Card transactions + PayMaya transactions
+- The card and Maya combined transactions metric groups cleared card and PayMaya payments into a single summary counter on the payment dashboard. It streamlines monitoring of secondary digital payment channels alongside GCash and QRPh.
+
+
+======================================================================
+6. REPORTS AND ANALYTICS
+======================================================================
+
+# Barangay Transport Share (%)
+# Barangay transport share (%) = (Pigs transported from barangay / Total transported pigs) * 100
+- The barangay transport share calculates the percentage of total transported swine in a Permit Issuance Accomplishment Report originating from each leading barangay. It highlights the top contributing source communities during the selected reporting period.
+
+# Inter-Municipal Permit Share (%)
+# Inter-municipal permit share (%) = (Permits with destinations outside Sariaya / Total permits issued) * 100
+- The inter-municipal permit share measures the percentage of issued transport permits destined for markets or municipalities outside Sariaya. It documents outbound cross-border livestock movement in formal government accomplishment reports.
+
+# Checkpoint Verification Rate (%)
+# Checkpoint verification rate (%) = (Permits verified at checkpoints / Total permits issued) * 100
+- The checkpoint verification rate calculates the percentage of issued permits within the reporting period that were scanned and verified by field inspectors. It measures field enforcement compliance for regulatory auditing.
+
+# Report Average Turnaround Time
+# Average turnaround time (hours) = Total elapsed hours from application creation to OPV validation / Number of validated permits in period
+- The report average turnaround time measures the mean processing duration in hours for validated permits issued during the selected reporting period. It evaluates service delivery efficiency in official accomplishment reports.
+
+# Average Pigs per Permit
+# Average pigs per permit = Total swine heads transported / Total permits issued
+- The average pigs per permit computes the mean number of hogs transported per issued permit within the reporting period. It summarizes shipment scale for municipal agricultural reporting.
+
+# Barangay Livestock Volume Share (%)
+# Barangay livestock volume share (%) = (Total pigs originating from barangay / Total recorded pigs in period) * 100
+- The barangay livestock volume share computes each barangay's percentage share of total recorded swine volume in the Barangay Livestock Volume Distribution Report. It establishes the relative ranking of hog-producing barangays.
+
+# Top-3 Barangays Concentration Share (%)
+# Top-3 barangays concentration share (%) = ((Top 1 barangay pigs + Top 2 barangay pigs + Top 3 barangay pigs) / Total recorded pigs in period) * 100
+- The top-3 barangays concentration share calculates the combined percentage of total livestock volume originating from the three highest-volume barangays. It quantifies geographic concentration to guide targeted disinfection and biosecurity patrols.
+
+# Average Scans per Enforcement Officer
+# Average scans per officer = Total field verifications / Number of active enforcement officers
+- The average scans per enforcement officer measures the mean number of checkpoint permit verifications conducted per active inspector during the reporting period. It assesses field workload distribution across enforcement personnel.
+
+# Enforcement Officer Scan Share (%)
+# Enforcement officer scan share (%) = (Scans logged by officer / Total field verifications) * 100
+- The enforcement officer scan share determines the percentage of all checkpoint scans performed by each individual inspector. It provides accountability and individual activity visibility in enforcement audit reports.
+
+# Digital Channel Transaction Share (%)
+# Digital channel transaction share (%) = (Digital cleared transactions / Total cleared transactions) * 100
+- The digital channel transaction share calculates the percentage of cleared fee transactions completed via electronic payment gateways during the reporting period. It documents digital payment adoption in revenue collection reports.
+
+# Payment Method Revenue Share (%)
+# Payment method revenue share (%) = (Revenue collected via payment method / Total revenue collected) * 100
+- The payment method revenue share computes the percentage of total collected permit revenue contributed by each individual payment channel (such as GCash, QRPh, Card, or PayMaya). It supports financial breakdown analysis by collection channel.
+
+# Average Revenue per Permit
+# Average revenue per permit (PHP) = Total revenue collected / Total cleared transactions
+- The average revenue per permit calculates the mean fee collected per cleared permit transaction within the reporting period. It verifies alignment between realized revenue per transaction and the configured municipal permit fee schedule.

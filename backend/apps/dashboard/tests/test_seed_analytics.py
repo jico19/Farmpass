@@ -69,3 +69,31 @@ class TestSeedAnalyticsReconciliation:
         assert len(brgy_data["charts"]["stage_breakdown"]) == 6
         assert len(brgy_data["charts"]["stock_vs_outflow_history"]) > 0
         assert len(brgy_data["charts"]["top_raisers"]) > 0
+
+        # 6. Current-quarter census vs. outflow reconciliation (no unreported origins or census overruns)
+        from django.utils import timezone
+        from apps.maps.census import census_rows, quarter_of
+        from apps.maps.models import Barangay, HogSurvey
+        from apps.maps.services import HogSurveyService
+
+        today = timezone.localdate()
+        cur_year, cur_quarter = quarter_of(today)
+        cur_surveys = HogSurvey.objects.filter(
+            survey_date__year=cur_year,
+            survey_date__quarter=cur_quarter,
+            survey_date__lte=today,
+        )
+        census_by_bg = {
+            row["barangay"]: row["total_pigs"] or 0
+            for row in census_rows(cur_surveys, (cur_year, cur_quarter), Barangay.objects.all())
+        }
+        outflows = HogSurveyService._compute_transport_volume(year=cur_year, quarter=cur_quarter)
+        assert any(v > 0 for v in census_by_bg.values())
+        assert any(row["total_transported"] > 0 for row in outflows)
+        for row in outflows:
+            shipped = row["total_transported"]
+            if shipped > 0:
+                surveyed = census_by_bg.get(row["barangay"], 0)
+                assert surveyed >= shipped, (
+                    f"{row['barangay']} has {shipped} released pigs vs {surveyed} surveyed in Q{cur_quarter} {cur_year}"
+                )

@@ -1,10 +1,12 @@
 import LoadingLayout from '../../components/ui/LoadingLayout';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useGetMaps } from '../../hooks/useMaps';
-import { Search, UserPlus } from 'lucide-react';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { Filter, UserPlus } from 'lucide-react';
 import ConfirmationModal from '../../components/ui/ConfirmationModal';
+import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import { toast } from 'sonner';
 import { parseValidationError } from '../../lib/utils';
 import FarmerFormModal from './FarmerFormModal';
@@ -22,7 +24,7 @@ const FarmerManagementPage = () => {
     const [limit] = useState(10);
     const [offset, setOffset] = useState(0);
     const [searchInput, setSearchInput] = useState("");
-    const [searchQuery, setSearchQuery] = useState("");
+    const searchQuery = useDebouncedValue(searchInput.trim(), 350);
     const [statusFilter, setStatusFilter] = useState("");
     
     // Modal states
@@ -32,15 +34,6 @@ const FarmerManagementPage = () => {
     const [confirmToggleStatusUser, setConfirmToggleStatusUser] = useState(null);
     const [reviewingFarmer, setReviewingFarmer] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
-
-    // Debounce search query
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            setSearchQuery(searchInput);
-            setOffset(0);
-        }, 350);
-        return () => clearTimeout(handler);
-    }, [searchInput]);
 
     // Query for farmers (users with role='Farmer')
     const { data, isLoading, isError, isFetching, refetch } = useQuery({
@@ -212,42 +205,50 @@ const FarmerManagementPage = () => {
             </div>
 
             {/* Toolbar */}
-            <div className="bg-white p-4 rounded-xl border border-stone-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
-                <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-                    <div className="relative w-full sm:w-72">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={16} />
-                        <input
-                            type="text"
-                            aria-label="Search farmers"
-                            placeholder="Search name, phone, address..."
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            className="h-10 w-full pl-10 pr-10 rounded-lg border border-stone-200 bg-stone-50/50 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors"
-                        />
-                        {isFetching && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 loading loading-spinner loading-xs text-stone-500"></span>
-                        )}
-                    </div>
-                    <select
-                        aria-label="Filter by verification status"
-                        value={statusFilter}
-                        onChange={(e) => {
-                            setStatusFilter(e.target.value);
+            <SearchFilterBar>
+                <SearchFilterBar.Row>
+                    <SearchFilterBar.Search
+                        value={searchInput}
+                        onChange={(val) => {
+                            setSearchInput(val);
                             setOffset(0);
                         }}
-                        className="h-10 rounded-lg border border-stone-200 bg-stone-50/50 px-3 text-xs font-semibold text-stone-700 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-700 focus:border-green-700 transition-colors cursor-pointer"
-                    >
-                        <option value="">All Verification Statuses</option>
-                        <option value="PENDING_REVIEW">Pending Review</option>
-                        <option value="VERIFIED">Verified</option>
-                        <option value="UNVERIFIED">Unverified</option>
-                        <option value="REJECTED">Rejected</option>
-                    </select>
-                </div>
-                <div className="text-xs font-semibold text-stone-500">
-                    Showing <span className="font-bold text-stone-800">{farmers.length}</span> of <span className="font-bold text-stone-800">{count}</span> Farmers
-                </div>
-            </div>
+                        isLoading={isFetching}
+                        ariaLabel="Search farmers"
+                        placeholder="Search name, phone, address..."
+                    />
+                    <SearchFilterBar.Controls>
+                        <SearchFilterBar.Select
+                            icon={Filter}
+                            ariaLabel="Filter by verification status"
+                            value={statusFilter}
+                            onChange={(val) => {
+                                setStatusFilter(val);
+                                setOffset(0);
+                            }}
+                            options={[
+                                { value: '', label: 'All Verification Statuses' },
+                                { value: 'PENDING_REVIEW', label: 'Pending Review' },
+                                { value: 'VERIFIED', label: 'Verified' },
+                                { value: 'UNVERIFIED', label: 'Unverified' },
+                                { value: 'REJECTED', label: 'Rejected' },
+                            ]}
+                        />
+                        {(searchInput !== '' || statusFilter !== '') && (
+                            <SearchFilterBar.Reset
+                                onClick={() => {
+                                    setSearchInput('');
+                                    setStatusFilter('');
+                                    setOffset(0);
+                                }}
+                            />
+                        )}
+                        <SearchFilterBar.Meta className="pl-1">
+                            Showing <span className="font-bold text-stone-800">{farmers.length}</span> of <span className="font-bold text-stone-800">{count}</span> Farmers
+                        </SearchFilterBar.Meta>
+                    </SearchFilterBar.Controls>
+                </SearchFilterBar.Row>
+            </SearchFilterBar>
 
             {/* Farmers Table */}
             <div className="rounded-xl border border-stone-200/80 bg-white overflow-hidden shadow-xs">

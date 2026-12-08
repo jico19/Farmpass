@@ -249,7 +249,8 @@ def run(*args, total_applications: int = DEFAULT_APPLICATIONS, months: int = 12,
         mode="apply", as_of=None, seed=42):
     _SEED_SAMPLE_FILES.clear()
     import argparse
-    from apps.maps.survey_generation import generate_history, script_arguments
+    from apps.maps.census import quarter_end, quarter_of
+    from apps.maps.survey_generation import generate_history, reference_date, script_arguments
     from apps.maps.survey_import import preview, apply_records
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["preview", "apply"], default=mode)
@@ -298,9 +299,24 @@ def run(*args, total_applications: int = DEFAULT_APPLICATIONS, months: int = 12,
         barangays = list(Barangay.objects.order_by("pk"))
     if not barangays:
         raise ValueError("No barangays found. Run 'python manage.py runscript barangay' first.")
+    as_of_date = reference_date(options.as_of)
+    current_period = quarter_of(as_of_date)
+    current_q_end = quarter_end(*current_period)
     surveys = []
     if not options.accounts_only:
-        surveys, _ = generate_history(barangays, options.as_of, options.seed)
+        # Include the current in-progress quarter so live operational permits
+        # always reconcile against HogSurvey records in the same quarter.
+        generation_horizon = current_q_end if current_q_end > as_of_date else as_of_date
+        surveys, _ = generate_history(barangays, generation_horizon, options.seed)
+        if current_q_end > as_of_date:
+            q_start = datetime.date(current_period[0], (current_period[1] - 1) * 3 + 1, 1)
+            span_days = max(0, (as_of_date - q_start).days)
+            for record in surveys:
+                if record.survey_date > as_of_date:
+                    day_rng = random.Random(
+                        f"{options.seed}:in_progress:{record.barangay.name}:{record.farmer_name}"
+                    )
+                    record.survey_date = q_start + timedelta(days=day_rng.randint(0, span_days))
     if options.mode == "preview":
         if options.accounts_only:
             print("Account seed preview (no data changed)")
@@ -598,16 +614,21 @@ def run(*args, total_applications: int = DEFAULT_APPLICATIONS, months: int = 12,
     sorted_survey_periods = sorted(quarter_stock.keys())
     released_outflows = {}  # (period_key, bg_id) -> cumulative RELEASED pigs
 
-    now = timezone.now()
-    end_date = now.date()
+    if options.as_of:
+        now = timezone.make_aware(
+            datetime.datetime.combine(as_of_date, datetime.time(16, 0, 0)),
+            timezone.get_current_timezone(),
+        )
+    else:
+        now = timezone.now()
+    end_date = as_of_date
     start_date = end_date - timedelta(days=months * 30)
-    latest_survey_period = sorted_survey_periods[-1] if sorted_survey_periods else None
 
     def _resolve_stock_period(year, quarter):
         period = (year, quarter)
         if period in quarter_stock:
             return period
-        return latest_survey_period
+        return None
 
     # Seasonal trading weights (Jan-Dec)
     seasonal_weights = (

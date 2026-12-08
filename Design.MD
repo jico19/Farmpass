@@ -135,6 +135,15 @@ All spacing follows a **4px base grid**:
 - **Elevation:** `shadow-xs` for subtle tactile presence
 - **Internal padding:** `p-4` or `p-6`
 
+### Search & Filter Toolbar (`SearchFilterBar`)
+- **Component:** `frontend/src/components/ui/SearchFilterBar.jsx`
+- **Container:** `bg-white border border-stone-200 rounded-xl shadow-xs p-4 sm:p-5 space-y-4`
+- **Search Input (`SearchFilterBar.Search`):** `h-10 rounded-lg bg-stone-50 border border-stone-200 text-xs text-stone-800 placeholder:text-stone-400 focus:bg-white focus:border-green-700 focus:ring-1 focus:ring-green-700/20 shadow-2xs` with inline loading spinner and `"Clear"` button.
+- **Select Wrapper (`SearchFilterBar.Select`):** `h-10 px-3 rounded-lg bg-stone-50 border border-stone-200 shadow-2xs` with optional Lucide icon and `green-700` focus ring.
+- **Reset Button (`SearchFilterBar.Reset`):** `h-10 px-3 rounded-lg bg-red-50 border border-red-200 text-red-800 hover:bg-red-100 text-[10px] font-black uppercase tracking-wider`.
+- **Filter Pills (`SearchFilterBar.Pills`):** Separated by `border-t border-stone-100 pt-3`; chips use `rounded-md px-3 py-1.5 text-[10px] font-black uppercase tracking-wider` (`bg-stone-900 text-white` active, `bg-stone-50 text-stone-600 border-stone-200` inactive).
+- **Date Range (`SearchFilterBar.DateRange`):** Separated by `border-t border-stone-100 pt-3`; `From` / `To` date inputs in `h-9 rounded-lg bg-stone-50 border-stone-200` with `green-700` focus state.
+
 ### Floating Controls & Docks (Map / Canvas)
 - **Background:** `#ffffff` (solid white, no heavy glassmorphism blur)
 - **Border:** `1px solid #e7e5e3`

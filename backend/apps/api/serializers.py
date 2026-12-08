@@ -231,6 +231,7 @@ class NotificationSerializer(serializers.ModelSerializer):
 class AuditTrailSerializer(serializers.ModelSerializer):
     who_performed_username = serializers.CharField(source='who_performed.username', read_only=True, default='System')
     target_user_username = serializers.CharField(source='target_user.username', read_only=True, default=None)
+    category = serializers.CharField(read_only=True)
 
     class Meta:
         model = models.AuditTrail
@@ -241,6 +242,7 @@ class AuditTrailSerializer(serializers.ModelSerializer):
             'target_user',
             'target_user_username',
             'action_type',
+            'category',
             'what_performed',
             'ip_address',
             'when_performed',

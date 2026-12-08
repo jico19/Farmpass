@@ -1,5 +1,6 @@
-import { Activity, Calendar, User, Phone, Edit, Trash2, X, Search } from 'lucide-react';
+import { Activity, Calendar, User, Phone, Edit, Trash2 } from 'lucide-react';
 import DataTable from '../../../components/ui/DataTable';
+import SearchFilterBar from '../../../components/ui/SearchFilterBar';
 
 const ACTIVE_DAYS = 180;
 const isFarmerActive = (lastSurveyDate) => {
@@ -247,87 +248,49 @@ const SurveyListTable = ({
     );
 
     return (
-        <div className="border border-stone-200 bg-white rounded-xl shadow-xs overflow-hidden">
-            {/* Filter Active Ribbon */}
-            {filterFarmer && (
-                <div className="px-4 sm:px-6 py-2.5 bg-sky-50 border-b border-sky-100 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
-                        <User size={14} className="text-sky-700 shrink-0" />
-                        <span className="text-xs text-sky-900 font-bold truncate">
-                            Viewing surveys for: <strong>{filterFarmer}</strong> ({count} {count === 1 ? 'record' : 'records'})
-                        </span>
-                    </div>
-                </div>
-            )}
-
-            {/* Responsive Filter Bar */}
-            <div className="p-4 sm:p-5 border-b border-stone-200 bg-stone-50/50 space-y-3">
-                <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-stone-600">
-                        Search & Filter Records
-                    </span>
+        <div className="space-y-4">
+            {/* Standardized Search & Date Filter Bar */}
+            <SearchFilterBar>
+                <SearchFilterBar.Row>
+                    <SearchFilterBar.Search
+                        value={filterFarmer}
+                        onChange={(val) => onFilterChange('farmer_name', val)}
+                        ariaLabel="Filter by farmer name"
+                        placeholder="Filter by farmer name..."
+                    />
                     {isFiltered && (
-                        <button
-                            type="button"
-                            onClick={onClearFilters}
-                            className="text-stone-600 hover:text-red-600 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                        >
-                            <X size={13} /> Reset Filters
-                        </button>
+                        <SearchFilterBar.Controls>
+                            <SearchFilterBar.Reset onClick={onClearFilters} label="Reset Filters" />
+                        </SearchFilterBar.Controls>
                     )}
-                </div>
+                </SearchFilterBar.Row>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div className="relative">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
-                        <input
-                            type="text"
-                            value={filterFarmer}
-                            onChange={e => onFilterChange('farmer_name', e.target.value)}
-                            placeholder="Filter by farmer name..."
-                            aria-label="Filter by farmer name"
-                            className="w-full h-10 pl-9 pr-3 bg-white border border-stone-300 rounded-lg text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-green-700 focus:ring-1 focus:ring-green-700/20"
-                        />
+                <SearchFilterBar.DateRange
+                    label="Survey Date Range:"
+                    startId="survey-filter-date-from"
+                    endId="survey-filter-date-to"
+                    startDate={filterDateFrom}
+                    endDate={filterDateTo}
+                    onStartChange={(val) => onFilterChange('date_from', val)}
+                    onEndChange={(val) => onFilterChange('date_to', val)}
+                />
+            </SearchFilterBar>
+
+            <div className="border border-stone-200 bg-white rounded-xl shadow-xs overflow-hidden">
+                {/* Filter Active Ribbon */}
+                {filterFarmer && (
+                    <div className="px-4 sm:px-6 py-2.5 bg-sky-50 border-b border-sky-100 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <User size={14} className="text-sky-700 shrink-0" />
+                            <span className="text-xs text-sky-900 font-bold truncate">
+                                Viewing surveys for: <strong>{filterFarmer}</strong> ({count} {count === 1 ? 'record' : 'records'})
+                            </span>
+                        </div>
                     </div>
+                )}
 
-                    <div className="flex items-center h-10 bg-white border border-stone-300 rounded-lg overflow-hidden focus-within:border-green-700 focus-within:ring-1 focus-within:ring-green-700/20">
-                        <label
-                            htmlFor="survey-filter-date-from"
-                            className="px-2.5 h-full flex items-center bg-stone-50 border-r border-stone-200 text-[10px] font-black uppercase tracking-wider text-stone-500 shrink-0"
-                        >
-                            From
-                        </label>
-                        <input
-                            id="survey-filter-date-from"
-                            type="date"
-                            value={filterDateFrom}
-                            onChange={e => onFilterChange('date_from', e.target.value)}
-                            aria-label="Filter from date"
-                            className="w-full h-full px-2.5 bg-transparent text-xs font-medium text-stone-800 focus:outline-none"
-                        />
-                    </div>
-
-                    <div className="flex items-center h-10 bg-white border border-stone-300 rounded-lg overflow-hidden focus-within:border-green-700 focus-within:ring-1 focus-within:ring-green-700/20">
-                        <label
-                            htmlFor="survey-filter-date-to"
-                            className="px-2.5 h-full flex items-center bg-stone-50 border-r border-stone-200 text-[10px] font-black uppercase tracking-wider text-stone-500 shrink-0"
-                        >
-                            To
-                        </label>
-                        <input
-                            id="survey-filter-date-to"
-                            type="date"
-                            value={filterDateTo}
-                            onChange={e => onFilterChange('date_to', e.target.value)}
-                            aria-label="Filter to date"
-                            className="w-full h-full px-2.5 bg-transparent text-xs font-medium text-stone-800 focus:outline-none"
-                        />
-                    </div>
-                </div>
-            </div>
-
-            {/* Universal DataTable with Mobile Card Fallback */}
-            <DataTable
+                {/* Universal DataTable with Mobile Card Fallback */}
+                <DataTable
                 columns={columns}
                 data={surveys}
                 isLoading={isLoading}
@@ -350,7 +313,8 @@ const SurveyListTable = ({
                     offset,
                     onPageChange: onOffsetChange,
                 }}
-            />
+                />
+            </div>
         </div>
     );
 };

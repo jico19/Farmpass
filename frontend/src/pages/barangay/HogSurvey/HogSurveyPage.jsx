@@ -23,8 +23,17 @@ const HogSurveyPage = () => {
 
     // Filter state for the survey list
     const [filterFarmer, setFilterFarmer]     = useState('');
+    const [debouncedFilterFarmer, setDebouncedFilterFarmer] = useState('');
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo]     = useState('');
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedFilterFarmer(filterFarmer.trim());
+            setOffset(0);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [filterFarmer]);
 
     // Farmer roster panel state
     const [rosterOpen, setRosterOpen] = useState(false);
@@ -60,14 +69,14 @@ const HogSurveyPage = () => {
 
     // Query for all hog surveys in their assigned barangay
     const { data, isLoading, isFetching, isError, refetch } = useQuery({
-        queryKey: ['barangay-hog-surveys', limit, offset, filterFarmer, filterDateFrom, filterDateTo],
+        queryKey: ['barangay-hog-surveys', limit, offset, debouncedFilterFarmer, filterDateFrom, filterDateTo],
         queryFn: async () => {
             const res = await api.get('/hog-survey/', {
                 params: {
                     limit, offset,
-                    ...(filterFarmer   && { farmer_name: filterFarmer }),
-                    ...(filterDateFrom && { date_from: filterDateFrom }),
-                    ...(filterDateTo   && { date_to: filterDateTo }),
+                    ...(debouncedFilterFarmer && { farmer_name: debouncedFilterFarmer }),
+                    ...(filterDateFrom        && { date_from: filterDateFrom }),
+                    ...(filterDateTo          && { date_to: filterDateTo }),
                 }
             });
             return res.data;

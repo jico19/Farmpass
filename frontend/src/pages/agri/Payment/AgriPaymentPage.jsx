@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { usePayment, usePaymentStats } from "../../../hooks/usePayment";
+import { useDebouncedValue } from "../../../hooks/useDebouncedValue";
 import {
   DollarSign,
   CheckCircle2,
@@ -8,8 +9,6 @@ import {
   CreditCard,
   QrCode,
   Loader2,
-  Calendar,
-  Search,
   Filter,
   RefreshCw,
   Building,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import DataTable from "../../../components/ui/DataTable";
 import { KPICard, KPIGrid } from "../../../components/ui/KPICard";
+import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 import TransactionDetailModal from "./TransactionDetailModal";
 
 const CLEARED_STATUSES = "SUCCESS,CONFIRMED";
@@ -34,6 +34,7 @@ const AgriPaymentPage = () => {
   const [limit] = useState(10);
   const [offset, setOffset] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery.trim(), 300);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [methodFilter, setMethodFilter] = useState("ALL");
 
@@ -44,7 +45,7 @@ const AgriPaymentPage = () => {
 
   // Fetch paginated & filtered transactions
   const { data, isLoading, isError, refetch, isFetching } = usePayment(limit, offset, {
-    search: searchQuery,
+    search: debouncedSearch,
     status: statusFilter,
     method: methodFilter,
     startDate,
@@ -341,115 +342,91 @@ const AgriPaymentPage = () => {
       )}
 
       {/* 3. Filter & Search Controls */}
-      <div className="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4 shadow-xs">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
-          {/* Search Input */}
-          <div className="relative flex-1">
-            <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" size={16} />
-            <input
-              type="text"
-              aria-label="Search payment transactions"
-              placeholder="Search by Transaction ID (#TRX-XX), OR Number, Farmer Name, or Permit Number..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setOffset(0);
-              }}
-              className="w-full h-10 pl-9 pr-4 rounded-lg bg-stone-50 border border-stone-200 text-xs font-medium text-stone-900 placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-green-700 focus:ring-1 focus:ring-green-700 transition-all"
-            />
-          </div>
+      <SearchFilterBar>
+        <SearchFilterBar.Row>
+          <SearchFilterBar.Search
+            value={searchQuery}
+            onChange={(val) => {
+              setSearchQuery(val);
+              setOffset(0);
+            }}
+            isLoading={isFetching}
+            ariaLabel="Search payment transactions"
+            placeholder="Search by Transaction ID (#TRX-XX), OR Number, Farmer Name, or Permit Number..."
+          />
 
-          {/* Status Filter */}
-          <div className="w-full lg:w-44">
-            <select
+          <SearchFilterBar.Controls>
+            <SearchFilterBar.Select
+              icon={Filter}
+              ariaLabel="Filter by payment status"
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
+              onChange={(val) => {
+                setStatusFilter(val);
                 setOffset(0);
               }}
-              className="w-full h-10 px-3 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-800 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value={CLEARED_STATUSES}>All Cleared</option>
-              <option value="SUCCESS">Cleared (Success)</option>
-              <option value="CONFIRMED">Confirmed</option>
-              <option value="PENDING">Pending</option>
-              <option value="FAILED">Failed</option>
-            </select>
-          </div>
+              options={[
+                { value: "ALL", label: "All Statuses" },
+                { value: CLEARED_STATUSES, label: "All Cleared" },
+                { value: "SUCCESS", label: "Cleared (Success)" },
+                { value: "CONFIRMED", label: "Confirmed" },
+                { value: "PENDING", label: "Pending" },
+                { value: "FAILED", label: "Failed" },
+              ]}
+            />
 
-          {/* Payment Method Filter */}
-          <div className="w-full lg:w-48">
-            <select
+            <SearchFilterBar.Select
+              icon={CreditCard}
+              ariaLabel="Filter by payment gateway"
               value={methodFilter}
-              onChange={(e) => {
-                setMethodFilter(e.target.value);
+              onChange={(val) => {
+                setMethodFilter(val);
                 setOffset(0);
               }}
-              className="w-full h-10 px-3 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-800 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all"
-            >
-              <option value="ALL">All Gateways</option>
-              <option value={DIGITAL_METHODS}>All Digital Gateways</option>
-              <option value="ONLINE">Xendit Online</option>
-              <option value="qrph">QR Ph (Local Cash Merchant)</option>
-              <option value="gcash">GCash E-Wallet</option>
-              <option value="card">Credit / Debit Card</option>
-              <option value="paymaya">PayMaya</option>
-            </select>
-          </div>
-
-          {/* Refresh Button */}
-          <button
-            type="button"
-            onClick={() => { refetch(); refetchStats(); }}
-            disabled={isFetching}
-            className="btn-tactile h-10 px-4 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 hover:text-stone-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
-            title="Refresh Ledger"
-          >
-            <RefreshCw size={14} className={isFetching ? "animate-spin text-emerald-700" : ""} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
-
-        {/* Date Filter Row & Active Filter Clearer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100 text-xs">
-          <div className="flex items-center gap-2 text-stone-500">
-            <Calendar size={14} className="text-stone-400" />
-            <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-              Filter by Date Range:
-            </span>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                setOffset(0);
-              }}
-              className="h-8 rounded-lg border border-stone-200 px-2.5 text-xs font-mono bg-stone-50 text-stone-800 focus:outline-none focus:bg-white focus:border-emerald-600 transition-all"
+              options={[
+                { value: "ALL", label: "All Gateways" },
+                { value: DIGITAL_METHODS, label: "All Digital Gateways" },
+                { value: "ONLINE", label: "Xendit Online" },
+                { value: "qrph", label: "QR Ph (Local Cash Merchant)" },
+                { value: "gcash", label: "GCash E-Wallet" },
+                { value: "card", label: "Credit / Debit Card" },
+                { value: "paymaya", label: "PayMaya" },
+              ]}
             />
-            <span className="text-stone-400 font-bold">→</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                setOffset(0);
-              }}
-              className="h-8 rounded-lg border border-stone-200 px-2.5 text-xs font-mono bg-stone-50 text-stone-800 focus:outline-none focus:bg-white focus:border-emerald-600 transition-all"
-            />
-          </div>
 
-          {(searchQuery || statusFilter !== "ALL" || methodFilter !== "ALL" || startDate || endDate) && (
             <button
               type="button"
-              onClick={handleClearFilters}
-              className="text-xs font-medium text-emerald-700 hover:text-emerald-900 hover:underline transition-colors"
+              onClick={() => { refetch(); refetchStats(); }}
+              disabled={isFetching}
+              className="btn-tactile h-10 px-4 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 hover:text-stone-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+              title="Refresh Ledger"
             >
-              Reset Filters
+              <RefreshCw size={14} className={isFetching ? "animate-spin text-green-700" : ""} />
+              <span className="hidden sm:inline">Refresh</span>
             </button>
-          )}
-        </div>
-      </div>
+          </SearchFilterBar.Controls>
+        </SearchFilterBar.Row>
+
+        <SearchFilterBar.DateRange
+          label="Filter by Date Range:"
+          startId="payment-filter-date-from"
+          endId="payment-filter-date-to"
+          startDate={startDate}
+          endDate={endDate}
+          onStartChange={(val) => {
+            setStartDate(val);
+            setOffset(0);
+          }}
+          onEndChange={(val) => {
+            setEndDate(val);
+            setOffset(0);
+          }}
+          rightSlot={
+            (searchQuery || statusFilter !== "ALL" || methodFilter !== "ALL" || startDate || endDate) && (
+              <SearchFilterBar.Reset onClick={handleClearFilters} label="Reset Filters" />
+            )
+          }
+        />
+      </SearchFilterBar>
 
       {/* 4. Main Ledger Table */}
       <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xs">

@@ -6,11 +6,14 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction, IntegrityError
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
-from rest_framework import status, filters, viewsets
-from django.db.models import Q, Count, Case, When, Value, IntegerField, CharField, Max, F
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import status, viewsets
+from django.db.models import Q, Count, Case, When, Value, IntegerField, Max, F
 from . import serializers
 from . import models
 from . import services
+from .audit import AUDIT_CATEGORY_LABELS, get_audit_category_expr
+from .filters import AuditTrailFilter, UserFilter
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
@@ -40,8 +43,8 @@ def safe_parse_date(val):
 
 class UserViewSet(BaseModelViewSet):
     queryset = models.User.objects.all()
-    filter_backends = [filters.SearchFilter]
-    search_fields = ["username", "first_name", "last_name", "phone_no"]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = UserFilter
 
     def get_permissions(self):
         if self.action == "create":
@@ -87,14 +90,6 @@ class UserViewSet(BaseModelViewSet):
         else:
             # All other roles (OPV, Inspector, Farmer) can only see themselves
             queryset = models.User.objects.filter(id=user.id)
-
-        role_filter = self.request.query_params.get("role")
-        if role_filter:
-            queryset = queryset.filter(role=role_filter)
-
-        verification_status_filter = self.request.query_params.get("verification_status")
-        if verification_status_filter:
-            queryset = queryset.filter(verification_status=verification_status_filter)
 
         return (
             queryset.select_related("barangay", "verified_by")
@@ -610,6 +605,7 @@ class NotificationViewSet(BaseModelViewSet):
 class AuditTrailViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = serializers.AuditTrailSerializer
     queryset = models.AuditTrail.objects.all()
+    filterset_class = AuditTrailFilter
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
@@ -617,7 +613,11 @@ class AuditTrailViewSet(viewsets.ReadOnlyModelViewSet):
         if not user.is_authenticated:
             return models.AuditTrail.objects.none()
 
-        queryset = models.AuditTrail.objects.select_related("who_performed").order_by("-when_performed")
+        queryset = (
+            models.AuditTrail.objects.select_related("who_performed")
+            .annotate(category=get_audit_category_expr())
+            .order_by("-when_performed")
+        )
         if user.role in ["Farmer", "Inspector", "Barangay"]:
             return queryset.filter(who_performed=user)
         elif user.role in ["Agri", "Admin", "Opv"]:
@@ -640,65 +640,13 @@ class AuditTrailViewSet(viewsets.ReadOnlyModelViewSet):
         has_system_logs = qs.filter(who_performed__isnull=True).exists()
         actors = distinct_users + (1 if has_system_logs else 0)
 
-        category_expr = Case(
-            When(
-                Q(what_performed__icontains="release")
-                | Q(what_performed__icontains="approved")
-                | Q(what_performed__icontains="issued")
-                | Q(what_performed__icontains="confirmed"),
-                then=Value("Permits & Releases"),
-            ),
-            When(
-                Q(what_performed__icontains="submit")
-                | Q(what_performed__icontains="applied")
-                | Q(what_performed__icontains="application")
-                | Q(what_performed__icontains="requested"),
-                then=Value("Submissions & Requests"),
-            ),
-            When(
-                Q(what_performed__icontains="reject")
-                | Q(what_performed__icontains="flag")
-                | Q(what_performed__icontains="denied")
-                | Q(what_performed__icontains="cancelled")
-                | Q(what_performed__icontains="failed"),
-                then=Value("Rejections & Flags"),
-            ),
-            When(
-                Q(what_performed__icontains="override")
-                | Q(what_performed__icontains="manual")
-                | Q(what_performed__icontains="ocr")
-                | Q(what_performed__icontains="updated")
-                | Q(what_performed__icontains="modified"),
-                then=Value("Reviews & Overrides"),
-            ),
-            When(
-                Q(what_performed__icontains="survey")
-                | Q(what_performed__icontains="hog")
-                | Q(what_performed__icontains="census")
-                | Q(what_performed__icontains="barangay")
-                | Q(what_performed__icontains="pig"),
-                then=Value("Census & Geospatial"),
-            ),
-            When(
-                Q(what_performed__icontains="user")
-                | Q(what_performed__icontains="account")
-                | Q(what_performed__icontains="login")
-                | Q(what_performed__icontains="password")
-                | Q(what_performed__icontains="role"),
-                then=Value("User & System Admin"),
-            ),
-            default=Value("General Event"),
-            output_field=CharField(),
-        )
-
         top_row = (
-            qs.annotate(category=category_expr)
-            .values("category")
+            qs.values("category")
             .annotate(cnt=Count("id"))
             .order_by("-cnt", "category")
             .first()
         )
-        top_category = top_row["category"] if top_row else "None"
+        top_category = AUDIT_CATEGORY_LABELS.get(top_row["category"], "General Event") if top_row else "None"
 
         return Response(
             {

@@ -1,17 +1,25 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 
-export const useGetAuditTrail = (limit = 10, offset = 0) => {
+export const useGetAuditTrail = (
+    limit = 15,
+    offset = 0,
+    { search = "", category = "all", dateRange = "all" } = {}
+) => {
     return useQuery({
-        queryKey: ['audit-trail', limit, offset],
+        queryKey: ["audit-trail", limit, offset, search, category, dateRange],
         queryFn: async () => {
-            const res = await api.get('/audit-trail/', {
-                params: { limit, offset }
-            })
-            return res.data
-        }
-    })
-}
+            const params = { limit, offset };
+            if (search) params.search = search;
+            if (category && category !== "all") params.category = category;
+            if (dateRange && dateRange !== "all") params.date_range = dateRange;
+
+            const res = await api.get("/audit-trail/", { params });
+            return res.data;
+        },
+        placeholderData: keepPreviousData,
+    });
+};
 
 export const useGetAuditTrailStats = () => {
     return useQuery({
