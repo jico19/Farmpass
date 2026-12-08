@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle, XCircle, MessageSquare, UploadCloud, FileCheck2 } from 'lucide-react';
+import { CheckCircle, MessageSquare, UploadCloud, FileCheck2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import RemarksSelector from '../../../components/ui/RemarksSelector';
 import { OPV_PERMIT_REMARKS } from '../../../constants/remarksPresets';
@@ -9,7 +9,7 @@ import { OPV_PERMIT_REMARKS } from '../../../constants/remarksPresets';
  * Friendly-first design with natural language and industrial flat UI.
  * Validation Logic: Documents and AIC Verification are required for Approval. Remarks are required for all actions.
  */
-const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onInspectAic }) => {
+const OPVApprovalControls = ({ onApprove, onResubmit, aicNumber, onInspectAic }) => {
     const { register, getValues, setError, clearErrors, watch, setValue, formState: { errors } } = useForm({
         defaultValues: {
             remarks: '',
@@ -54,14 +54,14 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
         if (action === 'approve' && selectedTone === 'issue') {
             setError('remarks', {
                 type: 'manual',
-                message: "Cannot confirm health validation while issue/rejection remarks are selected.",
+                message: "Cannot confirm health validation while return/issue remarks are selected.",
             });
             return false;
         }
-        if ((action === 'reject' || action === 'resubmit') && selectedTone === 'positive') {
+        if (action === 'resubmit' && selectedTone === 'positive') {
             setError('remarks', {
                 type: 'manual',
-                message: "Please select a return or rejection reason instead of an approval note.",
+                message: "Please select a return reason instead of an approval note.",
             });
             return false;
         }
@@ -80,21 +80,6 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
     const hasFile = (fieldName) => {
         const fileList = watchedFiles[fieldName];
         return fileList && fileList.length > 0;
-    };
-
-    const handleRejectClick = async () => {
-        if (isProcessing) return;
-        const isRemarksValid = validateRemarks('reject');
-        if (isRemarksValid) {
-            setActiveAction('reject');
-            try {
-                await onReject(getValues());
-            } catch (error) {
-                console.error("Reject error", error);
-            } finally {
-                setActiveAction(null);
-            }
-        }
     };
 
     const handleResubmitClick = async () => {
@@ -298,29 +283,10 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
                 <button
                     type="button"
                     disabled={isProcessing || selectedTone === 'positive'}
-                    onClick={handleRejectClick}
-                    title={
-                        selectedTone === 'positive'
-                            ? "Select a return or rejection reason instead of an approval note"
-                            : undefined
-                    }
-                    className="w-full sm:w-auto border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-5 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
-                >
-                    {activeAction === 'reject' ? (
-                        <span className="loading loading-spinner loading-xs"></span>
-                    ) : (
-                        <XCircle size={16} strokeWidth={2.5} />
-                    )}
-                    Permanent Reject
-                </button>
-
-                <button
-                    type="button"
-                    disabled={isProcessing || selectedTone === 'positive'}
                     onClick={handleResubmitClick}
                     title={
                         selectedTone === 'positive'
-                            ? "Select a return or rejection reason instead of an approval note"
+                            ? "Select a return reason instead of an approval note"
                             : undefined
                     }
                     className="w-full sm:w-auto border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 px-5 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
@@ -339,7 +305,7 @@ const OPVApprovalControls = ({ onApprove, onReject, onResubmit, aicNumber, onIns
                     onClick={handleApproveClick}
                     title={
                         selectedTone === 'issue'
-                            ? "Clear issue/rejection remarks to confirm health validation"
+                            ? "Clear return/issue remarks to confirm health validation"
                             : undefined
                     }
                     className="w-full sm:w-auto bg-green-700 hover:bg-green-600 text-white px-7 py-2.5 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"

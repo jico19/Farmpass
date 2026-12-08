@@ -23,6 +23,7 @@ import BarChartComponent from '../../../components/charts/BarChart';
 import HorizontalBarChart from '../../../components/charts/HorizontalBarChart';
 import ChartTakeaway from '../../../components/ui/ChartTakeaway';
 import { useState, useEffect } from 'react';
+import { formatDate } from '../../../lib/utils';
 import AnimatedDialog from '../../../components/motion/AnimatedDialog';
 
 const FarmerDashboard = () => {
@@ -346,7 +347,7 @@ const FarmerDashboard = () => {
                             <Link key={app.id} to={`/farmer/application/detail/${app.id}`} className="group p-3.5 sm:p-4 flex items-center justify-between gap-2 hover:bg-stone-50/80 transition-colors duration-150">
                                 <div className="min-w-0">
                                     <p className="text-xs font-black text-stone-900 truncate uppercase tracking-tight group-hover:text-green-800 transition-colors">{app.application_id}</p>
-                                    <p className="text-[10px] font-medium text-stone-500 mt-0.5">{app.transport_date}</p>
+                                    <p className="text-[10px] font-medium text-stone-500 mt-0.5">{formatDate(app.transport_date)}</p>
                                 </div>
                                 <div className="flex items-center gap-2.5 shrink-0">
                                     <StatusBadge status={app.status} />

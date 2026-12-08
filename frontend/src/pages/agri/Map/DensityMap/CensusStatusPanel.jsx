@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, Truck, Filter, AlertTriangle, CheckCircle2, Users, UserCheck, Phone, Search } from "lucide-react";
 import { LAYER_TIERS } from './mapTiers';
+import { formatDate } from '../../../../lib/utils';
 
 const RECON_BADGE = {
     exceeds_stock: { label: 'Exceeds census', cls: 'border-red-200 bg-red-50 text-red-700' },
@@ -59,11 +60,7 @@ function ReleasedPermitsList({ permits = [], isLoading = false }) {
             </p>
             <ul className="max-h-44 divide-y divide-stone-100 overflow-y-auto rounded-lg border border-stone-200 bg-white">
                 {permits.map((permit) => {
-                    const formattedDate = permit.transport_date
-                        ? new Date(`${permit.transport_date}T00:00:00`).toLocaleDateString('en-PH', {
-                            month: 'short', day: 'numeric', year: 'numeric',
-                        })
-                        : null;
+                    const formattedDate = permit.transport_date ? formatDate(permit.transport_date, { fallback: null }) : null;
                     return (
                         <li key={permit.id}>
                             <Link
@@ -252,7 +249,7 @@ function BarangayDirectorySection({ directory, isLoading, isError, periodLabel }
                                             ) : (
                                                 <span>No contact</span>
                                             )}
-                                            {raiser.survey_date && <span>· {raiser.survey_date}</span>}
+                                            {raiser.survey_date && <span>· {formatDate(raiser.survey_date)}</span>}
                                         </div>
                                     </div>
                                     <span className="shrink-0 rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-stone-800">
@@ -328,9 +325,8 @@ const CensusStatusPanel = ({
     const outflows = selectedBarangay ? transportRecord?.total_transported
         : transportVolume.length ? transportVolume.reduce((sum, row) => sum + Number(row.total_transported || 0), 0) : null;
     const censusDate = periodRecord?.census_date
-        ? new Date(`${periodRecord.census_date}T00:00:00`).toLocaleDateString('en-PH', {
-            month: 'short', day: 'numeric', year: 'numeric',
-        }) : null;
+        ? formatDate(periodRecord.census_date, { fallback: null })
+        : null;
 
     const selectAndFocus = (name) => {
         setSelectedBarangay(name);

@@ -20,6 +20,7 @@ import DataTable from "../../../components/ui/DataTable";
 import { KPICard, KPIGrid } from "../../../components/ui/KPICard";
 import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 import TransactionDetailModal from "./TransactionDetailModal";
+import { formatDate } from "../../../lib/utils";
 
 const CLEARED_STATUSES = "SUCCESS,CONFIRMED";
 const DIGITAL_METHODS = "ONLINE,qrph,gcash,card,paymaya";
@@ -124,7 +125,7 @@ const AgriPaymentPage = () => {
             )}
           </div>
           <p className="text-[10px] text-stone-400 font-mono">
-            {p.created_at ? new Date(p.created_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : ""}
+            {formatDate(p.created_at, { fallback: "" })}
           </p>
         </div>
       ),

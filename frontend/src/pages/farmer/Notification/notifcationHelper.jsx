@@ -1,4 +1,5 @@
 import { CheckCircle2, AlertTriangle, Info, CreditCard, FilesIcon, FileText, Users, Bell } from "lucide-react";
+import { formatDate } from "../../../lib/utils";
 
 export const getRelativeTime = (dateString) => {
     if (!dateString) return '';
@@ -10,7 +11,7 @@ export const getRelativeTime = (dateString) => {
     if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
     if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
     if (diffInSeconds < 172800) return 'Yesterday';
-    return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+    return formatDate(date);
 };
 
 export const getIconInfo = (type) => {

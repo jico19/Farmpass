@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PH_TIMEZONE, parseDateValue } from '../../lib/utils';
 
 export const CHART_PALETTE = [
     '#15803d', // FarmPass emerald/green-700
@@ -19,14 +20,14 @@ export const formatChartDate = (dateString) => {
         return dateString;
     }
 
-    const date = new Date(dateString);
-    if (Number.isNaN(date.getTime())) return dateString;
+    const date = parseDateValue(dateString);
+    if (!date) return dateString;
 
     if (typeof dateString === 'string' && dateString.length === 7 && dateString.includes('-')) {
-        return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        return date.toLocaleDateString('en-PH', { month: 'short', year: 'numeric', timeZone: PH_TIMEZONE });
     }
 
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: PH_TIMEZONE });
 };
 
 /**

@@ -1,6 +1,7 @@
 import { Activity, Calendar, User, Phone, Edit, Trash2 } from 'lucide-react';
 import DataTable from '../../../components/ui/DataTable';
 import SearchFilterBar from '../../../components/ui/SearchFilterBar';
+import { formatDate } from '../../../lib/utils';
 
 const ACTIVE_DAYS = 180;
 const isFarmerActive = (lastSurveyDate) => {
@@ -48,9 +49,9 @@ const SurveyListTable = ({
             headerClassName: 'px-4 py-3.5 whitespace-nowrap',
             className: 'px-4 py-3.5 whitespace-nowrap',
             render: (survey) => (
-                <div className="font-mono tabular-nums font-semibold flex items-center gap-1.5 text-stone-700">
+                <div className="font-semibold flex items-center gap-1.5 text-stone-700">
                     <Calendar size={13} className="text-stone-400 shrink-0" />
-                    {survey.survey_date}
+                    {formatDate(survey.survey_date)}
                 </div>
             ),
         },
@@ -125,7 +126,7 @@ const SurveyListTable = ({
                     <button
                         type="button"
                         onClick={() => onEdit(survey)}
-                        aria-label={`Edit survey for ${survey.farmer_name || survey.survey_date}`}
+                        aria-label={`Edit survey for ${survey.farmer_name || formatDate(survey.survey_date)}`}
                         title="Edit survey"
                         className="w-8 h-8 bg-white border border-stone-200 hover:bg-stone-100 hover:border-stone-300 text-stone-600 hover:text-stone-900 rounded-md transition-colors inline-flex items-center justify-center shadow-2xs"
                     >
@@ -134,7 +135,7 @@ const SurveyListTable = ({
                     <button
                         type="button"
                         onClick={() => onDelete(survey)}
-                        aria-label={`Delete survey for ${survey.farmer_name || survey.survey_date}`}
+                        aria-label={`Delete survey for ${survey.farmer_name || formatDate(survey.survey_date)}`}
                         title="Delete survey"
                         className="w-8 h-8 bg-white border border-red-200 hover:bg-red-50 hover:border-red-300 text-red-600 rounded-md transition-colors inline-flex items-center justify-center shadow-2xs"
                     >
@@ -158,9 +159,9 @@ const SurveyListTable = ({
                 >
                     {/* Header: Date + Total Pigs */}
                     <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-2.5">
-                        <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-stone-600">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-stone-600">
                             <Calendar size={14} className="text-stone-400" />
-                            <span>{survey.survey_date}</span>
+                            <span>{formatDate(survey.survey_date)}</span>
                         </div>
                         <span className="text-xs font-mono font-black text-green-800 bg-green-100 px-2 py-0.5 rounded-md border border-green-200">
                             {survey.total_pigs} pigs

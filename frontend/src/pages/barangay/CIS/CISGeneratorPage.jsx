@@ -5,6 +5,7 @@ import useAuthStore from '../../../store/authStore';
 import { numberToWords } from '../../../lib/numberToWords';
 import { buildDestinationString, getBarangays, getMunicipalities } from '../../../lib/region4a';
 import ConfirmationModal from '../../../components/ui/ConfirmationModal';
+import { formatDate } from '../../../lib/utils';
 
 const PRINT_STYLES = `
 @media print {
@@ -34,14 +35,7 @@ const PRINT_STYLES = `
 }
 `;
 
-const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-
-const formatShipmentDate = (iso) => {
-    if (!iso) return '';
-    const [y, m, d] = iso.split('-').map(Number);
-    if (!y || !m || !d) return iso;
-    return `${months[m - 1]} ${String(d).padStart(2, '0')}, ${y}`;
-};
+const formatShipmentDate = (iso) => formatDate(iso, { fallback: '' });
 
 const getTodayIso = () => {
     const today = new Date();

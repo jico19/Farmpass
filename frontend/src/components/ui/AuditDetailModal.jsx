@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { withAnimatedDialog } from '../../lib/withAnimatedDialog';
+import { formatDate } from '../../lib/utils';
 import { 
     X, 
     Copy, 
@@ -29,23 +30,6 @@ const AuditDetailModal = ({ isOpen, onClose, log, categoryInfo }) => {
         } catch {
             // Clipboard permission denied or insecure context
         }
-    };
-
-    const formatDate = (dateString) => {
-        if (!dateString) return 'Unknown Date';
-        const date = new Date(dateString);
-        return date.toLocaleDateString('en-PH', { 
-            weekday: 'short',
-            month: 'short', 
-            day: 'numeric', 
-            year: 'numeric',
-            timeZone: 'Asia/Manila',
-        }) + ' at ' + date.toLocaleTimeString('en-PH', { 
-            hour: '2-digit', 
-            minute: '2-digit', 
-            second: '2-digit',
-            timeZone: 'Asia/Manila',
-        });
     };
 
     const getRelativeTime = (dateString) => {
@@ -126,7 +110,7 @@ const AuditDetailModal = ({ isOpen, onClose, log, categoryInfo }) => {
                                 </span>
                             </div>
                             <p className="text-xs font-bold text-stone-900">
-                                {formatDate(log.when_performed)}
+                                {formatDate(log.when_performed, { includeTime: true, showSeconds: true, fallback: 'Unknown Date' })}
                             </p>
                             <p className="text-[10px] text-emerald-700 font-bold uppercase tracking-wider">
                                 {getRelativeTime(log.when_performed)}

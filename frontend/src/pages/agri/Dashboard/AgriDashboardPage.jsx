@@ -10,6 +10,7 @@ import { useGetAgriDashboard, useGetDashboardInsights } from '../../../hooks/use
 import MultiSeriesBarChart from '../../../components/charts/MultiSeriesBarChart';
 import HorizontalBarChart from '../../../components/charts/HorizontalBarChart';
 import ChartTakeaway from '../../../components/ui/ChartTakeaway';
+import { formatDate } from '../../../lib/utils';
 
 
 /**
@@ -54,7 +55,7 @@ const AgriOfficerKPIDashboard = () => {
                 <div className="flex items-center gap-3">
                     <div className="bg-stone-50 border border-stone-200 px-3.5 py-1.5 rounded-lg shadow-2xs">
                         <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">System Date</p>
-                        <p className="text-xs font-black text-stone-900 uppercase mt-0.5">{new Date().toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}</p>
+                        <p className="text-xs font-black text-stone-900 uppercase mt-0.5">{formatDate(new Date())}</p>
                     </div>
                 </div>
             </div>
@@ -118,7 +119,7 @@ const AgriOfficerKPIDashboard = () => {
                         <p className="text-[10px] font-black uppercase text-stone-400 tracking-widest">Barangay Pig Supply</p>
                         <h2 className="text-base md:text-lg font-black text-stone-900 uppercase">Registered Pigs vs. 30-Day Shipped</h2>
                         <p className="text-xs text-stone-500 mt-0.5">
-                            Census: {metrics?.census?.date || 'No data'} · Coverage: {metrics?.census?.coverage?.observed_barangays || 0} of {metrics?.census?.coverage?.total_barangays || 0} barangays.
+                            Census: {formatDate(metrics?.census?.date, { fallback: 'No data' })} · Coverage: {metrics?.census?.coverage?.observed_barangays || 0} of {metrics?.census?.coverage?.total_barangays || 0} barangays.
                         </p>
                     </div>
                     <MultiSeriesBarChart

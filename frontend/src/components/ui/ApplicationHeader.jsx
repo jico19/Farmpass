@@ -2,6 +2,7 @@ import Skeleton from 'react-loading-skeleton';
 import { useContentLoading } from './loadingContext';
 import { MapPin, Calendar, Clipboard, Package } from 'lucide-react';
 import StatusBadge from './StatusBadge';
+import { formatDate } from '../../lib/utils';
 
 /**
  * Application Header
@@ -63,7 +64,7 @@ const ApplicationHeader = ({ data }) => {
                 />
                 <DetailItem 
                     label="Travel Date" 
-                    value={data.transport_date} 
+                    value={formatDate(data.transport_date)} 
                     icon={<Calendar size={14} aria-hidden="true" className="text-green-700 shrink-0" />} 
                 />
             </div>

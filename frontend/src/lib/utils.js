@@ -1,5 +1,5 @@
-import { matchesAccount } from './browserAccount';
-import { connectionMessage } from './connection';
+import { matchesAccount } from './browserAccount.js';
+import { connectionMessage } from './connection.js';
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge"
 
@@ -101,36 +101,105 @@ export const PH_TIMEZONE = 'Asia/Manila';
 export const getTodayPHDate = () =>
     new Intl.DateTimeFormat('en-CA', { timeZone: PH_TIMEZONE }).format(new Date());
 
-export const formatDate = (dateString, options = {}) => {
-    if (!dateString) return 'Unknown Date';
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return 'Unknown Date';
-    
-    if (options.dateOnly) {
-        return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: PH_TIMEZONE });
+const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+const YEAR_MONTH_REGEX = /^(\d{4})-(\d{2})$/;
+const LOCAL_DATETIME_AMPM_REGEX = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i;
+
+/**
+ * Safely parses Date objects, date-only ISO strings (YYYY-MM-DD),
+ * year-month strings (YYYY-MM), backend local timestamps (YYYY-MM-DD HH:MM AM/PM),
+ * and full ISO timestamps without off-by-one-day timezone shifts.
+ */
+export const parseDateValue = (value) => {
+    if (!value) return null;
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? null : value;
     }
-    
+    if (typeof value !== 'string') {
+        const d = new Date(value);
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    const dateOnlyMatch = DATE_ONLY_REGEX.exec(trimmed);
+    if (dateOnlyMatch) {
+        const [, y, m, d] = dateOnlyMatch.map(Number);
+        const date = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    const yearMonthMatch = YEAR_MONTH_REGEX.exec(trimmed);
+    if (yearMonthMatch) {
+        const [, y, m] = yearMonthMatch.map(Number);
+        const date = new Date(Date.UTC(y, m - 1, 15, 12, 0, 0));
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    const ampmMatch = LOCAL_DATETIME_AMPM_REGEX.exec(trimmed);
+    if (ampmMatch) {
+        const y = Number(ampmMatch[1]);
+        const m = Number(ampmMatch[2]);
+        const d = Number(ampmMatch[3]);
+        let hours = Number(ampmMatch[4]);
+        const minutes = Number(ampmMatch[5]);
+        const seconds = ampmMatch[6] ? Number(ampmMatch[6]) : 0;
+        const meridiem = ampmMatch[7].toUpperCase();
+        if (meridiem === 'PM' && hours < 12) hours += 12;
+        if (meridiem === 'AM' && hours === 12) hours = 0;
+        const date = new Date(Date.UTC(y, m - 1, d, hours - 8, minutes, seconds));
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    const date = new Date(trimmed);
+    return Number.isNaN(date.getTime()) ? null : date;
+};
+
+export const formatDate = (dateString, options = {}) => {
+    const fallback = options.fallback ?? '—';
+    if (!dateString) return fallback;
+    const date = parseDateValue(dateString);
+    if (!date) return fallback;
+
     if (options.chartFormat) {
         return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: PH_TIMEZONE });
     }
-    
-    return date.toLocaleDateString('en-PH', { 
-        weekday: 'short',
-        month: 'short', 
-        day: 'numeric', 
+
+    const datePart = date.toLocaleDateString('en-PH', {
+        month: 'long',
+        day: 'numeric',
         year: 'numeric',
         timeZone: PH_TIMEZONE,
-    }) + ' at ' + date.toLocaleTimeString('en-PH', { 
-        hour: '2-digit', 
-        minute: '2-digit',
-        second: options.showSeconds ? '2-digit' : undefined,
-        timeZone: PH_TIMEZONE,
     });
+
+    if (options.includeTime) {
+        const timePart = date.toLocaleTimeString('en-PH', {
+            hour: 'numeric',
+            minute: '2-digit',
+            second: options.showSeconds ? '2-digit' : undefined,
+            hour12: true,
+            timeZone: PH_TIMEZONE,
+        });
+        return `${datePart} at ${timePart}`;
+    }
+
+    return datePart;
+};
+
+export const formatDateRange = (start, end, separator = ' – ') => {
+    const startFormatted = formatDate(start, { fallback: '' });
+    const endFormatted = formatDate(end, { fallback: '' });
+    if (!startFormatted && !endFormatted) return '—';
+    if (!endFormatted || startFormatted === endFormatted) return startFormatted || endFormatted;
+    if (!startFormatted) return endFormatted;
+    return `${startFormatted}${separator}${endFormatted}`;
 };
 
 export const formatRelativeTime = (dateString) => {
     if (!dateString) return '';
-    const date = new Date(dateString);
+    const date = parseDateValue(dateString);
+    if (!date) return '';
     const now = new Date();
     const diffInSeconds = Math.floor((now - date) / 1000);
     
@@ -146,7 +215,7 @@ export const formatRelativeTime = (dateString) => {
     const diffDays = Math.floor(diffInSeconds / 86400);
     if (diffDays === 1) return 'Yesterday';
     if (diffDays < 7) return `${diffDays} days ago`;
-    return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: PH_TIMEZONE });
+    return formatDate(date);
 };
 
 /**
