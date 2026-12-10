@@ -23,7 +23,7 @@ import ViewerControlsTooltip from './ViewerControlsTooltip';
  * Provides controls for zoom, rotation, reset, download, and external view.
  * Uses React Portal to prevent CSS transform containing block trapping from parent modals.
  */
-const FileViewerModal = ({ isOpen, onClose, fileUrl, fileName, title = "Document Preview", subtitle }) => {
+const FileViewerModal = ({ isOpen, onClose, fileUrl, fileName, documentType, title = "Document Preview", subtitle }) => {
 
     const [imageFailed, setImageFailed] = useState(false);
     const [imageAttempt, setImageAttempt] = useState(0);
@@ -38,7 +38,7 @@ const FileViewerModal = ({ isOpen, onClose, fileUrl, fileName, title = "Document
     if (!isOpen || !fileUrl || typeof document === 'undefined') return null;
 
     const resolvedUrl = getAuthenticatedMediaUrl(fileUrl);
-    const isPdf = isPdfFile(resolvedUrl, { fileName });
+    const isPdf = isPdfFile(resolvedUrl, { fileName, documentType });
 
     const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.25, 3));
     const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.25, 0.5));

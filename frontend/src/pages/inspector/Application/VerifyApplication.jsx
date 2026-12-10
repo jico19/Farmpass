@@ -411,6 +411,7 @@ const VerifyApplication = () => {
                                 type="button"
                                 onClick={() => setPreviewDoc({
                                     url: issuedPermit.permit_pdf,
+                                    fileName: `Permit_${issuedPermit.permit_number || application.application_id}.pdf`,
                                     title: `Official Transport Permit - ${issuedPermit.permit_number}`,
                                     subtitle: `Issued to ${application.farmer_name}`
                                 })}
@@ -438,6 +439,8 @@ const VerifyApplication = () => {
                                 type="button"
                                 onClick={() => setPreviewDoc({
                                     url: issuedPermit?.mao_certificate_pdf || application?.mao_certificate_pdf,
+                                    fileName: `MAO_Certificate_${application.application_id}.pdf`,
+                                    documentType: 'mao_certificate',
                                     title: `MAO ASF-Free Health Certification`,
                                     subtitle: `Origin: Brgy. ${application.origins?.[0]?.barangay_name || 'Sariaya'}`
                                 })}
@@ -492,6 +495,12 @@ const VerifyApplication = () => {
                                 type="button"
                                 onClick={() => setPreviewDoc({
                                     url: doc.file,
+                                    documentType: doc.document_type,
+                                    fileName: doc.document_type === 'aic'
+                                        ? `AIC_${application.application_id}.pdf`
+                                        : doc.document_type === 'mao_certificate'
+                                            ? `MAO_Certificate_${application.application_id}.pdf`
+                                            : undefined,
                                     title: doc.document_type_display,
                                     subtitle: `Application #${application.application_id}`
                                 })}
@@ -510,6 +519,8 @@ const VerifyApplication = () => {
                 isOpen={!!previewDoc}
                 onClose={() => setPreviewDoc(null)}
                 fileUrl={previewDoc?.url}
+                fileName={previewDoc?.fileName}
+                documentType={previewDoc?.documentType}
                 title={previewDoc?.title}
                 subtitle={previewDoc?.subtitle}
             />
