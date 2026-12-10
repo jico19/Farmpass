@@ -548,3 +548,42 @@ def test_issued_permit_detail_reports_generating_when_mao_pdf_pending(case):
     assert ready_res.data["is_generating"] is False
     assert ready_res.data["generating"] == []
     assert ready_res.data["mao_certificate"]
+
+
+@pytest.mark.django_db
+def test_release_forces_mao_pdf_regeneration_when_pre_release_pdf_exists(case, django_capture_on_commit_callbacks):
+    from django.test import override_settings
+    from apps.permits.services import issue_permit
+    from apps.payment.services import farmer_simulate_payment
+
+    app, users, _ = case
+    forward(app)
+    approve_opv_validation(app, users["Opv"], {"aic_verified": True}, documents())
+    app.refresh_from_db()
+
+    # Confirm MAO cert before IssuedPermit exists and generate initial PDF
+    with mock.patch("apps.documents.services.generate_mao_certificate_pdf"):
+        confirm_mao_certificate(app, users["Agri"], confirmed=True, reference="Official review 456")
+    generate_mao_certificate_pdf.func(app.pk)
+    app.refresh_from_db()
+    assert app.mao_certificate_pdf
+    original_name = app.mao_certificate_pdf.name
+
+    # Issue and pay -> release should enqueue MAO cert regeneration with force=True
+    issue_permit(app, users["Agri"])
+    with mock.patch("apps.payment.services.generate_permit_pdf"), \
+            mock.patch("apps.payment.services.generate_aic_pdf"), \
+            mock.patch("apps.payment.services.generate_mao_certificate_pdf") as mao_task, \
+            override_settings(DEBUG=True), \
+            django_capture_on_commit_callbacks(execute=True):
+        farmer_simulate_payment(app.pk, users["Farmer"], "gcash")
+
+    mao_task.enqueue.assert_called_once_with(permit_application_id=app.pk, force=True)
+
+    # Running with force=True overwrites the pre-release file rather than skipping
+    result = generate_mao_certificate_pdf.func(app.pk, force=True)
+    assert "Generated" in result
+    app.refresh_from_db()
+    assert app.mao_certificate_pdf
+    assert app.issued_permit.mao_certificate_pdf
+    assert app.mao_certificate_pdf.name != original_name or app.mao_certificate_pdf.size > 0

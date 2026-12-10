@@ -229,7 +229,13 @@ def verify_permit(qr_token, user):
     if user.role not in ["Agri", "Opv", "Inspector", "Farmer"]:
         raise PermissionDenied("Unauthorized")
 
-    issued_permit_instance = get_object_or_404(models.IssuedPermit, qr_token=qr_token)
+    issued_permit_instance = models.IssuedPermit.objects.filter(qr_token=qr_token).first()
+    if issued_permit_instance is None and user.role in ["Agri", "Opv", "Inspector"]:
+        issued_permit_instance = get_object_or_404(
+            models.IssuedPermit, application__application_id=qr_token
+        )
+    elif issued_permit_instance is None:
+        issued_permit_instance = get_object_or_404(models.IssuedPermit, qr_token=qr_token)
     application_instance = issued_permit_instance.application
 
     if user.role == "Farmer" and application_instance.farmer != user:

@@ -506,7 +506,7 @@ def render_permit_pdf_buffer(ctx):
     story.append(Spacer(1, 7))
 
     # 7. Section IV: Digital Security & Checkpoint QR Verification Dock
-    qr = qrcode.QRCode(version=1, box_size=10, border=1)
+    qr = qrcode.QRCode(version=1, box_size=10, border=3)
     qr.add_data(ctx["qr_url"])
     qr.make(fit=True)
     qr_img = qr.make_image(fill_color="black", back_color="white")
@@ -1166,7 +1166,7 @@ def get_ordinal_day(day: int) -> str:
 
 
 @task()
-def generate_mao_certificate_pdf(permit_application_id, current_attempt=1, issued_by_user_id=None):
+def generate_mao_certificate_pdf(permit_application_id, current_attempt=1, issued_by_user_id=None, force=False):
     """
     Background task to generate an official Office of the Municipal Agriculturist (OMA / MAO)
     ASF-Free & Swine Health Monitoring Certification PDF.
@@ -1210,9 +1210,10 @@ def generate_mao_certificate_pdf(permit_application_id, current_attempt=1, issue
             if not application.mao_certificate_number or not application.mao_cert_issued_at:
                 return "Skipped MAO Certificate PDF: confirmation metadata is incomplete."
 
-            # Retain existing files, including certificates created before deployment.
+            # Retain existing files, including certificates created before deployment,
+            # unless explicitly regenerated (e.g. on release to embed issued_permit.qr_token).
             existing_pdf = application.mao_certificate_pdf or (issued_permit.mao_certificate_pdf if issued_permit else None)
-            if existing_pdf:
+            if existing_pdf and not force:
                 if not application.mao_certificate_pdf:
                     application.mao_certificate_pdf = existing_pdf.name
                     application.save(update_fields=["mao_certificate_pdf"])
@@ -1456,6 +1457,6 @@ def generate_mao_certificate_pdf(permit_application_id, current_attempt=1, issue
     except Exception as e:
         _retry_pdf_task(
             generate_mao_certificate_pdf, "MAO Certificate", permit_application_id, current_attempt, e,
-            extra_kwargs={"issued_by_user_id": issued_by_user_id},
+            extra_kwargs={"issued_by_user_id": issued_by_user_id, "force": force},
         )
 

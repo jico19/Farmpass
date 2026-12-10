@@ -62,8 +62,16 @@ def _release_permit_and_queue_pdfs(application, *, queue_mao=True):
     has_mao_pdf = bool(application.mao_certificate_pdf or issued_permit.mao_certificate_pdf)
     transaction.on_commit(lambda f=generate_permit_pdf, k=p_app_pk: f.enqueue(permit_application_id=k))
     transaction.on_commit(lambda f=generate_aic_pdf, k=p_app_pk: f.enqueue(permit_application_id=k))
-    if queue_mao and not has_mao_pdf:
-        transaction.on_commit(lambda f=generate_mao_certificate_pdf, k=p_app_pk: f.enqueue(permit_application_id=k))
+    if queue_mao:
+        if has_mao_pdf:
+            # Regenerate pre-release MAO cert so its QR encodes issued_permit.qr_token
+            transaction.on_commit(
+                lambda f=generate_mao_certificate_pdf, k=p_app_pk: f.enqueue(permit_application_id=k, force=True)
+            )
+        else:
+            transaction.on_commit(
+                lambda f=generate_mao_certificate_pdf, k=p_app_pk: f.enqueue(permit_application_id=k)
+            )
     return True
 
 
