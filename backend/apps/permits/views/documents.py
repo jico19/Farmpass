@@ -26,8 +26,8 @@ class SubmittedDocumentViewSet(BaseModelViewSet):
         if user.role == "Farmer":
             return models.SubmittedDocument.objects.filter(
                 origin__application__farmer=user
-            )
-        return models.SubmittedDocument.objects.all()
+            ).order_by("id")
+        return models.SubmittedDocument.objects.all().order_by("id")
 
     def retrieve(self, request, *args, **kwargs):
         pk = self.kwargs.get("pk")

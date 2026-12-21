@@ -296,8 +296,8 @@ class PermitApplicationDetailSerializer(serializers.ModelSerializer):
         seen = set()
         all_docs = []
         request = self.context.get("request")
-        for origin in obj.origins.all():
-            for doc in origin.documents.all():
+        for origin in sorted(obj.origins.all(), key=lambda o: o.id):
+            for doc in sorted(origin.documents.all(), key=lambda d: d.id):
                 key = (doc.document_type, doc.file.name if doc.file else None)
                 if key not in seen:
                     seen.add(key)

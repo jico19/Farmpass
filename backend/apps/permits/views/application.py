@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError, PermissionDenied, MethodNotAllowed
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 from apps.api.base import BaseModelViewSet
 from apps.api.services import get_farmer_kyc_state
@@ -69,8 +69,17 @@ class PermitApplicationViewSet(BaseModelViewSet):
         return qs.select_related(
             "farmer", "farmer__barangay", "issued_permit", "opv_validation", "mao_confirmed_by"
         ).prefetch_related(
-            "origins__barangay",
-            "origins__documents__ocr",
+            Prefetch(
+                "origins",
+                queryset=models.TransportOrigin.objects.select_related("barangay")
+                .order_by("id")
+                .prefetch_related(
+                    Prefetch(
+                        "documents",
+                        queryset=models.SubmittedDocument.objects.select_related("ocr").order_by("id"),
+                    )
+                ),
+            ),
         )
 
     @action(detail=False, methods=["get"])

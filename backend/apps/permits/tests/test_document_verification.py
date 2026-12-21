@@ -285,3 +285,33 @@ def test_seeded_shared_sample_media_uses_default_storage():
         seed._SEED_SAMPLE_FILES.clear()
         if stored_name and default_storage.exists(stored_name):
             default_storage.delete(stored_name)
+
+
+@pytest.mark.django_db
+def test_document_list_order_stays_stable_after_review(reviewed_app):
+    app, cis_doc, agri = reviewed_app
+    origin = cis_doc.origin
+    hl_doc = SubmittedDocument.objects.create(
+        origin=origin, document_type="handlers_license", file=png_upload("hl.png", color=(10, 10, 10))
+    )
+    tcr_doc = SubmittedDocument.objects.create(
+        origin=origin, document_type="transport_carrier_reg", file=png_upload("tcr.png", color=(20, 20, 20))
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=agri)
+
+    before = client.get(f"/application/{app.id}/")
+    assert before.status_code == 200
+    before_ids = [d["id"] for d in before.data["all_documents"]]
+    assert before_ids == [cis_doc.id, hl_doc.id, tcr_doc.id]
+
+    # Mark the first document reviewed (updates its Postgres tuple)
+    rev = client.post(f"/document/{cis_doc.id}/review/")
+    assert rev.status_code == 200
+
+    after = client.get(f"/application/{app.id}/")
+    assert after.status_code == 200
+    after_ids = [d["id"] for d in after.data["all_documents"]]
+    assert after_ids == before_ids
+    assert [d["id"] for d in after.data["origins"][0]["documents"]] == before_ids
