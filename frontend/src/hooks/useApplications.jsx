@@ -76,6 +76,26 @@ export const useOCRUpdate = () => {
 }
 
 
+export const usePreValidateApplication = () => {
+    return useMutation({
+        mutationFn: async (formData) => {
+            const res = await api.post('/application/pre-validate/', formData)
+            return res.data
+        },
+        onError: (error) => {
+            const data = error?.response?.data
+            if (data?.code === 'document_mismatch') {
+                toast.error("Document mismatch detected", {
+                    description: "Please review the highlighted items before sending."
+                })
+                return
+            }
+            toast.error(getErrorMessage(error, "Could not validate your documents."))
+        }
+    })
+}
+
+
 export const useCreateApplication = () => {
     const query = useQueryClient()
     return useMutation({
@@ -89,6 +109,12 @@ export const useCreateApplication = () => {
             query.invalidateQueries({ queryKey: ['farmer_metrics'] })
             query.invalidateQueries({ queryKey: ['agri_metrics'] })
         }, onError: (error) => {
+            if (error?.response?.data?.code === 'document_mismatch') {
+                toast.error("Document mismatch detected", {
+                    description: "Please review the highlighted items before sending."
+                })
+                return
+            }
             toast.error(getErrorMessage(error, "Could not complete this action."))
         }
     })
@@ -110,6 +136,12 @@ export const useResubmitApplication = () => {
             queryClient.invalidateQueries({ queryKey: ['opv_metrics'] })
         },
         onError: (error) => {
+            if (error?.response?.data?.code === 'document_mismatch') {
+                toast.error("Document mismatch detected", {
+                    description: "Please review the highlighted items before sending."
+                })
+                return
+            }
             console.error(error.response)
             const detail = error.response?.data?.detail || "Could not resubmit application."
             toast.error(detail)
@@ -133,6 +165,12 @@ export const useEditApplication = () => {
             queryClient.invalidateQueries({ queryKey: ['agri_metrics'] })
         },
         onError: (error) => {
+            if (error?.response?.data?.code === 'document_mismatch') {
+                toast.error("Document mismatch detected", {
+                    description: "Please review the highlighted items before saving."
+                })
+                return
+            }
             toast.error(getErrorMessage(error, "Could not update application."))
         }
     })

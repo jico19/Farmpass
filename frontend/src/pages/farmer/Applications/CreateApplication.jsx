@@ -4,7 +4,7 @@ import FarmerInfo from "./FarmerInfo";
 import UploadDocument from "./UploadDocument";
 import ReviewApplication from "./ReviewApplication";
 import { Check, Info, ShieldAlert } from "lucide-react";
-import { useCreateApplication } from '../../../hooks/useApplications';
+import { useCreateApplication, usePreValidateApplication } from '../../../hooks/useApplications';
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import ConfirmationModal from '../../../components/ui/ConfirmationModal';
@@ -21,7 +21,10 @@ const CreateApplication = () => {
     const [validationAttempt, setValidationAttempt] = useState(0);
     const [origins, setOrigins] = useState(() => [{ id: Date.now(), barangay: '', number_of_pigs: '' }]);
     const [confirmModal, setConfirmModal] = useState(null);
-    const { mutate, isPending } = useCreateApplication();
+    const [validationRejection, setValidationRejection] = useState(null);
+    const { mutateAsync: preValidate, isPending: isValidating } = usePreValidateApplication();
+    const { mutateAsync: createApplication, isPending } = useCreateApplication();
+    const isBusy = isValidating || isPending;
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -49,61 +52,71 @@ const CreateApplication = () => {
         }
     };
 
+    const buildApplicationFormData = (data) => {
+        const resolvedPurpose = data.purpose === 'Other' && data.other_purpose?.trim()
+            ? data.other_purpose.trim()
+            : data.purpose;
+
+        const formData = new FormData();
+        formData.append('destination', data.destination);
+        formData.append('transport_date', data.transport_date);
+        formData.append('purpose', resolvedPurpose);
+
+        origins.forEach((o, index) => {
+            formData.append(`origins[${index}][barangay]`, data[`barangay_${o.id}`]);
+            formData.append(`origins[${index}][source_farmer_name]`, data[`source_farmer_name_${o.id}`] || '');
+            formData.append(`origins[${index}][source_phone_no]`, data[`source_phone_no_${o.id}`] || '');
+            formData.append(`origins[${index}][inahin]`, data[`inahin_${o.id}`] || 0);
+            formData.append(`origins[${index}][barako]`, data[`barako_${o.id}`] || 0);
+            formData.append(`origins[${index}][fattener]`, data[`fattener_${o.id}`] || 0);
+            formData.append(`origins[${index}][grower]`, data[`grower_${o.id}`] || 0);
+            formData.append(`origins[${index}][bulaw]`, data[`bulaw_${o.id}`] || 0);
+            formData.append(`origins[${index}][starter]`, data[`starter_${o.id}`] || 0);
+        });
+
+        ['handlers_license', 'transport_carrier_reg'].forEach(docType => {
+            if (data[docType]?.[0]) formData.append(docType, data[docType][0]);
+        });
+
+        origins.forEach((o, index) => {
+            ['cis', 'endorsement_cert'].forEach(docType => {
+                const key = `origin_${index}_${docType}`;
+                const dataKey = `origin_${o.id}_${docType}`;
+                if (data[dataKey]?.[0]) formData.append(key, data[dataKey][0]);
+            });
+        });
+
+        return formData;
+    };
+
     const handleFormSubmit = (data) => {
         setConfirmModal({
             title: "Send Permit Request?",
-            message: "Are you sure you want to send this livestock transport permit request? Please make sure all travel details and document photos are correct.",
-            yesText: "Yes, Send Request",
+            message: "We will quickly check your uploaded documents against your form details before sending. Continue?",
+            yesText: "Yes, Check & Send",
             yesVariant: "success",
             type: "success",
-            onYes: () => {
-                const resolvedPurpose = data.purpose === 'Other' && data.other_purpose?.trim()
-                    ? data.other_purpose.trim()
-                    : data.purpose;
+            onYes: async () => {
+                setConfirmModal(null);
+                setValidationRejection(null);
 
-                const formData = new FormData();
-                formData.append('destination', data.destination);
-                formData.append('transport_date', data.transport_date);
-                formData.append('purpose', resolvedPurpose);
-
-                // Append origins
-                origins.forEach((o, index) => {
-                    formData.append(`origins[${index}][barangay]`, data[`barangay_${o.id}`]);
-                    formData.append(`origins[${index}][source_farmer_name]`, data[`source_farmer_name_${o.id}`] || '');
-                    formData.append(`origins[${index}][source_phone_no]`, data[`source_phone_no_${o.id}`] || '');
-                    formData.append(`origins[${index}][inahin]`, data[`inahin_${o.id}`] || 0);
-                    formData.append(`origins[${index}][barako]`, data[`barako_${o.id}`] || 0);
-                    formData.append(`origins[${index}][fattener]`, data[`fattener_${o.id}`] || 0);
-                    formData.append(`origins[${index}][grower]`, data[`grower_${o.id}`] || 0);
-                    formData.append(`origins[${index}][bulaw]`, data[`bulaw_${o.id}`] || 0);
-                    formData.append(`origins[${index}][starter]`, data[`starter_${o.id}`] || 0);
-                });
-
-                // Append documents
-                ['handlers_license', 'transport_carrier_reg'].forEach(docType => {
-                    if (data[docType]?.[0]) formData.append(docType, data[docType][0]);
-                });
-
-                // Origin-specific docs
-                origins.forEach((o, index) => {
-                    ['cis', 'endorsement_cert'].forEach(docType => {
-                        const key = `origin_${index}_${docType}`;
-                        const dataKey = `origin_${o.id}_${docType}`;
-                        if (data[dataKey]?.[0]) formData.append(key, data[dataKey][0]);
-                    });
-                });
-                
-                mutate(formData, {
-                    onSuccess: () => {
-                        reset();
-                        setStep(1);
-                        setConfirmModal(null);
-                        navigate('/farmer/');
-                    },
-                    onError: () => {
-                        setConfirmModal(null);
+                try {
+                    await preValidate(buildApplicationFormData(data));
+                    await createApplication(buildApplicationFormData(data));
+                    reset();
+                    setStep(1);
+                    setValidationRejection(null);
+                    navigate('/farmer/');
+                } catch (err) {
+                    const errData = err?.response?.data;
+                    if (errData?.code === 'document_mismatch') {
+                        setValidationRejection({
+                            detail: errData.detail,
+                            issues: errData.issues || [],
+                        });
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
-                });
+                }
             },
             onClose: () => {
                 setConfirmModal(null);
@@ -114,6 +127,7 @@ const CreateApplication = () => {
     const nextStep = async (fieldsToValidate, errorMsg = "Please check your answers before continuing.") => {
         const isValid = await trigger(fieldsToValidate);
         if (isValid) {
+            setValidationRejection(null);
             setStep((prev) => prev + 1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
@@ -128,7 +142,7 @@ const CreateApplication = () => {
     };
 
     const goToStep = (targetStep) => {
-        if (targetStep >= 1 && targetStep < step && !isPending) {
+        if (targetStep >= 1 && targetStep < step && !isBusy) {
             setStep(targetStep);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -189,7 +203,7 @@ const CreateApplication = () => {
                     yesText={confirmModal?.yesText}
                     yesVariant={confirmModal?.yesVariant}
                     type={confirmModal?.type}
-                    isLoading={isPending}
+                    isLoading={isBusy}
                 />
             
             <div className="flex-1 max-w-3xl mx-auto p-3 sm:p-6 md:p-10 space-y-5 sm:space-y-8 bg-white min-h-full">
@@ -234,7 +248,7 @@ const CreateApplication = () => {
                                     <div key={num} className="flex items-center flex-1 last:flex-none">
                                         <button
                                             type="button"
-                                            disabled={!isCompleted || isPending}
+                                            disabled={!isCompleted || isBusy}
                                             onClick={() => isCompleted && goToStep(num)}
                                             aria-current={isCurrent ? "step" : undefined}
                                             className={`group flex flex-col items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40 rounded-lg p-1 -m-1 ${
@@ -343,6 +357,8 @@ const CreateApplication = () => {
                                                 prevStep={prevStep}
                                                 onEditStep={goToStep}
                                                 isSubmitting={isPending}
+                                                isValidating={isValidating}
+                                                validationRejection={validationRejection}
                                                 origins={origins}
                                                 isEndorsementRequired={isEndorsementRequired}
                                             />

@@ -6,6 +6,7 @@ import { api } from '../../../lib/api';
 import useAuthStore from '../../../store/authStore';
 import FileViewerModal from '../../../components/ui/FileViewerModal';
 import { formatDate } from '../../../lib/utils';
+import DocumentMismatchAlert from './DocumentMismatchAlert';
 
 const DetailRow = ({ label, value }) => (
     <div className="flex flex-col sm:flex-row justify-between py-3 border-b border-stone-200 last:border-0 gap-1 sm:gap-4">
@@ -149,9 +150,12 @@ const ReviewApplication = ({
     prevStep,
     onEditStep,
     isSubmitting,
+    isValidating = false,
+    validationRejection = null,
     origins,
     isEndorsementRequired = true
 }) => {
+    const isBusy = isSubmitting || isValidating;
     const { data: map } = useGetMaps();
     const { user } = useAuthStore();
     const formData = watch();
@@ -189,6 +193,25 @@ const ReviewApplication = ({
                 <p className="text-xs text-stone-500 mt-1">Please check your details below. Make sure all your answers and photos are correct before sending.</p>
             </div>
 
+            {isValidating && (
+                <div
+                    role="status"
+                    className="bg-stone-50 border border-stone-200 rounded-xl p-4 flex items-center gap-3"
+                >
+                    <span className="w-4 h-4 border-2 border-t-transparent border-green-700 rounded-full animate-spin shrink-0" />
+                    <div className="space-y-0.5">
+                        <p className="text-xs font-black uppercase tracking-wider text-stone-800">
+                            Checking your documents...
+                        </p>
+                        <p className="text-xs text-stone-600 font-medium">
+                            Verifying your uploaded photos against your form entries before submitting.
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            <DocumentMismatchAlert rejection={validationRejection} onEditStep={onEditStep} />
+
             {/* Transport Details Card */}
             <div className="bg-white p-4 sm:p-5 border border-stone-200 rounded-xl shadow-xs space-y-2">
                 <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">
@@ -196,7 +219,7 @@ const ReviewApplication = ({
                     {onEditStep && (
                         <SectionEditButton
                             onClick={() => onEditStep(1)}
-                            disabled={isSubmitting}
+                            disabled={isBusy}
                             label="Edit transport information"
                         />
                     )}
@@ -219,7 +242,7 @@ const ReviewApplication = ({
                     {onEditStep && (
                         <SectionEditButton
                             onClick={() => onEditStep(1)}
-                            disabled={isSubmitting}
+                            disabled={isBusy}
                             label="Edit swine quantities and locations"
                         />
                     )}
@@ -278,7 +301,7 @@ const ReviewApplication = ({
                     {onEditStep && (
                         <SectionEditButton
                             onClick={() => onEditStep(2)}
-                            disabled={isSubmitting}
+                            disabled={isBusy}
                             label="Edit attached documents"
                         />
                     )}
@@ -319,7 +342,7 @@ const ReviewApplication = ({
                     type="button"
                     className="border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 px-6 py-3 text-xs font-bold uppercase tracking-wider rounded-lg shadow-2xs inline-flex items-center gap-2 transition-colors disabled:opacity-50 btn-tactile"
                     onClick={prevStep}
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                 >
                     <ArrowLeft size={15} />
                     Back
@@ -327,14 +350,14 @@ const ReviewApplication = ({
                 <button
                     type="submit"
                     className="bg-green-700 hover:bg-green-600 text-white px-7 py-3 text-xs font-black uppercase tracking-widest rounded-lg shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 btn-tactile"
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                 >
-                    {isSubmitting ? (
+                    {isBusy ? (
                         <span className="w-3.5 h-3.5 border-2 border-t-transparent border-white rounded-full animate-spin" />
                     ) : (
                         <Check size={15} strokeWidth={3} />
                     )}
-                    {isSubmitting ? "SENDING..." : "SEND PERMIT REQUEST"}
+                    {isValidating ? "CHECKING DOCUMENTS..." : isSubmitting ? "SENDING..." : "SEND PERMIT REQUEST"}
                 </button>
             </div>
 
@@ -343,7 +366,7 @@ const ReviewApplication = ({
                 <button
                     type="button"
                     onClick={prevStep}
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                     className="border border-stone-200 bg-white active:bg-stone-100 text-stone-700 text-xs font-bold uppercase tracking-wider px-4 min-h-[44px] rounded-lg inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                     <ArrowLeft size={14} />
@@ -351,15 +374,15 @@ const ReviewApplication = ({
                 </button>
                 <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                     className="bg-green-700 active:bg-green-800 hover:bg-green-600 text-white font-black uppercase tracking-widest text-xs px-5 min-h-[44px] rounded-lg transition-colors inline-flex items-center gap-2 shadow-xs disabled:opacity-50 btn-tactile"
                 >
-                    {isSubmitting ? (
+                    {isBusy ? (
                         <span className="w-3.5 h-3.5 border-2 border-t-transparent border-white rounded-full animate-spin" />
                     ) : (
                         <Check size={14} strokeWidth={3} />
                     )}
-                    {isSubmitting ? "Sending..." : "Send Request"}
+                    {isValidating ? "Checking..." : isSubmitting ? "Sending..." : "Send Request"}
                 </button>
             </div>
 

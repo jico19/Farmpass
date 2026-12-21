@@ -5,7 +5,7 @@ import FarmerInfo from "./FarmerInfo";
 import UploadDocument from "./UploadDocument";
 import ReviewApplication from "./ReviewApplication";
 import { Check, AlertCircle } from "lucide-react";
-import { useApplicationDetail, useResubmitApplication, useEditApplication } from '../../../hooks/useApplications';
+import { useApplicationDetail, useResubmitApplication, useEditApplication, usePreValidateApplication } from '../../../hooks/useApplications';
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { getFileObject, isFile } from '../../../lib/utils';
@@ -31,12 +31,15 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
     const [validationAttempt, setValidationAttempt] = useState(0);
     const [origins, setOrigins] = useState([]);
     const [pendingSubmitData, setPendingSubmitData] = useState(null);
+    const [validationRejection, setValidationRejection] = useState(null);
     const navigate = useNavigate();
     
     const { data: application, isLoading, isError } = useApplicationDetail(id);
-    const { mutate: resubmit, isPending: isResubmitting } = useResubmitApplication();
-    const { mutate: editApp, isPending: isEditing } = useEditApplication();
+    const { mutateAsync: preValidate, isPending: isValidating } = usePreValidateApplication();
+    const { mutateAsync: resubmit, isPending: isResubmitting } = useResubmitApplication();
+    const { mutateAsync: editApp, isPending: isEditing } = useEditApplication();
     const isSubmitting = isEditMode ? isEditing : isResubmitting;
+    const isBusy = isValidating || isSubmitting;
 
     const {
         register,
@@ -172,12 +175,15 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
         );
     }
 
-    const executeResubmit = (data) => {
+    const buildUpdateFormData = (data, { includeAppId = false } = {}) => {
         const resolvedPurpose = data.purpose === 'Other' && data.other_purpose?.trim()
             ? data.other_purpose.trim()
             : data.purpose;
 
         const formData = new FormData();
+        if (includeAppId) {
+            formData.append('application_id', id);
+        }
         formData.append('destination', data.destination);
         formData.append('transport_date', data.transport_date);
         formData.append('purpose', resolvedPurpose);
@@ -198,7 +204,6 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
             formData.append(`${prefix}[starter]`, data[`starter_${o.id}`] || 0);
         });
 
-        // Appending common documents only if a new file is uploaded
         ['handlers_license', 'transport_carrier_reg'].forEach(docType => {
             const fileVal = data[docType];
             if (isFile(fileVal)) {
@@ -206,7 +211,6 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
             }
         });
 
-        // Appending origin-specific documents for both existing (numeric ID) and newly added (indexed) origins
         origins.forEach((o, index) => {
             ['cis', 'endorsement_cert'].forEach(docType => {
                 const dataKey = `origin_${o.id}_${docType}`;
@@ -221,16 +225,29 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
             });
         });
 
+        return formData;
+    };
+
+    const executeResubmit = async (data) => {
+        setPendingSubmitData(null);
+        setValidationRejection(null);
+
         const submitMutation = isEditMode ? editApp : resubmit;
-        submitMutation({ id, formData }, {
-            onSuccess: () => {
-                setPendingSubmitData(null);
-                navigate(`/farmer/application/detail/${id}`);
-            },
-            onError: () => {
-                setPendingSubmitData(null);
+        try {
+            await preValidate(buildUpdateFormData(data, { includeAppId: true }));
+            await submitMutation({ id, formData: buildUpdateFormData(data) });
+            setValidationRejection(null);
+            navigate(`/farmer/application/detail/${id}`);
+        } catch (err) {
+            const errData = err?.response?.data;
+            if (errData?.code === 'document_mismatch') {
+                setValidationRejection({
+                    detail: errData.detail,
+                    issues: errData.issues || [],
+                });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             }
-        });
+        }
     };
 
     const onSubmit = (data) => {
@@ -240,6 +257,7 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
     const nextStep = async (fieldsToValidate, errorMsg = "Please check your answers before continuing.") => {
         const isValid = await trigger(fieldsToValidate);
         if (isValid) {
+            setValidationRejection(null);
             setStep((prev) => prev + 1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
@@ -254,7 +272,7 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
     };
 
     const goToStep = (targetStep) => {
-        if (targetStep >= 1 && targetStep < step && !isSubmitting) {
+        if (targetStep >= 1 && targetStep < step && !isBusy) {
             setStep(targetStep);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -309,7 +327,7 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
                                 <div key={num} className="flex items-center flex-1 last:flex-none">
                                     <button
                                         type="button"
-                                        disabled={!isCompleted || isSubmitting}
+                                        disabled={!isCompleted || isBusy}
                                         onClick={() => isCompleted && goToStep(num)}
                                         aria-current={isCurrent ? "step" : undefined}
                                         className={`group flex flex-col items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40 rounded-lg p-1 -m-1 ${
@@ -433,6 +451,8 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
                                         prevStep={prevStep}
                                         onEditStep={goToStep}
                                         isSubmitting={isSubmitting}
+                                        isValidating={isValidating}
+                                        validationRejection={validationRejection}
                                         origins={origins}
                                         isEndorsementRequired={isEndorsementRequired}
                                     />
@@ -444,15 +464,15 @@ const ResubmitApplication = ({ mode = "resubmit" }) => {
             </div>
             <ConfirmationModal
                 isOpen={Boolean(pendingSubmitData)}
-                onClose={() => !isSubmitting && setPendingSubmitData(null)}
+                onClose={() => !isBusy && setPendingSubmitData(null)}
                 onYes={() => pendingSubmitData && executeResubmit(pendingSubmitData)}
                 title={isEditMode ? "Save Changes & Re-Run OCR?" : "Resubmit Permit Request?"}
                 message={isEditMode
-                    ? "Saving your changes will reset this application to Submitted and automatically re-run OCR verification on all attached documents. Continue?"
-                    : "Are you sure you want to send these updated details and documents back for review?"}
-                yesText={isEditMode ? "Yes, Save Changes" : "Yes, Send Request"}
+                    ? "We will check your updated details and documents before saving. Saving resets the request to Submitted for re-verification. Continue?"
+                    : "We will check your updated details and documents before resubmitting for review. Continue?"}
+                yesText={isEditMode ? "Yes, Check & Save" : "Yes, Check & Send"}
                 yesVariant="success"
-                isSubmitting={isSubmitting}
+                isSubmitting={isBusy}
                 type="help"
             />
         </div>
