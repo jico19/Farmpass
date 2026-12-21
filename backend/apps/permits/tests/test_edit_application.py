@@ -77,7 +77,7 @@ def edit_fixture(db):
         OCRValidationResult.objects.create(
             document=doc,
             status="PASSED",
-            extracted_field={"number_of_animals": 10},
+            extracted_field={},
             remarks={"general": "Passed"},
             provider="ocrspace",
         )

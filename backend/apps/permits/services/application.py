@@ -3,7 +3,8 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from apps.api.models import Notification, AuditTrail
 from .. import models, serializers
-from .permit import resubmit_permit, _complete_submitted_application
+from .permit import resubmit_permit, _complete_submitted_application, _reuse_precheck_ocr
+from .precheck import precheck_existing_application
 
 _ST = models.PermitApplication.Status
 
@@ -315,12 +316,15 @@ def resubmit_application(application, user, serializer_data, files):
             f"Cannot resubmit an application with status '{application.status}'."
         )
 
+    # Validate payload and pre-check uploaded/existing docs BEFORE touching DB
+    serializer = serializers.PermitApplicationWriteSerializer(
+        application, data=serializer_data, partial=True
+    )
+    serializer.is_valid(raise_exception=True)
+    precheck_existing_application(application, serializer.validated_data, files, user)
+
     with transaction.atomic():
         # Update basic application data if provided
-        serializer = serializers.PermitApplicationWriteSerializer(
-            application, data=serializer_data, partial=True
-        )
-        serializer.is_valid(raise_exception=True)
         serializer.save()
 
         # Handle document updates/replacements
@@ -372,7 +376,15 @@ def edit_application(application, user, serializer_data, files):
         )
 
     from apps.ocr.tasks import extract_document_info
+    from apps.maps.models import Barangay
     from .permit import replace_application_documents
+
+    # Validate payload and pre-check uploaded/existing docs BEFORE holding DB locks or mutating rows
+    serializer = serializers.PermitApplicationWriteSerializer(
+        application, data=serializer_data, partial=True
+    )
+    serializer.is_valid(raise_exception=True)
+    precheck_existing_application(application, serializer.validated_data, files, user)
 
     with transaction.atomic():
         app_locked = (
@@ -384,14 +396,12 @@ def edit_application(application, user, serializer_data, files):
                 f"Application cannot be edited: status already changed to '{app_locked.status}'."
             )
 
-        serializer = serializers.PermitApplicationWriteSerializer(
-            app_locked, data=serializer_data, partial=True
-        )
-        serializer.is_valid(raise_exception=True)
+        serializer.instance = app_locked
         serializer.save()
 
+        replaced_doc_ids = set()
         if files:
-            replace_application_documents(files=files, application=app_locked)
+            replaced_doc_ids = set(replace_application_documents(files=files, application=app_locked))
 
         # Ensure every origin has required CIS (and Endorsement Cert if outside Sariaya)
         destination_upper = (app_locked.destination or "").upper()
@@ -423,6 +433,15 @@ def edit_application(application, user, serializer_data, files):
         models.OCRValidationResult.objects.filter(document_id__in=doc_ids).delete()
         all_docs_qs.update(reviewed_by=None, reviewed_at=None, reviewed_sha256="")
 
+        known_barangays = list(Barangay.objects.values_list("name", flat=True)) if replaced_doc_ids else None
+        reused_ids = set()
+        if replaced_doc_ids:
+            for doc in all_docs_qs.filter(id__in=replaced_doc_ids).select_related(
+                "origin__barangay", "origin__application__farmer"
+            ):
+                if _reuse_precheck_ocr(doc, known_barangays=known_barangays):
+                    reused_ids.add(doc.id)
+
         if app_locked.status != _ST.SUBMITTED:
             handle_application_status_change(app_locked, _ST.SUBMITTED)
         else:
@@ -434,9 +453,14 @@ def edit_application(application, user, serializer_data, files):
             )
 
         for d_id in doc_ids:
+            if d_id in reused_ids:
+                continue
             transaction.on_commit(
                 lambda d_id=d_id: extract_document_info.enqueue(d_id)
             )
+
+        if reused_ids:
+            transaction.on_commit(lambda: _complete_submitted_application(app_locked.id))
 
         Notification.objects.create(
             type=Notification.Type.INFO,

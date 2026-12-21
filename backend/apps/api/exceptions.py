@@ -17,8 +17,12 @@ def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
 
     if response is not None:
+        # Structured validation errors that provide their own response envelope (e.g. OCR pre-check)
+        if hasattr(exc, "to_response_payload") and callable(exc.to_response_payload):
+            response.data = exc.to_response_payload()
+
         # Normalize ValidationError: DRF returns a dict or list for field errors
-        if isinstance(exc, ValidationError):
+        elif isinstance(exc, ValidationError):
             detail = exc.detail
             if isinstance(detail, list):
                 # Single-field error list: take first message

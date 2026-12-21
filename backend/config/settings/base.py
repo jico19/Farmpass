@@ -201,6 +201,7 @@ SIMPLE_JWT = {
 OCR_URL = os.environ.get("OCR_API_URL")
 OCR_API_KEY = os.environ.get("OCR_API_KEY")
 OCR_PROVIDER_CHAIN = os.environ.get("OCR_PROVIDER_CHAIN", "ocrspace").split(",")
+OCR_PRECHECK_ENABLED = os.environ.get("OCR_PRECHECK_ENABLED", "True").lower() in ("1", "true", "yes")
 
 XENDIT_SECRET_KEY = os.environ.get("XENDIT_SECRET_API_KEY")
 XENDIT_BASE_URL = os.environ.get("XENDIT_BASE_URL", "https://api.xendit.co").rstrip("/")

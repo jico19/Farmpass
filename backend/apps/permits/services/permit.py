@@ -6,11 +6,48 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from apps.api.models import Notification, AuditTrail, User
 from apps.ocr.tasks import extract_document_info
-from apps.ocr.validators import validate_handlers_license, validate_transport_carrier, check_all_documents_complete
+from apps.ocr.precheck import get_cached_precheck_extraction
+from apps.ocr.validators import (
+    evaluate_document_validation,
+    validate_handlers_license,
+    validate_transport_carrier,
+    check_all_documents_complete,
+)
+from apps.maps.models import Barangay
 from copy import deepcopy
 from .. import models, serializers
 
 logger = logging.getLogger(__name__)
+
+
+def _reuse_precheck_ocr(doc, known_barangays=None):
+    """Populate OCRValidationResult directly from fresh pre-check cache if available."""
+    if not doc.sha256:
+        return False
+    cached = get_cached_precheck_extraction(doc.document_type, doc.sha256)
+    if not cached:
+        return False
+    extracted = deepcopy(cached.get('extracted') or {})
+    if not isinstance(extracted, dict) or not any(v is not None and v != '' for v in extracted.values()):
+        return False
+    provider = cached.get('provider') or 'ocrspace'
+    eval_res = evaluate_document_validation(
+        doc.document_type,
+        extracted,
+        origin=doc.origin,
+        known_barangays=known_barangays,
+    )
+    all_errors = eval_res['all_errors']
+    models.OCRValidationResult.objects.update_or_create(
+        document=doc,
+        defaults={
+            'extracted_field': extracted,
+            'status': 'MANUAL' if all_errors else 'PASSED',
+            'remarks': all_errors if all_errors else {'general': 'All fields validated successfully.'},
+            'provider': provider,
+        },
+    )
+    return True
 
 
 def _reuse_profile_ocr(doc, profile_doc):
@@ -67,6 +104,7 @@ def create_permit(files, application, user):
             raise ValidationError(f"Missing Barangay Endorsement Certificate for origin #{i+1}")
 
     document_ids = []
+    known_barangays = list(Barangay.objects.values_list("name", flat=True))
 
     # Map temporary origin index from request to actual DB ID
     # Since we saved the application and origins first, we can map them
@@ -88,7 +126,8 @@ def create_permit(files, application, user):
         })
         serializer.is_valid(raise_exception=True)
         doc = serializer.save()
-        document_ids.append(doc.id)
+        if not _reuse_precheck_ocr(doc, known_barangays=known_barangays):
+            document_ids.append(doc.id)
 
         if doc_type in COMMON_DOC_TYPES:
             models.PermitApplicationDocument.objects.update_or_create(
@@ -210,8 +249,14 @@ def resubmit_permit(files, application, user):
     Updates existing documents linked to origins.
     """
     document_ids = replace_application_documents(files=files, application=application)
+    known_barangays = list(Barangay.objects.values_list("name", flat=True))
 
-    for d_id in document_ids:
+    uncached_ids = []
+    for doc in models.SubmittedDocument.objects.filter(id__in=document_ids).select_related("origin__barangay", "origin__application__farmer"):
+        if not _reuse_precheck_ocr(doc, known_barangays=known_barangays):
+            uncached_ids.append(doc.id)
+
+    for d_id in uncached_ids:
         transaction.on_commit(lambda d_id=d_id: extract_document_info.enqueue(d_id))
     
     Notification.objects.create(

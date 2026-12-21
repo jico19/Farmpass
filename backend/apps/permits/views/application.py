@@ -35,7 +35,7 @@ class PermitApplicationViewSet(BaseModelViewSet):
             return serializers.PermitApplicationListSerializer
         elif self.action in ["retrieve", "verify"]:
             return serializers.PermitApplicationDetailSerializer
-        elif self.action in ["create", "update", "partial_update"]:
+        elif self.action in ["create", "update", "partial_update", "pre_validate"]:
             return serializers.PermitApplicationWriteSerializer
         else:
             return serializers.PermitApplicationListSerializer
@@ -134,6 +134,83 @@ class PermitApplicationViewSet(BaseModelViewSet):
             i += 1
         return origins_data
 
+    @action(detail=False, methods=["post"], url_path="pre-validate")
+    def pre_validate(self, request):
+        """
+        Stateless document cross-check endpoint (POST /application/pre-validate/).
+        Validates form data and uploaded documents concurrently via OCR without
+        creating or mutating any PermitApplication / SubmittedDocument records.
+        """
+        if request.user.role != "Farmer":
+            return Response(
+                {"error": "Only farmers can validate permit applications."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        app_id = request.data.get("application_id")
+        if app_id:
+            application_instance = models.PermitApplication.objects.filter(
+                pk=app_id, farmer=request.user
+            ).first()
+            if not application_instance:
+                return Response(
+                    {"error": "Application not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            data = {}
+            for field in ("destination", "transport_date", "purpose"):
+                if field in request.data:
+                    data[field] = request.data.get(field)
+            parsed_origins = self._parse_bracket_data(request.data)
+            if parsed_origins:
+                data["origins"] = parsed_origins
+
+            serializer = self.get_serializer(application_instance, data=data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            services.precheck_existing_application(
+                application_instance,
+                serializer.validated_data,
+                request.FILES,
+                request.user,
+            )
+            return Response({"valid": True}, status=status.HTTP_200_OK)
+
+        if not get_farmer_kyc_state(request.user)["can_create_application"]:
+            return Response(
+                {
+                    "error": "Account not verified",
+                    "detail": "Your account must be verified by the Municipal Agriculture Office before you can apply for a permit. Please submit your required licenses for verification.",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        data = {
+            "destination": request.data.get("destination"),
+            "transport_date": request.data.get("transport_date"),
+            "purpose": request.data.get("purpose"),
+            "origins": self._parse_bracket_data(request.data),
+        }
+
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+
+        if not request.FILES:
+            return Response(
+                {
+                    "error": "Validation failed",
+                    "detail": "At least one document is required.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        services.precheck_new_application(
+            validated_data=serializer.validated_data,
+            files=request.FILES,
+            user=request.user,
+        )
+        return Response({"valid": True}, status=status.HTTP_200_OK)
+
     def create(self, request, *args, **kwargs):
         """
         Create a new permit application with nested origins parsed from FormData.
@@ -161,19 +238,26 @@ class PermitApplicationViewSet(BaseModelViewSet):
             "origins": self._parse_bracket_data(request.data),
         }
 
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+
+        if not request.FILES:
+            return Response(
+                {
+                    "error": "Validation failed",
+                    "detail": "At least one document is required.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Stateless OCR cross-check BEFORE touching the database
+        services.precheck_new_application(
+            validated_data=serializer.validated_data,
+            files=request.FILES,
+            user=request.user,
+        )
+
         with transaction.atomic():
-            serializer = self.get_serializer(data=data)
-            serializer.is_valid(raise_exception=True)
-
-            if not request.FILES:
-                return Response(
-                    {
-                        "error": "Validation failed",
-                        "detail": "At least one document is required.",
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
             application = serializer.save(farmer=request.user)
 
             # Link documents using the saved application and files
