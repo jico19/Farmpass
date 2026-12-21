@@ -14,6 +14,11 @@ from .extractors import (
     extract_endorsement_cert,
 )
 from .validators import (
+    normalize_barangay,
+    barangays_match,
+    names_match,
+    destinations_match,
+    evaluate_document_validation,
     validate_handlers_license,
     validate_transport_carrier,
     validate_traders_pass,
@@ -32,6 +37,11 @@ __all__ = [
     'extract_traders_pass',
     'extract_cis',
     'extract_endorsement_cert',
+    'normalize_barangay',
+    'barangays_match',
+    'names_match',
+    'destinations_match',
+    'evaluate_document_validation',
     'validate_handlers_license',
     'validate_transport_carrier',
     'validate_traders_pass',

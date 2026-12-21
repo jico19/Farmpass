@@ -42,9 +42,21 @@ def extract_cis(text: str) -> dict:
     proprietor_name = find(r'([^\n]+)\s*\n\s*PROPRIETOR\s*/\s*SHIPPER')
     business_name = find(r'PROPRIETOR\s*/\s*SHIPPER\s*\n\s*([^\n]+)')
 
+    barangay = (
+        find(r'(?:Barangay|Brgy\.?)\s+([A-Za-z0-9\s\-\.]+?)(?:,|\n|\bSariaya\b|\bQuezon\b)')
+        or (
+            find(r'(?:Barangay|Brgy\.?)\s+([A-Za-z0-9\s\-\.]+?)(?:,|$)', flags=re.IGNORECASE)
+            if origin and re.search(r'\b(?:Barangay|Brgy\.?)\b', origin, re.IGNORECASE)
+            else None
+        )
+    )
+    if barangay:
+        barangay = re.sub(r'\s+', ' ', barangay).strip(' ,.-')
+
     return {
         'number_of_animals': number_of_animals,
         'number_of_animals_text': number_of_animals_text,
+        'barangay': barangay,
         'origin': origin,
         'shipment_date': shipment_date,
         'destination': destination,

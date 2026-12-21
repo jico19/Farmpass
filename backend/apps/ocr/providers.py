@@ -123,6 +123,7 @@ class GeminiDocumentParser:
         'cis': {
             'number_of_animals': "Integer count of pigs/swine shipped (e.g. 10)",
             'number_of_animals_text': "Pig count in words (e.g. TEN)",
+            'barangay': "Originating or issuing barangay name if stated on the certificate (e.g. Lutucan 1st), or null",
             'origin': "Origin address/barangay",
             'shipment_date': "Shipment date in YYYY-MM-DD format",
             'destination': "Destination slaughterhouse/abattoir/address",
@@ -132,6 +133,7 @@ class GeminiDocumentParser:
         'endorsement_cert': {
             'number_of_animals': "Integer count of pigs/swine endorsed (e.g. 10)",
             'barangay': "Originating barangay name (e.g. Janagdong 1)",
+            'raiser_name': "Name of swine raiser / source farmer if present, or null",
             'hauler_name': "Name of endorsed hauler or applicant",
             'official_name': "Name of Punong Barangay or certifying official",
             'official_position': "Official position (e.g. Punong Barangay)",
