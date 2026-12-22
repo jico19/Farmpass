@@ -7,10 +7,8 @@ import {
     Settings,
     QrCode,
     BarChart3,
-    Bell,
     CreditCard,
     LogOut,
-    Menu,
     FilesIcon,
     FileText,
     Users,
@@ -21,7 +19,8 @@ import { useEffect, useRef, useState } from "react";
 import useAuthStore from "../../store/authStore";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import MobileNavbar from "./MobileNavbar";
-import { useGetSectionNotificationCounts, useGetUnreadNotificationCount, useMarkSectionRead } from "../../hooks/useNotifications";
+import TopNavbar from "./TopNavbar";
+import { useGetSectionNotificationCounts, useMarkSectionRead } from "../../hooks/useNotifications";
 import NotificationBadge from "./NotificationBadge";
 import AnimatedSheet from '../motion/AnimatedSheet';
 import ConfirmationModal from './ConfirmationModal';
@@ -93,7 +92,6 @@ const NAVIGATION_CONFIG = {
         {
             title: "Account",
             items: [
-                { icon: Bell, label: "Notifications", to: "/farmer/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/farmer/settings/" },
             ],
         },
@@ -125,7 +123,6 @@ const NAVIGATION_CONFIG = {
         {
             title: "System & Account",
             items: [
-                { icon: Bell, label: "Notifications", to: "/agri/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/agri/settings/" },
             ],
         },
@@ -148,7 +145,6 @@ const NAVIGATION_CONFIG = {
             title: "Records & Account",
             items: [
                 { icon: History, label: "Audit Logs", to: "/barangay/audit-logs/" },
-                { icon: Bell, label: "Notifications", to: "/barangay/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/barangay/settings/" },
             ],
         },
@@ -164,7 +160,6 @@ const NAVIGATION_CONFIG = {
         {
             title: "Account",
             items: [
-                { icon: Bell, label: "Notifications", to: "/opv/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/opv/settings/" },
             ],
         },
@@ -181,7 +176,6 @@ const NAVIGATION_CONFIG = {
         {
             title: "Account",
             items: [
-                { icon: Bell, label: "Notifications", to: "/inspector/notification/", badgeKey: "__unread__" },
                 { icon: Settings, label: "Settings", to: "/inspector/settings/" },
             ],
         },
@@ -233,8 +227,26 @@ const Sidebar = ({ children }) => {
 
     // Fetch unread notification counts per section for sidebar badges
     const { data: sectionCounts = {} } = useGetSectionNotificationCounts();
-    const { data: unreadTotal = 0 } = useGetUnreadNotificationCount();
     const { mutate: markSectionRead } = useMarkSectionRead();
+
+    // Resolve current section label for the sticky top navbar
+    const resolvePageTitle = () => {
+        const current = (location.pathname || "/").replace(/\/+$/, "") || "/";
+        if (current.includes("/notification")) return "Notifications";
+        const sections = NAVIGATION_CONFIG[user?.role] || [];
+        const allItems = sections.flatMap((sec) => sec.items);
+        const exact = allItems.find(
+            (item) => (item.to.replace(/\/+$/, "") || "/") === current
+        );
+        if (exact) return exact.label;
+        const prefix = allItems
+            .filter((item) => {
+                const target = item.to.replace(/\/+$/, "") || "/";
+                return target.split("/").length > 2 && current.startsWith(`${target}/`);
+            })
+            .sort((a, b) => b.to.length - a.to.length)[0];
+        return prefix ? prefix.label : "Dashboard";
+    };
 
     // Auto-clear unread notification indicator when visiting the respective section
     useEffect(() => {
@@ -281,11 +293,9 @@ const Sidebar = ({ children }) => {
                         label={item.label}
                         to={item.to}
                         badgeCount={
-                            item.badgeKey === "__unread__"
-                                ? unreadTotal
-                                : item.badgeKey
-                                    ? (sectionCounts[item.badgeKey] || 0)
-                                    : 0
+                            item.badgeKey
+                                ? (sectionCounts[item.badgeKey] || 0)
+                                : 0
                         }
                     />
                 ))}
@@ -322,51 +332,14 @@ const Sidebar = ({ children }) => {
 
             {/* Main Content Area */}
             <div className="flex min-w-0 flex-col bg-white lg:col-start-2 lg:row-start-1" inert={drawerOpen || undefined}>
-                {/* Mobile Header - Hidden for mobile-first roles */}
-                {!isMobileFirstRole && (
-                    <header className="navbar lg:hidden bg-white border-b border-stone-100 px-4">
-                        <button type="button" ref={triggerRef} onClick={() => setDrawerOpen(true)} aria-label="Open navigation" aria-expanded={drawerOpen} aria-controls="portal-navigation" className="btn btn-ghost btn-square text-stone-900 rounded-lg">
-                            <Menu size={24} aria-hidden="true" />
-                        </button>
-                        <div className="flex-1 ml-2 font-black text-green-700 tracking-tighter text-xl">
-                            FarmPass
-                        </div>
-                    </header>
-                )}
-
-                {/* Simplified Mobile Header for mobile-first roles (Branding + Notifications + Logout) */}
-                {isMobileFirstRole && (
-                    <header className="navbar lg:hidden bg-white border-b border-stone-100 px-4 sm:px-6">
-                        <div className="flex-1 font-black text-green-700 tracking-tighter text-xl">
-                            FarmPass
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                            {/* Notification Bell */}
-                            <Link
-                                to={`/${user.role.toLowerCase()}/notification/`}
-                                aria-label={unreadTotal > 0 ? `Notifications (${unreadTotal} unread)` : 'Notifications'}
-                                className={`relative min-h-11 min-w-11 flex items-center justify-center rounded-lg transition-colors ${location.pathname.includes('/notification/') ? 'text-green-700 bg-green-50' : 'text-stone-600 hover:bg-stone-50'
-                                    }`}
-                            >
-                                <span className="relative inline-flex">
-                                    <Bell size={20} aria-hidden="true" />
-                                    {unreadTotal > 0 && <NotificationBadge count={unreadTotal} dotOnly={true} />}
-                                </span>
-                            </Link>
-
-                            <button
-                                type="button"
-                                onClick={() => setShowLogoutConfirm(true)}
-                                className="min-h-11 px-2.5 rounded-lg flex items-center gap-1.5 text-stone-600 hover:text-red-600 hover:bg-red-50 transition-colors"
-                                title="Log Out"
-                            >
-                                <span className="text-[10px] font-black uppercase tracking-widest">Log Out</span>
-                                <LogOut size={16} aria-hidden="true" />
-                            </button>
-                        </div>
-                    </header>
-                )}
+                <TopNavbar
+                    pageTitle={resolvePageTitle()}
+                    isMobileFirstRole={Boolean(isMobileFirstRole)}
+                    drawerOpen={drawerOpen}
+                    onOpenDrawer={() => setDrawerOpen(true)}
+                    triggerRef={triggerRef}
+                    onRequestLogout={() => setShowLogoutConfirm(true)}
+                />
 
                 <main className={`flex-1 overflow-auto ${isMobileFirstRole ? 'pb-20 lg:pb-0' : ''}`}>
                     {children}

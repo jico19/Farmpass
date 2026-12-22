@@ -304,3 +304,135 @@ class TestBarangayDirectory:
         assert permits[0]["pigs"] == 13
         assert permits[0]["destination"] == "Lucena Slaughterhouse"
         assert permits[0]["transport_date"] == "2026-10-06"
+
+
+@pytest.mark.django_db
+class TestAnnualAndYearComparison:
+    # Simple ~1km x 1km square polygon near Sariaya so area_km2 & pigs_per_km2 are computed
+    SQUARE_GEOJSON = [[
+        [121.50, 13.95],
+        [121.51, 13.95],
+        [121.51, 13.96],
+        [121.50, 13.96],
+        [121.50, 13.95],
+    ]]
+
+    def test_full_year_survey_transport_and_directory(self, api_client, agri_user):
+        from django.core.cache import cache
+        cache.clear()
+
+        bg = Barangay.objects.create(name="Annual Brgy", geojson=self.SQUARE_GEOJSON)
+        farmer = User.objects.create_user(
+            username="annual_farmer", password="password", role="Farmer", phone_no="09190001111"
+        )
+
+        # Same raiser in Q1 and Q4 -> annual census keeps latest (80), not sum (110)
+        HogSurvey.objects.create(barangay=bg, farmer_name="Juan", survey_date=date(2026, 2, 10), fattener=30, total_pigs=30)
+        HogSurvey.objects.create(barangay=bg, farmer_name="juan", survey_date=date(2026, 11, 5), fattener=80, total_pigs=80)
+        # Distinct raiser in Q2 -> included (+20 => 100 total)
+        HogSurvey.objects.create(barangay=bg, farmer_name="Maria", survey_date=date(2026, 5, 12), fattener=20, total_pigs=20)
+
+        # Permits across Q1 and Q4 -> annual transport sums all quarters (15 + 25 = 40)
+        p1 = PermitApplication.objects.create(farmer=farmer, status=PermitApplication.Status.RELEASED, destination="Lucena", transport_date=date(2026, 3, 1))
+        TransportOrigin.objects.create(application=p1, barangay=bg, fattener=15)
+        p2 = PermitApplication.objects.create(farmer=farmer, status=PermitApplication.Status.RELEASED, destination="Manila", transport_date=date(2026, 10, 15))
+        TransportOrigin.objects.create(application=p2, barangay=bg, fattener=25)
+
+        api_client.force_authenticate(user=agri_user)
+
+        survey_res = api_client.get("/hog-survey/survey_data/", {"year": 2026, "quarter": "all"})
+        assert survey_res.status_code == 200
+        assert survey_res.data[0]["quarter"] == "all"
+        assert survey_res.data[0]["total_pigs"] == 100
+        assert survey_res.data[0]["raiser_count"] == 2
+        assert survey_res.data[0]["pigs_per_km2"] is not None
+
+        vol_res = api_client.get("/barangay/transport_volume/", {"year": 2026, "quarter": "all"})
+        assert vol_res.status_code == 200
+        assert vol_res.data[0]["total_transported"] == 40
+
+        dir_res = api_client.get(f"/barangay/{bg.pk}/directory/", {"year": 2026, "quarter": "all"})
+        assert dir_res.status_code == 200
+        assert len(dir_res.data["surveyed_raisers"]) == 2
+        assert len(dir_res.data["released_permits"]) == 2
+
+    def test_compare_endpoint_covers_all_three_layers_full_year(self, api_client, agri_user):
+        from django.core.cache import cache
+        cache.clear()
+
+        b1 = Barangay.objects.create(name="Compare A", geojson=self.SQUARE_GEOJSON)
+        b2 = Barangay.objects.create(name="Compare B", geojson=self.SQUARE_GEOJSON)
+        farmer = User.objects.create_user(
+            username="cmp_farmer", password="password", role="Farmer", phone_no="09190002222"
+        )
+
+        # Compare A: 2025 -> 100 pigs, 2026 -> 180 pigs (+80, growth_high)
+        HogSurvey.objects.create(barangay=b1, farmer_name="R1", survey_date=date(2025, 3, 1), fattener=100, total_pigs=100)
+        HogSurvey.objects.create(barangay=b1, farmer_name="R1", survey_date=date(2026, 9, 1), fattener=180, total_pigs=180)
+        # Compare B: 2025 -> 200 pigs, 2026 -> 140 pigs (-60, drop_high)
+        HogSurvey.objects.create(barangay=b2, farmer_name="R2", survey_date=date(2025, 6, 1), fattener=200, total_pigs=200)
+        HogSurvey.objects.create(barangay=b2, farmer_name="R2", survey_date=date(2026, 4, 1), fattener=140, total_pigs=140)
+
+        # Outflows: Compare A 2025=20 -> 2026=90 (+70, growth_high); Compare B 2025=50 -> 2026=30 (-20, drop_mod)
+        for yr, dt, brgy, qty in [
+            (2025, date(2025, 2, 10), b1, 20),
+            (2026, date(2026, 1, 15), b1, 40),
+            (2026, date(2026, 11, 20), b1, 50),
+            (2025, date(2025, 7, 10), b2, 50),
+            (2026, date(2026, 8, 10), b2, 30),
+        ]:
+            app = PermitApplication.objects.create(
+                farmer=farmer, status=PermitApplication.Status.RELEASED, destination="Lucena", transport_date=dt
+            )
+            TransportOrigin.objects.create(application=app, barangay=brgy, fattener=qty)
+
+        api_client.force_authenticate(user=agri_user)
+
+        # Validation checks
+        assert api_client.get("/hog-survey/compare/", {"baseline_year": 2026, "target_year": 2026}).status_code == 400
+        assert api_client.get("/hog-survey/compare/", {"baseline_year": 2025}).status_code == 400
+
+        res = api_client.get("/hog-survey/compare/", {"baseline_year": 2025, "target_year": 2026})
+        assert res.status_code == 200
+        data = res.data
+        assert data["baseline_year"] == 2025
+        assert data["target_year"] == 2026
+        assert data["scope"] == "year"
+
+        # Population summary
+        d_sum = data["summary"]["density"]
+        assert d_sum["baseline_total"] == 300
+        assert d_sum["target_total"] == 320
+        assert d_sum["net_diff"] == 20
+        assert d_sum["increased"] == 1
+        assert d_sum["decreased"] == 1
+
+        # Spatial density summary
+        sp_sum = data["summary"]["spatial_density"]
+        assert sp_sum["comparable_barangays"] == 2
+        assert sp_sum["target_avg"] > sp_sum["baseline_avg"]
+        assert sp_sum["net_diff"] > 0
+
+        # Transport summary
+        t_sum = data["summary"]["transport"]
+        assert t_sum["baseline_total"] == 70
+        assert t_sum["target_total"] == 120
+        assert t_sum["net_diff"] == 50
+        assert t_sum["increased"] == 1
+        assert t_sum["decreased"] == 1
+
+        # Top shifts ranked by |diff|
+        assert data["top_shifts"]["density"][0]["name"] == "Compare A"
+        assert data["top_shifts"]["density"][0]["diff"] == 80
+        assert data["top_shifts"]["spatial_density"][0]["name"] == "Compare A"
+        assert data["top_shifts"]["transport"][0]["name"] == "Compare A"
+        assert data["top_shifts"]["transport"][0]["diff"] == 70
+
+        by_name = {r["barangay"]: r for r in data["barangays"]}
+        assert by_name["Compare A"]["density"]["tier"] == "growth_high"
+        assert by_name["Compare B"]["density"]["tier"] == "drop_high"
+        assert by_name["Compare A"]["transport"]["tier"] == "growth_high"
+        assert by_name["Compare B"]["transport"]["tier"] == "drop_mod"
+        assert by_name["Compare A"]["spatial_density"]["has_comparison"] is True
+        assert by_name["Compare A"]["spatial_density"]["diff"] > 0
+

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import MainMap from "./MainMap";
-import { useGetHogSurvey, useGetMaps, useGetHogSurveyPeriods, useGetTransportVolume, useGetBarangayDirectory } from '../../../../hooks/useMaps';
+import { useGetHogSurvey, useGetMaps, useGetHogSurveyPeriods, useGetTransportVolume, useGetBarangayDirectory, useCompareYears } from '../../../../hooks/useMaps';
 import { Loader2, X, PanelRightOpen } from "lucide-react";
 import HogSurveyUploadModal from '../../../../components/HogSurveyUploadModal';
 import useMapFilters from './useMapFilters';
@@ -56,14 +56,17 @@ const AgriMapPage = () => {
         isError: surveyError,
     } = useGetHogSurvey(filters.selectedYear, filters.selectedQuarter);
 
-    // Baseline survey query (Active when Compare Mode is enabled)
+    // Dedicated server-side full-year comparison query across all 3 map layers
     const {
-        data: compareSurvey,
-        isFetching: compareSurveyFetching,
+        data: comparisonData,
+        isFetching: comparisonFetching,
         isLoading: comparisonLoading,
         isPlaceholderData: comparisonPlaceholder,
         isError: comparisonError,
-    } = useGetHogSurvey(filters.isCompareMode ? filters.baselineYear : null, filters.isCompareMode ? filters.selectedQuarter : null);
+    } = useCompareYears(
+        filters.isCompareMode ? filters.baselineYear : null,
+        filters.isCompareMode ? filters.selectedYear : null,
+    );
 
     const {
         comparisonStats,
@@ -84,10 +87,10 @@ const AgriMapPage = () => {
     } = useMapInsights({
         map,
         survey,
-        compareSurvey,
+        comparisonData,
         transportVolume,
         surveyFetching,
-        compareSurveyFetching,
+        comparisonFetching,
         filters,
     });
 
@@ -126,7 +129,7 @@ const AgriMapPage = () => {
             secondaryTakeaway={secondaryTakeaway}
             comparisonStats={comparisonStats}
             survey={survey || []}
-            compareSurvey={compareSurvey || []}
+            comparisonData={comparisonData || null}
             topHotspots={topHotspots}
             topDensityHotspots={topDensityHotspots}
             topOutflows={topOutflows}
@@ -145,16 +148,16 @@ const AgriMapPage = () => {
     const unavailableMessage = mapError ? 'Barangay boundaries could not be loaded. Refresh to try again.'
         : periodsError ? 'Survey periods could not be loaded. Refresh to try again.'
         : !periodsLoading && !hasSurveyPeriods ? 'No hog survey data uploaded yet. Use "Upload Survey" to add your first census.'
-        : filters.activeMapLayer === 'transport'
-            ? transportError ? 'Permit outflows could not be loaded. Refresh to try again.' : (!transportLoading && !transportFetching && !transportVolume.length) ? 'No transport figures available for this period.' : null
-            : surveyError ? 'Census could not be loaded. Refresh to try again.'
-                : filters.activeMapLayer === 'growth' && comparisonError
-                    ? 'Comparison could not be loaded. Refresh to try again.' : null;
+        : filters.isCompareMode && comparisonError
+            ? 'Year comparison could not be loaded. Refresh to try again.'
+            : filters.activeMapLayer === 'transport' && !filters.isCompareMode
+                ? transportError ? 'Permit outflows could not be loaded. Refresh to try again.' : (!transportLoading && !transportFetching && !transportVolume.length) ? 'No transport figures available for this period.' : null
+                : surveyError ? 'Census could not be loaded. Refresh to try again.' : null;
 
-    const showUpdatingPill = isMapDataUpdating || periodsLoading || surveyLoading || (filters.activeMapLayer === 'transport' && transportFetching) || (filters.activeMapLayer === 'growth' && comparisonLoading);
+    const showUpdatingPill = isMapDataUpdating || periodsLoading || surveyLoading || (filters.activeMapLayer === 'transport' && transportFetching) || (filters.isCompareMode && comparisonLoading);
 
     return (
-        <div className="flex h-[calc(100dvh-65px)] lg:h-dvh min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto md:overflow-hidden bg-stone-100 p-2.5 md:p-3 lg:p-3.5 font-sans">
+        <div className="flex h-[calc(100dvh-56px)] min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto md:overflow-hidden bg-stone-100 p-2.5 md:p-3 lg:p-3.5 font-sans">
             {/* Page actions and unified filters */}
             <MapToolbar
                 map={map}
@@ -198,7 +201,7 @@ const AgriMapPage = () => {
                         selectedBarangay={filters.selectedBarangay}
                         setSelectedBarangay={selectBarangay}
                         isCompareMode={filters.isCompareMode}
-                        compareSurveyData={compareSurvey || []}
+                        comparisonData={comparisonData || null}
                         activeMapLayer={filters.activeMapLayer}
                         transportVolumeData={transportVolume}
                         unavailableMessage={unavailableMessage}

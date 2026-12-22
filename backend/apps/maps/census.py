@@ -193,6 +193,63 @@ def census_rows(observations, period, barangays):
     return result
 
 
+def annual_census_rows(observations, year, barangays, today=None):
+    """Keep the last observation per normalized raiser identity across a full calendar year.
+
+    Prevents double-counting the same raiser across multiple quarters within one year.
+    """
+    today = timezone.localdate() if today is None else today
+    barangays = list(barangays)
+    allowed_ids = {b.pk for b in barangays}
+    latest = {}
+    for survey in observations:
+        if survey.barangay_id not in allowed_ids or not survey.survey_date or survey.survey_date.year != year:
+            continue
+        identity = normalize(survey.farmer_name) or ("unnamed", survey.pk if survey.pk is not None else id(survey))
+        key = (survey.barangay_id, identity)
+        old = latest.get(key)
+        if old is None or (survey.survey_date, survey.pk or 0) > (old.survey_date, old.pk or 0):
+            latest[key] = survey
+
+    groups = {}
+    for survey in latest.values():
+        groups.setdefault(survey.barangay_id, []).append(survey)
+
+    year_end = date(year, 12, 31)
+    status = "completed" if year_end <= today else "in_progress"
+    result = []
+    for barangay in barangays:
+        rows = groups.get(barangay.pk, [])
+        breakdown = {field: sum(getattr(s, field) for s in rows) for field in HogSurvey.PIG_FIELDS}
+        total = sum(breakdown.values()) if rows else None
+        area_km2 = polygon_area_km2(barangay.geojson)
+        pigs_per_km2 = round(total / area_km2, 1) if (total is not None and area_km2) else None
+        result.append({
+            "barangay": barangay.name,
+            "latitude": barangay.latitude,
+            "longitude": barangay.longitude,
+            "area_km2": area_km2,
+            "total_pigs": total,
+            "pigs_per_km2": pigs_per_km2,
+            "density_level": classify(total),
+            "spatial_density_level": classify_spatial_density(pigs_per_km2, has_observations=bool(rows)),
+            "breakdown": breakdown,
+            "trend": "stable",
+            "is_prediction": False,
+            "census_date": year_end.isoformat(),
+            "survey_date": max(s.survey_date for s in rows).isoformat() if rows else None,
+            "year": year,
+            "quarter": "all",
+            "period_status": status,
+            "has_observations": bool(rows),
+            "raiser_count": len(rows),
+        })
+    coverage = {"observed_barangays": len(groups), "total_barangays": len(result)}
+    for row in result:
+        row["coverage"] = coverage
+    return result
+
+
 def current_census(queryset=None, barangays=None):
     queryset = HogSurvey.objects.all() if queryset is None else queryset
     barangays = Barangay.objects.all() if barangays is None else barangays

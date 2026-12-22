@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useMemo, useState } from 'react';
 import { Map, MapControls, useMap } from '../../../../components/ui/map';
 import MapDataHandler from './MapDataHandler';
 import { getMunicipalBounds } from './mapBounds';
-import { LAYER_LABELS, LAYER_TIERS } from './mapTiers';
+import { getActiveTiers, getLayerLabel } from './mapTiers';
 import { RotateCcw, ChevronDown, ChevronUp, Box, Map as MapIcon, Satellite, Mountain, Eye, EyeOff } from 'lucide-react';
 import { mapMotionOptions } from '../../../../lib/mapMotion';
 
@@ -40,8 +40,8 @@ const MainMap = forwardRef(function MainMap({
     const [is3D, setIs3D] = useState(true);
     const [basemap, setBasemap] = useState('street');
     const [showDataOverlay, setShowDataOverlay] = useState(true);
-    const activeTiers = LAYER_TIERS[activeMapLayer] || LAYER_TIERS.density;
-    const activeLayerLabel = LAYER_LABELS[activeMapLayer] || 'Legend';
+    const activeTiers = getActiveTiers(activeMapLayer, props.isCompareMode);
+    const activeLayerLabel = getLayerLabel(activeMapLayer, props.isCompareMode);
 
     const handleToggle3D = () => {
         const next3D = !is3D;

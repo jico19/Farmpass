@@ -371,3 +371,103 @@ class TestDashboardSmartInsights:
         brgy_charts = client.get('/dashboard/barangay-metrics/').data['charts']
         assert 'stock_vs_outflow_history' in brgy_charts
         assert brgy_charts['top_raisers'][0]['name'] == 'Juan Dela Cruz'
+
+    def test_agri_top_destination_municipalities_parsing_and_others_bucket(self):
+        from django.core.cache import cache
+        from apps.dashboard.services import extract_destination_municipality
+
+        cache.clear()
+        assert extract_destination_municipality("Barangay Poblacion 1, SARIAYA, QUEZON") == "Sariaya"
+        assert extract_destination_municipality("123 Main St, Barangay I, LUCENA CITY (Capital), QUEZON") == "Lucena City"
+        assert extract_destination_municipality("Sariaya Municipal Public Market, Poblacion, Sariaya, Quezon") == "Sariaya"
+        assert extract_destination_municipality("Batangas International Port, Batangas City") == "Batangas City"
+        assert extract_destination_municipality("Tondo Central Slaughterhouse, Vitas, Tondo, Manila") == "Manila"
+        assert extract_destination_municipality("San Fernando Terminal, City of San Fernando, Pampanga") == "City of San Fernando"
+
+        brgy = Barangay.objects.create(name='Brgy Dest Test')
+        agri = User.objects.create_user(username='agri_dest', role='Agri', password='p', phone_no='09888888911')
+        farmer = User.objects.create_user(username='farmer_dest', role='Farmer', password='p', phone_no='09888888912', barangay=brgy)
+
+        today = timezone.localdate()
+        # Two different destination strings that both resolve to Lucena City (should merge: 30 + 20 = 50 pigs, 2 permits)
+        for dest, pigs in [
+            ("Barangay I, LUCENA CITY (Capital), QUEZON", 30),
+            ("Lucena City Public Slaughterhouse, Lucena City, Quezon", 20),
+            ("Barangay Poblacion 1, SARIAYA, QUEZON", 25),
+            ("Lipa Slaughterhouse, Lipa City, Batangas", 15),
+            ("Calamba Hub, Calamba, Laguna", 12),
+            ("Tayabas Abattoir, Tayabas, Quezon", 10),
+            ("Tondo Depot, Vitas, Tondo, Manila", 9),
+            ("Pasay Abattoir, Pasay City, Metro Manila", 8),
+            ("Dasmariñas Market, Dasmariñas, Cavite", 7),
+            ("Batangas Port, Batangas City", 6),
+            ("San Fernando Terminal, City of San Fernando, Pampanga", 4),
+        ]:
+            app = PermitApplication.objects.create(
+                farmer=farmer,
+                status=PermitApplication.Status.RELEASED,
+                destination=dest,
+                transport_date=today,
+            )
+            TransportOrigin.objects.create(application=app, barangay=brgy, number_of_pigs=pigs)
+
+        # Should be excluded: non-released permit and >30d old released permit
+        draft_app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.SUBMITTED,
+            destination="Barangay X, LUCENA CITY, QUEZON",
+            transport_date=today,
+        )
+        TransportOrigin.objects.create(application=draft_app, barangay=brgy, number_of_pigs=999)
+
+        old_app = PermitApplication.objects.create(
+            farmer=farmer,
+            status=PermitApplication.Status.RELEASED,
+            destination="Old Town, Candelaria, Quezon",
+            transport_date=today - timedelta(days=45),
+        )
+        PermitApplication.objects.filter(pk=old_app.pk).update(created_at=timezone.now() - timedelta(days=45))
+        TransportOrigin.objects.create(application=old_app, barangay=brgy, number_of_pigs=500)
+
+        client = APIClient()
+        client.force_authenticate(user=agri)
+        res = client.get('/dashboard/agri-metrics/')
+        assert res.status_code == 200
+
+        chart = res.data['charts']['top_destination_municipalities']
+        # 10 distinct municipalities -> top 8 + 1 Others bucket = 9 rows
+        assert len(chart) == 9
+        assert chart[0]['name'] == 'Lucena City'
+        assert chart[0]['count'] == 50
+        assert chart[0]['permits'] == 2
+        assert chart[0]['is_local'] is False
+        assert chart[0]['fill'] == '#0284c7'
+
+        assert chart[1]['name'] == 'Sariaya'
+        assert chart[1]['count'] == 25
+        assert chart[1]['permits'] == 1
+        assert chart[1]['is_local'] is True
+        assert chart[1]['fill'] == '#15803d'
+
+        others = chart[-1]
+        assert others['is_others'] is True
+        assert others['count'] == 10  # Batangas City (6) + City of San Fernando (4)
+        assert others['permits'] == 2
+        assert others['fill'] == '#a8a29e'
+        assert others['name'] == 'Others (2)'
+
+        # Verify stale CachedInsight missing top_destination_municipalities auto-regenerates
+        from apps.dashboard.insights_engine import get_or_generate_insight
+        CachedInsight.objects.create(
+            role='Agri',
+            scope_key='municipal_agri',
+            summary='Stale summary',
+            raw_metrics_snapshot={'chart_insights': {'density_trend': {'category': 'X', 'title': 'Y', 'insight': 'Z', 'action': 'A'}}},
+            trends=[],
+            actions=[],
+            expires_at=timezone.now() + timedelta(hours=2),
+        )
+        refreshed = get_or_generate_insight(agri, 'Agri', force_refresh=False)
+        dest_card = refreshed.raw_metrics_snapshot['chart_insights']['top_destination_municipalities']
+        assert 'Lucena City' in dest_card['title']
+        assert '50' in dest_card['insight']

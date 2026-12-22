@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.db import transaction
@@ -28,6 +29,61 @@ DIGITAL_PAYMENT_METHODS = (
     PaymentHistory.Method.CARD,
     PaymentHistory.Method.PAYMAYA,
 )
+
+# Philippine provinces / regional suffixes stripped when extracting the
+# destination municipality from formatted permit destination strings.
+_PROVINCE_SUFFIXES = frozenset({
+    "quezon", "batangas", "laguna", "cavite", "rizal",
+    "metro manila", "ncr", "national capital region",
+    "pampanga", "bulacan", "tarlac", "pangasinan", "nueva ecija",
+    "bataan", "zambales", "aurora",
+    "camarines sur", "camarines norte", "albay", "sorsogon", "catanduanes", "masbate",
+    "marinduque", "oriental mindoro", "occidental mindoro", "palawan", "romblon",
+    "iloilo", "cebu", "negros occidental", "negros oriental", "leyte", "bohol",
+    "benguet", "la union", "ilocos norte", "ilocos sur", "isabela", "cagayan",
+    "davao del sur", "davao del norte", "misamis oriental", "zamboanga del sur",
+})
+_TITLE_LOWER_WORDS = frozenset({"of", "del", "de", "la", "las", "los", "y", "sa", "ng"})
+
+
+def extract_destination_municipality(destination: str) -> str:
+    """Extract and normalize the municipality/city name from a permit destination string.
+
+    Handles both Region 4A structured destinations ("[Street, ]Barangay X, MUNICIPALITY (Capital), PROVINCE")
+    and legacy/seeded facility strings ("Facility, [Barangay/District, ]Municipality[, Province]").
+    """
+    raw = (destination or "").strip()
+    if not raw:
+        return "Unspecified"
+
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    if not parts:
+        return "Unspecified"
+
+    if len(parts) == 1:
+        candidate = parts[0]
+    else:
+        last_clean = re.sub(r"\s*\([^)]*\)\s*", " ", parts[-1]).strip().lower()
+        if last_clean in _PROVINCE_SUFFIXES:
+            candidate = parts[-2]
+        else:
+            candidate = parts[-1]
+
+    # Strip parenthetical markers like "(Capital)" and collapse whitespace
+    candidate = re.sub(r"\s*\([^)]*\)\s*", " ", candidate)
+    candidate = re.sub(r"\s+", " ", candidate).strip()
+    if not candidate:
+        return "Unspecified"
+
+    # Normalize ALL-CAPS Region 4A entries (e.g. "LUCENA CITY", "CITY OF CALAMBA")
+    if candidate.isupper() or candidate.islower():
+        words = candidate.lower().split(" ")
+        candidate = " ".join(
+            w if (i > 0 and w in _TITLE_LOWER_WORDS) else w.capitalize()
+            for i, w in enumerate(words)
+        )
+
+    return candidate
 
 
 def compute_delta(current, prior):
@@ -423,6 +479,89 @@ def _compute_agri_dashboard_data():
         else 0.0
     )
 
+    # Top Destination Municipalities (last 30d released permits, ranked by pigs shipped)
+    dest_rows_30d = (
+        cur_apps.filter(status=permits.PermitApplication.Status.RELEASED)
+        .values("destination")
+        .annotate(
+            pigs=Coalesce(Sum("origins__number_of_pigs"), 0),
+            permits=Count("id", distinct=True),
+        )
+    )
+    muni_buckets = {}
+    for row in dest_rows_30d:
+        pigs_val = row["pigs"] or 0
+        permits_val = row["permits"] or 0
+        if pigs_val <= 0 and permits_val <= 0:
+            continue
+        muni_name = extract_destination_municipality(row["destination"])
+        key = muni_name.lower()
+        if key not in muni_buckets:
+            is_local = key == "sariaya"
+            muni_buckets[key] = {
+                "name": muni_name,
+                "count": 0,
+                "permits": 0,
+                "is_local": is_local,
+                "fill": "#15803d" if is_local else "#0284c7",
+            }
+        muni_buckets[key]["count"] += pigs_val
+        muni_buckets[key]["permits"] += permits_val
+
+    ranked_munis = sorted(
+        muni_buckets.values(),
+        key=lambda r: (r["count"], r["permits"], r["name"]),
+        reverse=True,
+    )
+    total_dest_pigs_30d = sum(r["count"] for r in ranked_munis)
+    top_destination_municipalities = []
+    for entry in ranked_munis[:8]:
+        share = (
+            round((entry["count"] / total_dest_pigs_30d) * 100.0, 1)
+            if total_dest_pigs_30d > 0
+            else 0.0
+        )
+        top_destination_municipalities.append(
+            {
+                **entry,
+                "share_pct": share,
+                "is_others": False,
+            }
+        )
+    if len(ranked_munis) > 8:
+        tail = ranked_munis[8:]
+        others_pigs = sum(r["count"] for r in tail)
+        others_permits = sum(r["permits"] for r in tail)
+        others_share = (
+            round((others_pigs / total_dest_pigs_30d) * 100.0, 1)
+            if total_dest_pigs_30d > 0
+            else 0.0
+        )
+        top_destination_municipalities.append(
+            {
+                "name": f"Others ({len(tail)})",
+                "count": others_pigs,
+                "permits": others_permits,
+                "share_pct": others_share,
+                "is_local": False,
+                "is_others": True,
+                "fill": "#a8a29e",
+            }
+        )
+
+    top_destination_municipality = (
+        {
+            "name": ranked_munis[0]["name"],
+            "pigs": ranked_munis[0]["count"],
+            "permits": ranked_munis[0]["permits"],
+            "share_pct": top_destination_municipalities[0]["share_pct"],
+            "is_local": ranked_munis[0]["is_local"],
+            "total_municipalities": len(ranked_munis),
+        }
+        if ranked_munis
+        else None
+    )
+
     # Revenue by channel (Digital vs OTC) by month
     rev_channel_qs = (
         cleared_payments.annotate(date=TruncMonth("effective_at"))
@@ -529,6 +668,7 @@ def _compute_agri_dashboard_data():
             "local_shipped_30d": total_local_30d,
             "external_shipped_30d": total_external_30d,
             "external_share_30d_pct": external_share_30d_pct,
+            "top_destination_municipality": top_destination_municipality,
         },
         "charts": {
             "density_trend": density_data,
@@ -538,6 +678,7 @@ def _compute_agri_dashboard_data():
             "stock_vs_outflow": stock_vs_outflow,
             "stage_bottlenecks": stage_bottlenecks,
             "trade_flow": trade_flow,
+            "top_destination_municipalities": top_destination_municipalities,
             "revenue_by_channel": revenue_by_channel,
         },
     }

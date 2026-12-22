@@ -1,8 +1,6 @@
-import { computeGrowthTier, computeSpatialDensityTier } from "./mapTiers";
+import { computeSpatialDensityTier } from "./mapTiers";
 import { getPolygonAreaKm2 } from "./mapBounds";
 import { formatDate } from "../../../../lib/utils";
-
-const PERIOD_LABELS = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
 
 const SEVERITY_ORDER = {
     exceeds_stock: 0,
@@ -34,36 +32,73 @@ function computeReconciliation(hasObservations, totalPigs, transportedPigs) {
 const useMapInsights = ({
     map = [],
     survey = [],
-    compareSurvey = [],
+    comparisonData = null,
     transportVolume = [],
     surveyFetching,
-    compareSurveyFetching,
+    comparisonFetching,
     filters,
 }) => {
-    const { isCompareMode, selectedBarangay, selectedYear, baselineYear, activeMapLayer, activeFilters = [] } = filters;
+    const { isCompareMode, selectedBarangay, selectedYear, selectedQuarter, baselineYear, activeMapLayer, activeFilters = [] } = filters;
     const observed = survey.filter(row => row.has_observations);
     const totalPigs = observed.reduce((sum, row) => sum + Number(row.total_pigs || 0), 0);
 
-    const comparisonPairs = (() => {
-        if (!isCompareMode || !survey[0]?.quarter || survey[0].quarter !== compareSurvey[0]?.quarter) return [];
-        return survey.flatMap(target => {
-            const baseline = compareSurvey.find(row => row.barangay === target.barangay);
-            return target.has_observations && baseline?.has_observations ? [{ target, baseline }] : [];
-        });
-    })();
-
+    // Server-computed full-year comparison stats for the active map layer
     const comparisonStats = (() => {
-        if (!comparisonPairs.length) return null;
-        const targetTotal = comparisonPairs.reduce((sum, p) => sum + Number(p.target.total_pigs || 0), 0);
-        const baseTotal = comparisonPairs.reduce((sum, p) => sum + Number(p.baseline.total_pigs || 0), 0);
-        const netDiff = targetTotal - baseTotal;
-        const netPct = baseTotal > 0 ? Math.abs(netDiff / baseTotal * 100).toFixed(1) : 'N/A';
+        if (!isCompareMode || !comparisonData?.summary) return null;
+        const layerSummary = comparisonData.summary[activeMapLayer];
+        if (!layerSummary) return null;
+
+        const baseYear = comparisonData.baseline_year ?? baselineYear;
+        const targetYear = comparisonData.target_year ?? selectedYear;
+        const comparable = layerSummary.comparable_barangays ?? 0;
+
+        if (activeMapLayer === 'spatial_density') {
+            if (comparable === 0) return null;
+            return {
+                layer: 'spatial_density',
+                unit: 'pigs/km²',
+                baseValue: layerSummary.baseline_avg,
+                targetValue: layerSummary.target_avg,
+                netDiff: layerSummary.net_diff,
+                netPct: layerSummary.pct_change,
+                comparableBarangays: comparable,
+                observedAreaKm2: layerSummary.observed_area_km2,
+                increased: layerSummary.increased ?? 0,
+                decreased: layerSummary.decreased ?? 0,
+                stable: layerSummary.stable ?? 0,
+                storySummary: `Full-year true density comparison, ${baseYear} to ${targetYear}, across ${comparable} barangays observed in both years.`,
+            };
+        }
+
+        if (activeMapLayer === 'transport') {
+            return {
+                layer: 'transport',
+                unit: 'pigs shipped',
+                baseValue: layerSummary.baseline_total ?? 0,
+                targetValue: layerSummary.target_total ?? 0,
+                netDiff: layerSummary.net_diff ?? 0,
+                netPct: layerSummary.pct_change,
+                comparableBarangays: comparable,
+                increased: layerSummary.increased ?? 0,
+                decreased: layerSummary.decreased ?? 0,
+                stable: layerSummary.stable ?? 0,
+                storySummary: `Full-year permit outflows comparison, ${baseYear} to ${targetYear}, across all ${comparable} barangays.`,
+            };
+        }
+
+        if (comparable === 0) return null;
         return {
-            targetTotal, baseTotal, netDiff, netPct,
-            increased: comparisonPairs.filter(p => p.target.total_pigs > p.baseline.total_pigs).length,
-            decreased: comparisonPairs.filter(p => p.target.total_pigs < p.baseline.total_pigs).length,
-            stable: comparisonPairs.filter(p => p.target.total_pigs === p.baseline.total_pigs).length,
-            storySummary: `${PERIOD_LABELS[survey[0].quarter]} comparison, ${baselineYear} to ${selectedYear}, across ${comparisonPairs.length} barangays observed in both years.`,
+            layer: 'density',
+            unit: 'pigs',
+            baseValue: layerSummary.baseline_total ?? 0,
+            targetValue: layerSummary.target_total ?? 0,
+            netDiff: layerSummary.net_diff ?? 0,
+            netPct: layerSummary.pct_change,
+            comparableBarangays: comparable,
+            increased: layerSummary.increased ?? 0,
+            decreased: layerSummary.decreased ?? 0,
+            stable: layerSummary.stable ?? 0,
+            storySummary: `Full-year population comparison, ${baseYear} to ${targetYear}, across ${comparable} barangays observed in both years.`,
         };
     })();
 
@@ -103,43 +138,66 @@ const useMapInsights = ({
     const date = survey[0]?.census_date ? formatDate(survey[0].census_date, { fallback: null }) : null;
     const coverage = survey[0]?.coverage;
     const isSpatialLayer = activeMapLayer === 'spatial_density';
+    const isFullYear = selectedQuarter === 'all';
+    const periodText = isFullYear ? `full year ${selectedYear}` : (date || 'the selected census period');
+
     const insight = selectedBarangay
         ? selected?.has_observations
             ? isSpatialLayer && selectedPigsPerKm2 !== null && selectedAreaKm2 !== null
-                ? `${selectedBarangay} averages ${selectedPigsPerKm2.toLocaleString()} pigs/km² across ${selectedAreaKm2.toFixed(2)} km² (${selected.total_pigs.toLocaleString()} pigs from ${selected.raiser_count} raisers, census dated ${date}).`
-                : `${selectedBarangay} recorded ${selected.total_pigs.toLocaleString()} pigs from ${selected.raiser_count} raisers in the census dated ${date}.`
+                ? `${selectedBarangay} averages ${selectedPigsPerKm2.toLocaleString()} pigs/km² across ${selectedAreaKm2.toFixed(2)} km² (${selected.total_pigs.toLocaleString()} pigs from ${selected.raiser_count} raisers, ${isFullYear ? `full year ${selectedYear}` : `census dated ${date}`}).`
+                : `${selectedBarangay} recorded ${selected.total_pigs.toLocaleString()} pigs from ${selected.raiser_count} raisers for ${periodText}.`
             : `${selectedBarangay} has no observations in the selected census period.`
         : comparisonStats?.storySummary || (isCompareMode
-            ? 'No matching census period with observations is available for these years.'
+            ? 'No matching observations are available for these years.'
             : isSpatialLayer && municipalDensity !== null
                 ? `Average density is ${municipalDensity.toLocaleString()} pigs/km² across ${observedAreaKm2.toFixed(1)} km² of observed land (${totalPigs.toLocaleString()} pigs; ${coverage?.observed_barangays || 0} of ${coverage?.total_barangays || 0} barangays reporting).`
-                : `${totalPigs.toLocaleString()} pigs recorded for ${date || 'the selected census period'}. Coverage: ${coverage?.observed_barangays || 0} of ${coverage?.total_barangays || 0} barangays.`);
+                : `${totalPigs.toLocaleString()} pigs recorded for ${periodText}. Coverage: ${coverage?.observed_barangays || 0} of ${coverage?.total_barangays || 0} barangays.`);
 
     const operationalTakeaway = {
-        category: isSpatialLayer ? 'SPATIAL DENSITY' : 'QUARTERLY CENSUS',
+        category: isCompareMode
+            ? 'ANNUAL COMPARISON'
+            : isSpatialLayer
+                ? 'SPATIAL DENSITY'
+                : isFullYear
+                    ? 'ANNUAL CENSUS'
+                    : 'QUARTERLY CENSUS',
         title: selectedBarangay || (isSpatialLayer ? 'Municipal pig density' : 'Municipal census'),
         insight,
         action: isSpatialLayer
             ? 'Prioritize high-density barangays (100+ pigs/km²) for biosecurity monitoring and movement checks.'
-            : 'Review reporting coverage before comparing population totals.',
-        why: isSpatialLayer
+            : activeMapLayer === 'transport'
+                ? 'Monitor high-outflow barangays and reconcile released permits against census stock.'
+                : 'Review reporting coverage before comparing population totals.',
+        why: isCompareMode && activeMapLayer === 'transport'
             ? {
-                summary: 'True spatial density divides each barangay’s quarterly swine headcount by its geodesic land area computed from official barangay boundary polygons.',
-                formula: 'True density (pigs/km²) = recorded pigs ÷ barangay land area (km²)',
+                summary: 'Compares total pigs shipped on released transport permits across the full baseline year vs. target year for every barangay.',
+                formula: 'Outflow change = full-year released pigs (target year) − full-year released pigs (baseline year)',
                 evidence: [
-                    { label: 'Census date', value: date || 'No data' },
-                    ...(selectedAreaKm2 !== null
-                        ? [{ label: 'Barangay land area', value: `${selectedAreaKm2.toFixed(3)} km²` }]
-                        : observedAreaKm2 > 0
-                            ? [{ label: 'Observed land area', value: `${observedAreaKm2.toFixed(2)} km²` }]
-                            : []),
+                    { label: 'Comparison scope', value: `Full Year ${baselineYear} vs ${selectedYear}` },
                 ],
             }
-            : {
-                summary: 'Each raiser contributes only their latest observation within this three-month period. Missing observations are excluded from counts.',
-                formula: "Census population = sum of six categories in each raiser's latest observation for the period",
-                evidence: [{ label: 'Census date', value: date || 'No data' }],
-            },
+            : isSpatialLayer
+                ? {
+                    summary: isFullYear
+                        ? 'True annual density divides each barangay’s deduplicated full-year headcount (latest survey per raiser in the year) by its geodesic land area.'
+                        : 'True spatial density divides each barangay’s quarterly swine headcount by its geodesic land area computed from official barangay boundary polygons.',
+                    formula: 'True density (pigs/km²) = recorded pigs ÷ barangay land area (km²)',
+                    evidence: [
+                        { label: isFullYear ? 'Scope' : 'Census date', value: isFullYear ? `Full Year ${selectedYear}` : (date || 'No data') },
+                        ...(selectedAreaKm2 !== null
+                            ? [{ label: 'Barangay land area', value: `${selectedAreaKm2.toFixed(3)} km²` }]
+                            : observedAreaKm2 > 0
+                                ? [{ label: 'Observed land area', value: `${observedAreaKm2.toFixed(2)} km²` }]
+                                : []),
+                    ],
+                }
+                : {
+                    summary: isFullYear
+                        ? 'Each raiser contributes only their latest observation within the calendar year so pigs are never double-counted across quarters.'
+                        : 'Each raiser contributes only their latest observation within this three-month period. Missing observations are excluded from counts.',
+                    formula: "Census population = sum of six categories in each raiser's latest observation for the period",
+                    evidence: [{ label: isFullYear ? 'Scope' : 'Census date', value: isFullYear ? `Full Year ${selectedYear}` : (date || 'No data') }],
+                },
         affectedBarangays: [],
     };
 
@@ -183,20 +241,10 @@ const useMapInsights = ({
             volumeLevel: row.volume_level,
         }));
 
-    const topShifts = [...comparisonPairs]
-        .map(({ target, baseline }) => {
-            const diff = Number(target.total_pigs || 0) - Number(baseline.total_pigs || 0);
-            return {
-                name: target.barangay,
-                diff,
-                targetPigs: Number(target.total_pigs || 0),
-                baselinePigs: Number(baseline.total_pigs || 0),
-            };
-        })
-        .filter(item => item.diff !== 0)
-        .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
-        .slice(0, 5)
-        .map((item, index) => ({ rank: index + 1, ...item }));
+    // Server-computed top shifts for whichever layer is active in Compare Mode
+    const topShifts = isCompareMode
+        ? (comparisonData?.top_shifts?.[activeMapLayer] || [])
+        : [];
 
     const observedNames = new Set(observed.map(row => row.barangay.toLowerCase()));
     const unreportedBarangays = map
@@ -205,13 +253,14 @@ const useMapInsights = ({
         .sort((a, b) => a.localeCompare(b));
 
     const surveyByName = new Map(survey.map(row => [row.barangay?.toLowerCase(), row]));
-    const compareByName = new Map(compareSurvey.map(row => [row.barangay?.toLowerCase(), row]));
+    const compareByName = new Map((comparisonData?.barangays || []).map(row => [row.barangay?.toLowerCase(), row]));
     const transportByName = new Map(transportVolume.map(row => [row.barangay?.toLowerCase(), row]));
 
     const allBarangayItems = map.map(item => {
         const key = item.name.toLowerCase();
         const s = surveyByName.get(key) || {};
-        const c = compareByName.get(key) || {};
+        const compRow = compareByName.get(key);
+        const layerComp = compRow?.[activeMapLayer] || null;
         const t = transportByName.get(key) || {};
         const density = s.density_level || 'No data';
         const total = Number(s.total_pigs || 0);
@@ -221,12 +270,12 @@ const useMapInsights = ({
         const spatialDensity = s.spatial_density_level || computeSpatialDensityTier(pigsPerKm2, hasObservations);
         const transported = Number(t.total_transported || 0);
         const transportLevel = t.volume_level || 'Stable';
-        const diff = hasObservations && c.has_observations ? total - Number(c.total_pigs || 0) : null;
-        const growthTier = computeGrowthTier(diff);
-        const tierKey = activeMapLayer === 'transport'
-            ? transportLevel
-            : activeMapLayer === 'growth'
-                ? growthTier
+
+        const diff = isCompareMode && layerComp?.has_comparison ? Number(layerComp.diff) : null;
+        const tierKey = isCompareMode
+            ? (layerComp?.tier || (activeMapLayer === 'transport' ? 'stable' : 'no_data'))
+            : activeMapLayer === 'transport'
+                ? transportLevel
                 : activeMapLayer === 'spatial_density'
                     ? spatialDensity
                     : density;
@@ -244,7 +293,8 @@ const useMapInsights = ({
             transportedPigs: transported,
             transportLevel,
             diff,
-            growthTier,
+            compareBaseline: layerComp?.baseline ?? null,
+            compareTarget: layerComp?.target ?? null,
             reconciliationStatus: recon.status,
             outflowRate: recon.outflowRate,
         };
@@ -275,13 +325,13 @@ const useMapInsights = ({
             return activeFilters.includes(item.tierKey);
         })
         .sort((a, b) => {
-            if (activeMapLayer === 'transport') return b.transportedPigs - a.transportedPigs || a.name.localeCompare(b.name);
-            if (activeMapLayer === 'growth') {
+            if (isCompareMode) {
                 if (a.diff === null && b.diff === null) return a.name.localeCompare(b.name);
                 if (a.diff === null) return 1;
                 if (b.diff === null) return -1;
                 return Math.abs(b.diff) - Math.abs(a.diff) || a.name.localeCompare(b.name);
             }
+            if (activeMapLayer === 'transport') return b.transportedPigs - a.transportedPigs || a.name.localeCompare(b.name);
             if (activeMapLayer === 'spatial_density') {
                 if (a.pigsPerKm2 === null && b.pigsPerKm2 === null) return a.name.localeCompare(b.name);
                 if (a.pigsPerKm2 === null) return 1;
@@ -299,6 +349,7 @@ const useMapInsights = ({
         (sum, item) => sum + (item.hasObservations ? item.totalPigs : 0),
         0
     );
+    const rawNetDiff = matchingBarangays.reduce((sum, item) => sum + (item.diff ?? 0), 0);
     const filteredTotals = {
         totalBarangays: map.length,
         matchingCount: matchingBarangays.length,
@@ -306,7 +357,7 @@ const useMapInsights = ({
         avgDensity: filteredObservedArea > 0 ? Math.round((filteredObservedPigs / filteredObservedArea) * 10) / 10 : null,
         totalAreaKm2: Math.round(filteredObservedArea * 100) / 100,
         totalTransported: matchingBarangays.reduce((sum, item) => sum + item.transportedPigs, 0),
-        netDiff: matchingBarangays.reduce((sum, item) => sum + (item.diff ?? 0), 0),
+        netDiff: activeMapLayer === 'spatial_density' ? Math.round(rawNetDiff * 10) / 10 : rawNetDiff,
         comparableCount: matchingBarangays.filter(item => item.diff !== null).length,
     };
 
@@ -326,7 +377,7 @@ const useMapInsights = ({
         matchingBarangays,
         filteredTotals,
         reconciliation,
-        isMapDataUpdating: surveyFetching || (isCompareMode && compareSurveyFetching),
+        isMapDataUpdating: surveyFetching || (isCompareMode && comparisonFetching),
     };
 };
 

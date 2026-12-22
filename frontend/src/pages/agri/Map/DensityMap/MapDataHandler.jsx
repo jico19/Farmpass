@@ -2,17 +2,18 @@ import { useEffect, useState, useRef } from "react";
 import { useMap } from '../../../../components/ui/map';
 import { mapMotionOptions } from '../../../../lib/mapMotion';
 import { getPolygonAreaKm2, getPolygonBoundsAndCenter } from './mapBounds';
-import { computeGrowthTier, computeSpatialDensityTier, LAYER_FEATURE_PROP } from './mapTiers';
+import { computeSpatialDensityTier, getLayerFeatureProp } from './mapTiers';
 
 /**
  * Renders barangay choropleth polygons (2D fill or 3D extrusion), centroid labels, and hover/click interactions.
  */
 
 const getColorExpression = (activeMapLayer, isCompareMode) => {
-    if (activeMapLayer === 'growth' && isCompareMode) {
+    if (isCompareMode) {
+        const tierProp = getLayerFeatureProp(activeMapLayer, true);
         return [
             'match',
-            ['get', 'growthTier'],
+            ['get', tierProp],
             'no_data', '#e2e8f0',
             'growth_high', '#059669', // Deep Emerald
             'growth_mod', '#34d399',  // Mint Green
@@ -58,10 +59,23 @@ const getColorExpression = (activeMapLayer, isCompareMode) => {
 };
 
 const getHeightProp = (activeMapLayer, isCompareMode) => {
-    if (activeMapLayer === 'growth' && isCompareMode) return 'growthHeight';
+    if (isCompareMode) {
+        if (activeMapLayer === 'transport') return 'transportCompareHeight';
+        if (activeMapLayer === 'spatial_density') return 'spatialCompareHeight';
+        return 'densityCompareHeight';
+    }
     if (activeMapLayer === 'transport') return 'transportHeight';
     if (activeMapLayer === 'spatial_density') return 'spatialDensityHeight';
     return 'densityHeight';
+};
+
+const COMPARE_TIER_COLOR = {
+    growth_high: '#059669',
+    growth_mod: '#34d399',
+    stable: '#94a3b8',
+    drop_mod: '#fb7185',
+    drop_high: '#e11d48',
+    no_data: '#e2e8f0',
 };
 
 const SATELLITE_TILES = [
@@ -79,9 +93,9 @@ const MapDataHandler = ({
     selectedBarangay, 
     setSelectedBarangay,
     isCompareMode = false,
-    compareSurveyData = [],
+    comparisonData = null,
     unavailable = false,
-    activeMapLayer = 'density', // 'density' | 'spatial_density' | 'transport' | 'growth'
+    activeMapLayer = 'density', // 'density' | 'spatial_density' | 'transport'
     transportVolumeData = [],
     is3D = false,
     basemap = 'street', // 'street' | 'satellite' | 'terrain'
@@ -157,6 +171,10 @@ const MapDataHandler = ({
 
         const sourceId = 'agri-fields';
 
+        const compareByName = new Map(
+            (comparisonData?.barangays || []).map((row) => [row.barangay?.toLowerCase(), row])
+        );
+
         const geojson = {
             type: 'FeatureCollection',
             features: mapData.map((item) => {
@@ -165,17 +183,14 @@ const MapDataHandler = ({
                 const totalPigs = Number(surveyRecord.total_pigs || 0);
                 const breakdown = surveyRecord.breakdown || {};
 
-                const compareRecord = compareSurveyData?.find(s => s.barangay.toLowerCase() === item.name.toLowerCase()) || {};
-                const compareDensity = compareRecord.density_level || 'No data';
-                const compareTotalPigs = Number(compareRecord.total_pigs || 0);
-                const compareBreakdown = compareRecord.breakdown || {};
+                const compRow = compareByName.get(item.name.toLowerCase()) || null;
+                const dComp = compRow?.density || {};
+                const spComp = compRow?.spatial_density || {};
+                const trComp = compRow?.transport || {};
 
                 const transportRecord = transportVolumeData?.find(t => t.barangay.toLowerCase() === item.name.toLowerCase()) || {};
                 const transportedPigs = Number(transportRecord.total_transported || 0);
                 const transportLevel = transportRecord.volume_level || 'Stable';
-
-                const diff = surveyRecord.has_observations && compareRecord.has_observations ? totalPigs - compareTotalPigs : null;
-                const growthTier = computeGrowthTier(diff);
 
                 const hasObservations = Boolean(surveyRecord.has_observations);
                 const areaKm2 = surveyRecord.area_km2 != null
@@ -195,7 +210,15 @@ const MapDataHandler = ({
                     ? Math.min(1800, Math.round(40 + Math.sqrt(pigsPerKm2) * 75))
                     : 0;
                 const transportHeight = transportedPigs > 0 ? Math.min(1800, Math.round(40 + Math.sqrt(transportedPigs) * 60)) : 0;
-                const growthHeight = diff !== null && diff !== 0 ? Math.min(1800, Math.round(40 + Math.sqrt(Math.abs(diff)) * 55)) : 0;
+
+                const densityDiff = dComp.has_comparison ? Number(dComp.diff) : null;
+                const spatialDiff = spComp.has_comparison ? Number(spComp.diff) : null;
+                const transportDiff = trComp.has_comparison ? Number(trComp.diff) : null;
+
+                const densityCompareHeight = densityDiff !== null && densityDiff !== 0 ? Math.min(1800, Math.round(40 + Math.sqrt(Math.abs(densityDiff)) * 55)) : 0;
+                const spatialCompareHeight = spatialDiff !== null && spatialDiff !== 0 ? Math.min(1800, Math.round(40 + Math.sqrt(Math.abs(spatialDiff)) * 90)) : 0;
+                const transportCompareHeight = transportDiff !== null && transportDiff !== 0 ? Math.min(1800, Math.round(40 + Math.sqrt(Math.abs(transportDiff)) * 60)) : 0;
+
                 const reconciliationStatus = transportedPigs <= 0
                     ? 'no_outflows'
                     : (!hasObservations || totalPigs <= 0)
@@ -217,18 +240,32 @@ const MapDataHandler = ({
                         pigsPerKm2,
                         totalPigs,
                         breakdown: JSON.stringify(breakdown),
-                        compareDensity,
-                        compareTotalPigs,
-                        compareBreakdown: JSON.stringify(compareBreakdown),
                         transportedPigs,
                         transportLevel,
-                        growthTier,
-                        diffPigs: diff,
-                        hasComparison: diff !== null,
+                        densityCompareTier: dComp.tier || 'no_data',
+                        densityDiff,
+                        densityBaseline: dComp.baseline ?? null,
+                        densityTarget: dComp.target ?? null,
+                        densityPctChange: dComp.pct_change ?? null,
+                        densityHasComparison: Boolean(dComp.has_comparison),
+                        spatialCompareTier: spComp.tier || 'no_data',
+                        spatialDiff,
+                        spatialBaseline: spComp.baseline ?? null,
+                        spatialTarget: spComp.target ?? null,
+                        spatialPctChange: spComp.pct_change ?? null,
+                        spatialHasComparison: Boolean(spComp.has_comparison),
+                        transportCompareTier: trComp.tier || 'stable',
+                        transportDiff,
+                        transportBaseline: trComp.baseline ?? null,
+                        transportTarget: trComp.target ?? null,
+                        transportPctChange: trComp.pct_change ?? null,
+                        transportHasComparison: Boolean(trComp.has_comparison),
                         densityHeight,
                         spatialDensityHeight,
                         transportHeight,
-                        growthHeight,
+                        densityCompareHeight,
+                        spatialCompareHeight,
+                        transportCompareHeight,
                         reconciliationStatus,
                     },
                     geometry: {
@@ -415,9 +452,9 @@ const MapDataHandler = ({
                 );
             }
         }
-    }, [map, isLoaded, mapData, surveyData, compareSurveyData, transportVolumeData]);
+    }, [map, isLoaded, mapData, surveyData, comparisonData, transportVolumeData]);
 
-    // --- 3. DYNAMIC COLOR LAYER SWITCHING (Density vs Transport vs Growth Delta) ---
+    // --- 3. DYNAMIC COLOR LAYER SWITCHING (Layer-aware normal & compare modes) ---
     useEffect(() => {
         if (!map || !isLoaded || !map.getLayer('fields-fill')) return;
 
@@ -440,7 +477,7 @@ const MapDataHandler = ({
                     : colorExpr
             );
         }
-    }, [map, isLoaded, activeMapLayer, isCompareMode, selectedBarangay, mapData, surveyData, compareSurveyData, transportVolumeData]);
+    }, [map, isLoaded, activeMapLayer, isCompareMode, selectedBarangay, mapData, surveyData, comparisonData, transportVolumeData]);
 
     // Dim non-matching barangays across all layers while keeping geographic outlines
     useEffect(() => {
@@ -449,7 +486,7 @@ const MapDataHandler = ({
         map.setFilter('fields-fill', null);
         map.setFilter('fields-outline', null);
 
-        const propName = LAYER_FEATURE_PROP[activeMapLayer] || 'density';
+        const propName = getLayerFeatureProp(activeMapLayer, isCompareMode);
         const isMatch = ['in', ['get', propName], ['literal', activeFilters]];
 
         const isSatellite = basemap === 'satellite';
@@ -705,10 +742,26 @@ const MapDataHandler = ({
                     spatialDensity: feature.properties.spatialDensity || 'No data',
                     areaKm2: feature.properties.areaKm2 != null ? Number(feature.properties.areaKm2) : null,
                     pigsPerKm2: feature.properties.pigsPerKm2 != null ? Number(feature.properties.pigsPerKm2) : null,
-                    diffPigs: Number(feature.properties.diffPigs || 0),
-                    hasComparison: feature.properties.hasComparison,
                     transportedPigs: Number(feature.properties.transportedPigs || 0),
                     reconciliationStatus: feature.properties.reconciliationStatus,
+                    densityCompareTier: feature.properties.densityCompareTier || 'no_data',
+                    densityDiff: feature.properties.densityDiff != null ? Number(feature.properties.densityDiff) : null,
+                    densityBaseline: feature.properties.densityBaseline != null ? Number(feature.properties.densityBaseline) : null,
+                    densityTarget: feature.properties.densityTarget != null ? Number(feature.properties.densityTarget) : null,
+                    densityPctChange: feature.properties.densityPctChange != null ? Number(feature.properties.densityPctChange) : null,
+                    densityHasComparison: Boolean(feature.properties.densityHasComparison),
+                    spatialCompareTier: feature.properties.spatialCompareTier || 'no_data',
+                    spatialDiff: feature.properties.spatialDiff != null ? Number(feature.properties.spatialDiff) : null,
+                    spatialBaseline: feature.properties.spatialBaseline != null ? Number(feature.properties.spatialBaseline) : null,
+                    spatialTarget: feature.properties.spatialTarget != null ? Number(feature.properties.spatialTarget) : null,
+                    spatialPctChange: feature.properties.spatialPctChange != null ? Number(feature.properties.spatialPctChange) : null,
+                    spatialHasComparison: Boolean(feature.properties.spatialHasComparison),
+                    transportCompareTier: feature.properties.transportCompareTier || 'stable',
+                    transportDiff: feature.properties.transportDiff != null ? Number(feature.properties.transportDiff) : null,
+                    transportBaseline: feature.properties.transportBaseline != null ? Number(feature.properties.transportBaseline) : null,
+                    transportTarget: feature.properties.transportTarget != null ? Number(feature.properties.transportTarget) : null,
+                    transportPctChange: feature.properties.transportPctChange != null ? Number(feature.properties.transportPctChange) : null,
+                    transportHasComparison: Boolean(feature.properties.transportHasComparison),
                     x: Math.min(Math.max(120, e.point.x), maxX),
                     y: Math.max(minY, e.point.y),
                 });
@@ -813,7 +866,39 @@ const MapDataHandler = ({
     return (
         <>
             {/* Quick Floating Cursor Tooltip */}
-            {!unavailable && showDataOverlay && hoveredFeature && (
+            {!unavailable && showDataOverlay && hoveredFeature && (() => {
+                const activeCompareTier = activeMapLayer === 'transport'
+                    ? hoveredFeature.transportCompareTier
+                    : activeMapLayer === 'spatial_density'
+                        ? hoveredFeature.spatialCompareTier
+                        : hoveredFeature.densityCompareTier;
+                const activeCompareHas = activeMapLayer === 'transport'
+                    ? hoveredFeature.transportHasComparison
+                    : activeMapLayer === 'spatial_density'
+                        ? hoveredFeature.spatialHasComparison
+                        : hoveredFeature.densityHasComparison;
+                const activeCompareDiff = activeMapLayer === 'transport'
+                    ? hoveredFeature.transportDiff
+                    : activeMapLayer === 'spatial_density'
+                        ? hoveredFeature.spatialDiff
+                        : hoveredFeature.densityDiff;
+                const activeCompareBase = activeMapLayer === 'transport'
+                    ? hoveredFeature.transportBaseline
+                    : activeMapLayer === 'spatial_density'
+                        ? hoveredFeature.spatialBaseline
+                        : hoveredFeature.densityBaseline;
+                const activeCompareTarget = activeMapLayer === 'transport'
+                    ? hoveredFeature.transportTarget
+                    : activeMapLayer === 'spatial_density'
+                        ? hoveredFeature.spatialTarget
+                        : hoveredFeature.densityTarget;
+                const activeCompareUnit = activeMapLayer === 'spatial_density'
+                    ? 'pigs/km²'
+                    : activeMapLayer === 'transport'
+                        ? 'shipped'
+                        : 'pigs';
+
+                return (
                 <div 
                     className="pointer-events-none absolute z-[1500] flex -translate-x-1/2 -translate-y-full items-center gap-2.5 rounded-xl border border-stone-200 bg-white px-3 py-2 font-sans text-stone-800 shadow-sm"
                     style={{ left: `${hoveredFeature.x}px`, top: `${hoveredFeature.y - 12}px` }}
@@ -821,8 +906,8 @@ const MapDataHandler = ({
                     <span 
                         className="size-3 shrink-0 rounded-sm border border-stone-300/80" 
                         style={{ 
-                            backgroundColor: activeMapLayer === 'growth'
-                                ? (hoveredFeature.diffPigs > 0 ? '#059669' : hoveredFeature.diffPigs < 0 ? '#e11d48' : '#94a3b8')
+                            backgroundColor: isCompareMode
+                                ? (COMPARE_TIER_COLOR[activeCompareTier] || '#94a3b8')
                                 : activeMapLayer === 'transport'
                                     ? (hoveredFeature.transportedPigs > 0 ? '#3b82f6' : '#cbd5e1')
                                     : activeMapLayer === 'spatial_density'
@@ -835,9 +920,18 @@ const MapDataHandler = ({
                             {hoveredFeature.name}
                         </p>
                         <p className="mt-0.5 whitespace-nowrap text-[11px] font-semibold tabular-nums leading-tight text-stone-600">
-                            {activeMapLayer === 'growth' && isCompareMode
-                                ? (hoveredFeature.hasComparison
-                                    ? <span className={hoveredFeature.diffPigs > 0 ? 'text-green-700' : hoveredFeature.diffPigs < 0 ? 'text-red-700' : 'text-stone-600'}>{hoveredFeature.diffPigs > 0 ? '+' : ''}{hoveredFeature.diffPigs.toLocaleString()} pigs</span>
+                            {isCompareMode
+                                ? (activeCompareHas && activeCompareDiff !== null
+                                    ? <>
+                                        <span className={activeCompareDiff > 0 ? 'text-green-700' : activeCompareDiff < 0 ? 'text-red-700' : 'text-stone-600'}>
+                                            {activeCompareDiff > 0 ? '+' : ''}{activeCompareDiff.toLocaleString()} {activeCompareUnit}
+                                        </span>
+                                        {activeCompareBase !== null && activeCompareTarget !== null && (
+                                            <span className="font-normal text-stone-500">
+                                                {' '}({activeCompareBase.toLocaleString()} → {activeCompareTarget.toLocaleString()})
+                                            </span>
+                                        )}
+                                    </>
                                     : 'No comparison data')
                                 : activeMapLayer === 'transport'
                                     ? <>
@@ -862,7 +956,8 @@ const MapDataHandler = ({
                         </p>
                     </div>
                 </div>
-            )}
+                );
+            })()}
 
         </>
     );

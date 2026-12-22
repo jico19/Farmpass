@@ -24,13 +24,31 @@ export const LAYER_TIERS = {
         { key: 'Light', label: 'Low', range: '1–19 pigs', color: '#10b981' },
         { key: 'Stable', label: 'Zero', range: '0 pigs', color: '#cbd5e1' },
     ],
-    growth: [
-        { key: 'growth_high', label: 'Increase (>50)', range: '>50 pigs', color: '#059669' },
-        { key: 'growth_mod', label: 'Increase (1–50)', range: '1–50 pigs', color: '#34d399' },
+};
+
+export const COMPARE_LAYER_TIERS = {
+    density: [
+        { key: 'growth_high', label: 'Increase (>50)', range: '>+50 pigs', color: '#059669' },
+        { key: 'growth_mod', label: 'Increase (1–50)', range: '+1–50 pigs', color: '#34d399' },
         { key: 'stable', label: 'Unchanged', range: '0 pigs', color: '#94a3b8' },
-        { key: 'drop_mod', label: 'Decrease (1–50)', range: '1–50 pigs', color: '#fb7185' },
-        { key: 'drop_high', label: 'Decrease (>50)', range: '>50 pigs', color: '#e11d48' },
-        { key: 'no_data', label: 'Unavailable', range: 'No comparison', color: '#e2e8f0' },
+        { key: 'drop_mod', label: 'Decrease (1–50)', range: '−1–50 pigs', color: '#fb7185' },
+        { key: 'drop_high', label: 'Decrease (>50)', range: '<−50 pigs', color: '#e11d48' },
+        { key: 'no_data', label: 'Unavailable', range: 'Missing year', color: '#e2e8f0' },
+    ],
+    spatial_density: [
+        { key: 'growth_high', label: 'Sharp rise', range: '+25+/km²', color: '#059669' },
+        { key: 'growth_mod', label: 'Moderate rise', range: '+0.1–24.9/km²', color: '#34d399' },
+        { key: 'stable', label: 'Unchanged', range: '0/km²', color: '#94a3b8' },
+        { key: 'drop_mod', label: 'Moderate drop', range: '−0.1–24.9/km²', color: '#fb7185' },
+        { key: 'drop_high', label: 'Sharp drop', range: '−25+/km²', color: '#e11d48' },
+        { key: 'no_data', label: 'Unavailable', range: 'Missing year', color: '#e2e8f0' },
+    ],
+    transport: [
+        { key: 'growth_high', label: 'Higher (>50)', range: '>+50 pigs', color: '#059669' },
+        { key: 'growth_mod', label: 'Higher (1–50)', range: '+1–50 pigs', color: '#34d399' },
+        { key: 'stable', label: 'Unchanged', range: '0 pigs', color: '#94a3b8' },
+        { key: 'drop_mod', label: 'Lower (1–50)', range: '−1–50 pigs', color: '#fb7185' },
+        { key: 'drop_high', label: 'Lower (>50)', range: '<−50 pigs', color: '#e11d48' },
     ],
 };
 
@@ -38,18 +56,49 @@ export const LAYER_LABELS = {
     density: 'Population',
     spatial_density: 'True density',
     transport: 'Permit outflows',
-    growth: 'Population change',
+};
+
+export const COMPARE_LAYER_LABELS = {
+    density: 'Population change',
+    spatial_density: 'True density change',
+    transport: 'Permit outflows change',
 };
 
 export const LAYER_FEATURE_PROP = {
     density: 'density',
     spatial_density: 'spatialDensity',
     transport: 'transportLevel',
-    growth: 'growthTier',
 };
 
-export function getTierKeys(layer) {
-    return (LAYER_TIERS[layer] || LAYER_TIERS.density).map(t => t.key);
+export const COMPARE_FEATURE_PROP = {
+    density: 'densityCompareTier',
+    spatial_density: 'spatialCompareTier',
+    transport: 'transportCompareTier',
+};
+
+export function getActiveTiers(layer, isCompareMode = false) {
+    if (isCompareMode) {
+        return COMPARE_LAYER_TIERS[layer] || COMPARE_LAYER_TIERS.density;
+    }
+    return LAYER_TIERS[layer] || LAYER_TIERS.density;
+}
+
+export function getLayerLabel(layer, isCompareMode = false) {
+    if (isCompareMode) {
+        return COMPARE_LAYER_LABELS[layer] || COMPARE_LAYER_LABELS.density;
+    }
+    return LAYER_LABELS[layer] || LAYER_LABELS.density;
+}
+
+export function getLayerFeatureProp(layer, isCompareMode = false) {
+    if (isCompareMode) {
+        return COMPARE_FEATURE_PROP[layer] || 'densityCompareTier';
+    }
+    return LAYER_FEATURE_PROP[layer] || 'density';
+}
+
+export function getTierKeys(layer, isCompareMode = false) {
+    return getActiveTiers(layer, isCompareMode).map(t => t.key);
 }
 
 export function computeSpatialDensityTier(pigsPerKm2, hasObservations = true) {

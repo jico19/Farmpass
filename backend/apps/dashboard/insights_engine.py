@@ -325,7 +325,37 @@ class DeterministicTakeawayBuilder:
                 else "No released shipments to check for this 30-day window."
             )
 
-        # 4. Revenue trend takeaway
+        # 4. Top Destination Municipalities takeaway (30d released permits)
+        top_muni = facts.get("top_destination_municipality")
+        if top_muni and shipped_30 > 0:
+            muni_total = top_muni.get("total_municipalities", 1)
+            scope_note = "within Sariaya" if top_muni.get("is_local") else "outside Sariaya"
+            dest_title = f"{top_muni['name']} Leads ({top_muni['share_pct']}% Share)"
+            dest_insight = (
+                f"{top_muni['name']} received {top_muni['pigs']:,} of {shipped_30:,} shipped pigs "
+                f"across {top_muni['permits']} permit(s) ({scope_note}), out of {muni_total} "
+                f"destination municipalit{'y' if muni_total == 1 else 'ies'} in the last 30 days."
+            )
+            if top_muni["share_pct"] >= 40 and not top_muni.get("is_local"):
+                dest_action = (
+                    f"Prioritize biosecurity checks on routes bound for {top_muni['name']}, "
+                    f"which receives {top_muni['share_pct']}% of 30-day volume."
+                )
+            else:
+                dest_action = (
+                    f"Track outward shipments across all {muni_total} active destination "
+                    f"municipalit{'y' if muni_total == 1 else 'ies'} ({ext_pct}% outside Sariaya)."
+                )
+        else:
+            dest_title = "No Destination Shipments (30d)"
+            dest_insight = "No released permits with destination municipalities in the last 30 days."
+            dest_action = (
+                f"Complete payment on {awaiting_pay} pending permit(s) to record released destinations."
+                if awaiting_pay > 0
+                else "Destination municipality rankings will appear once permits are released."
+            )
+
+        # 5. Revenue trend takeaway
         rev_delta_str = _fmt_delta(deltas.get("revenue_php"))
         if rev_30 > 0:
             rev_title = f"PHP {rev_30:,.2f} Collected (30d)"
@@ -388,6 +418,12 @@ class DeterministicTakeawayBuilder:
                     "title": sub_title,
                     "insight": sub_insight,
                     "action": sub_action,
+                },
+                "top_destination_municipalities": {
+                    "category": "TOP DESTINATIONS",
+                    "title": dest_title,
+                    "insight": dest_insight,
+                    "action": dest_action,
                 },
                 "revenue_trend": {
                     "category": "PAYMENT METHODS",
@@ -1171,6 +1207,17 @@ def get_scope_key(user, role: str) -> str:
     return f"user_{user.id}"
 
 
+_REQUIRED_CHART_KEYS = {
+    "Agri": (
+        "density_trend",
+        "status_distribution",
+        "submission_trend",
+        "top_destination_municipalities",
+        "revenue_trend",
+    ),
+}
+
+
 def get_or_generate_insight(user, role: str, force_refresh: bool = False) -> CachedInsight:
     """
     Main entry point: resolves cached insight or computes fresh metrics
@@ -1194,7 +1241,10 @@ def get_or_generate_insight(user, role: str, force_refresh: bool = False) -> Cac
             expires_at__gt=timezone.now(),
         ).first()
         if cached:
-            return cached
+            required_keys = _REQUIRED_CHART_KEYS.get(normalized_role, ())
+            cached_charts = (cached.raw_metrics_snapshot or {}).get("chart_insights") or {}
+            if all(k in cached_charts for k in required_keys):
+                return cached
 
     if normalized_role == "Agri":
         metrics = RoleMetricExtractor.extract_agri_metrics()

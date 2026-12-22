@@ -2,10 +2,12 @@ import { useMemo, useState } from "react";
 import { getTierKeys } from "./mapTiers";
 
 const createInitialTierFilters = () => ({
-    density: getTierKeys('density'),
-    spatial_density: getTierKeys('spatial_density'),
-    transport: getTierKeys('transport'),
-    growth: getTierKeys('growth'),
+    density: getTierKeys('density', false),
+    spatial_density: getTierKeys('spatial_density', false),
+    transport: getTierKeys('transport', false),
+    'compare:density': getTierKeys('density', true),
+    'compare:spatial_density': getTierKeys('spatial_density', true),
+    'compare:transport': getTierKeys('transport', true),
 });
 
 const today = new Date();
@@ -14,7 +16,7 @@ const CURRENT_CALENDAR_PERIOD = {
     quarter: Math.floor(today.getMonth() / 3) + 1,
 };
 
-/** Owns the selected quarterly census period and cross-layer map filter state. */
+/** Owns the selected census period (quarter or full year) and layer-aware comparison filter state. */
 const useMapFilters = (metadata) => {
     const periods = useMemo(() => metadata?.periods || [], [metadata?.periods]);
     const currentObservedPeriod = periods.find(period =>
@@ -23,7 +25,7 @@ const useMapFilters = (metadata) => {
     );
     const defaultPeriod = currentObservedPeriod || metadata?.default_period || periods[0] || {};
     const [selectedYearState, setSelectedYearState] = useState(null);
-    const [selectedQuarterState, setSelectedQuarterState] = useState(null);
+    const [selectedQuarterState, setSelectedQuarterState] = useState(null); // null | 'all' | 1..4
     const [isCompareMode, setIsCompareMode] = useState(false);
     const [baselineYear, setBaselineYear] = useState('');
     const [tierFiltersByLayer, setTierFiltersByLayer] = useState(createInitialTierFilters);
@@ -41,11 +43,17 @@ const useMapFilters = (metadata) => {
         () => periods.filter(period => String(period.year) === selectedYear).map(period => period.quarter),
         [periods, selectedYear],
     );
-    const selectedQuarter = availableQuarters.includes(Number(selectedQuarterState))
-        ? Number(selectedQuarterState)
-        : Number(defaultPeriod.year) === Number(selectedYear) && availableQuarters.includes(Number(defaultPeriod.quarter))
-            ? Number(defaultPeriod.quarter)
-            : availableQuarters[0] || null;
+
+    // Compare mode always compares full years; outside compare mode, users can pick 'all' (Full Year) or Q1-Q4.
+    const selectedQuarter = isCompareMode
+        ? (selectedYear ? 'all' : null)
+        : selectedQuarterState === 'all'
+            ? (selectedYear ? 'all' : null)
+            : availableQuarters.includes(Number(selectedQuarterState))
+                ? Number(selectedQuarterState)
+                : Number(defaultPeriod.year) === Number(selectedYear) && availableQuarters.includes(Number(defaultPeriod.quarter))
+                    ? Number(defaultPeriod.quarter)
+                    : availableQuarters[0] || null;
 
     const effectiveBaselineYear = useMemo(() => {
         const currentIndex = years.indexOf(selectedYear);
@@ -55,24 +63,25 @@ const useMapFilters = (metadata) => {
             : fallback;
     }, [baselineYear, selectedYear, years]);
 
-    const allTierKeys = getTierKeys(activeMapLayer);
-    const activeFilters = tierFiltersByLayer[activeMapLayer] || allTierKeys;
+    const filterBucketKey = isCompareMode ? `compare:${activeMapLayer}` : activeMapLayer;
+    const allTierKeys = getTierKeys(activeMapLayer, isCompareMode);
+    const activeFilters = tierFiltersByLayer[filterBucketKey] || allTierKeys;
     const isTierFiltered = activeFilters.length < allTierKeys.length;
 
     const toggleFilter = (tierKey) => {
         setTierFiltersByLayer(previous => {
-            const current = previous[activeMapLayer] || getTierKeys(activeMapLayer);
+            const current = previous[filterBucketKey] || getTierKeys(activeMapLayer, isCompareMode);
             const next = current.includes(tierKey)
                 ? current.filter(item => item !== tierKey)
                 : [...current, tierKey];
-            return { ...previous, [activeMapLayer]: next };
+            return { ...previous, [filterBucketKey]: next };
         });
     };
 
     const resetTierFilters = () => {
         setTierFiltersByLayer(previous => ({
             ...previous,
-            [activeMapLayer]: getTierKeys(activeMapLayer),
+            [filterBucketKey]: getTierKeys(activeMapLayer, isCompareMode),
         }));
     };
 
@@ -81,12 +90,16 @@ const useMapFilters = (metadata) => {
         setSelectedBarangay(null);
     };
     const setSelectedQuarter = (quarter) => {
-        setSelectedQuarterState(Number(quarter));
+        if (quarter === 'all') {
+            setSelectedQuarterState('all');
+        } else {
+            setSelectedQuarterState(Number(quarter));
+        }
         setSelectedBarangay(null);
     };
     const setCompareMode = (enabled) => {
+        // Stay on the user's current layer (Population, True density, or Permit outflows)
         setIsCompareMode(enabled);
-        setActiveMapLayer(enabled ? 'growth' : 'density');
     };
     const clearFilters = () => {
         setSelectedYearState(null);

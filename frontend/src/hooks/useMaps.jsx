@@ -50,6 +50,26 @@ export const useGetTransportVolume = (year, quarter) => {
     })
 }
 
+export const useCompareYears = (baselineYear, targetYear) => {
+    const enabled = Boolean(
+        baselineYear &&
+        targetYear &&
+        String(baselineYear) !== String(targetYear)
+    );
+    return useQuery({
+        queryKey: ['hog-survey-compare', String(baselineYear || ''), String(targetYear || '')],
+        queryFn: async () => {
+            const res = await api.get('/hog-survey/compare/', {
+                params: { baseline_year: baselineYear, target_year: targetYear },
+            });
+            return res.data;
+        },
+        placeholderData: keepPreviousData,
+        enabled,
+        staleTime: 1000 * 60 * 5,
+    });
+}
+
 export const useGetBarangayDirectory = (barangayId, year, quarter) => {
     return useQuery({
         queryKey: ['barangay-directory', barangayId, year, quarter],
@@ -94,6 +114,7 @@ export const useUploadHogSurvey = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['hog-survey'] });
+            queryClient.invalidateQueries({ queryKey: ['hog-survey-compare'] });
             queryClient.invalidateQueries({ queryKey: ['hog-survey-years'] });
             queryClient.invalidateQueries({ queryKey: ['hog-survey-periods'] });
             queryClient.invalidateQueries({ queryKey: ['barangay-census-history'] });

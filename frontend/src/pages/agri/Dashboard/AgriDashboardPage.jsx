@@ -14,6 +14,59 @@ import { formatDate } from '../../../lib/utils';
 
 
 /**
+ * Custom tooltip for Top Destination Municipalities bar chart.
+ * Shows pigs shipped (heads), % share of 30d volume, and permit count.
+ */
+const DestinationMunicipalityTooltip = ({ active, payload }) => {
+    if (!active || !payload || payload.length === 0) return null;
+    const item = payload[0]?.payload;
+    if (!item) return null;
+
+    const dotColor = item.fill || '#0284c7';
+    const scopeLabel = item.is_others
+        ? 'Remaining Destinations'
+        : item.is_local
+            ? 'Inside Sariaya'
+            : 'Outside Sariaya';
+
+    return (
+        <div className="rounded-lg border border-stone-200 bg-white/95 backdrop-blur-xs px-3 py-2 shadow-md text-xs min-w-[180px]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                {scopeLabel}
+            </p>
+            <p className="text-xs font-black text-stone-900 mb-1.5">{item.name}</p>
+            <div className="space-y-1">
+                <div className="flex items-center justify-between gap-4">
+                    <span className="flex items-center gap-1.5 text-stone-600 font-medium">
+                        <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: dotColor }}
+                        />
+                        Pigs Shipped
+                    </span>
+                    <span className="font-bold tabular-nums text-stone-900">
+                        {Number(item.count || 0).toLocaleString()} heads
+                    </span>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                    <span className="text-stone-500 font-medium">Share of 30d</span>
+                    <span className="font-bold tabular-nums text-stone-800">
+                        {item.share_pct ?? 0}%
+                    </span>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                    <span className="text-stone-500 font-medium">Released Permits</span>
+                    <span className="font-bold tabular-nums text-stone-800">
+                        {Number(item.permits || 0).toLocaleString()}
+                    </span>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
+/**
  * Agriculture Officer Dashboard
  * Redesigned for high-signal minimalism and full responsiveness.
  */
@@ -40,6 +93,8 @@ const AgriOfficerKPIDashboard = () => {
     }
 
     const { kpis = {}, deltas = {}, charts = {} } = metrics || {};
+    const topDestMunicipalities = charts.top_destination_municipalities || [];
+    const hasOthersDestination = topDestMunicipalities.some((item) => item.is_others);
     const formatHours = (h) => (h == null ? null : h >= 48 ? `${(h / 24).toFixed(1)}d` : `${h}h`);
     const oldestAgri = formatHours(kpis.oldest_pending_agri_hours);
 
@@ -165,25 +220,51 @@ const AgriOfficerKPIDashboard = () => {
                     </div>
                 </div>
 
-                {/* Trade Flow: Local vs Inter-Municipal */}
+                {/* Top Destination Municipalities (30d Released Pigs) */}
                 <div className="xl:col-span-2 bg-white border border-stone-200 p-4 rounded-xl shadow-xs flex flex-col">
-                    <div className="mb-2.5 border-l-4 border-sky-600 pl-3">
-                        <p className="text-[10px] font-black uppercase text-stone-400 tracking-widest">Shipping Area</p>
-                        <h2 className="text-base md:text-lg font-black text-stone-900 uppercase">Inside vs. Outside Sariaya Shipments</h2>
+                    <div className="mb-2.5 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                        <div className="border-l-4 border-sky-600 pl-3">
+                            <p className="text-[10px] font-black uppercase text-stone-400 tracking-widest">Shipping Destinations</p>
+                            <h2 className="text-base md:text-lg font-black text-stone-900 uppercase">Top Destination Municipalities (30d)</h2>
+                            <p className="text-xs text-stone-500 mt-0.5">
+                                Released pigs shipped in the last 30 days, ranked by destination municipality.
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-stone-600 pl-3 sm:pl-0">
+                            <span className="inline-flex items-center gap-1.5">
+                                <span className="w-2.5 h-2.5 rounded-xs bg-green-700" aria-hidden="true" />
+                                Inside Sariaya
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                                <span className="w-2.5 h-2.5 rounded-xs bg-sky-600" aria-hidden="true" />
+                                Outside Sariaya
+                            </span>
+                            {hasOthersDestination && (
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-2.5 h-2.5 rounded-xs bg-stone-400" aria-hidden="true" />
+                                    Others
+                                </span>
+                            )}
+                        </div>
                     </div>
-                    <MultiSeriesBarChart
-                        data={charts.trade_flow}
-                        xKey="date"
-                        stacked={true}
-                        height={230}
-                        series={[
-                            { key: 'local', label: 'Inside Sariaya', color: '#15803d' },
-                            { key: 'external', label: 'Outside Sariaya', color: '#0284c7' },
-                        ]}
-                    />
-                    <div className="mt-auto pt-2.5">
+                    <div className="flex-1 flex flex-col min-h-[320px]">
+                        <HorizontalBarChart
+                            data={topDestMunicipalities}
+                            labelKey="name"
+                            valueKey="count"
+                            valueLabel="Pigs Shipped"
+                            height="100%"
+                            minHeight={320}
+                            barColor="#0284c7"
+                            yAxisWidth={165}
+                            tickFontSize={12}
+                            maxBarSize={32}
+                            tooltipContent={<DestinationMunicipalityTooltip />}
+                        />
+                    </div>
+                    <div className="pt-2.5">
                         <ChartTakeaway
-                            takeaway={insightData?.chart_insights?.submission_trend}
+                            takeaway={insightData?.chart_insights?.top_destination_municipalities}
                             isLoading={isInsightLoading}
                             className="mt-0"
                         />

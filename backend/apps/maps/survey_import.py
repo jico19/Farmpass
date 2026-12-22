@@ -20,6 +20,7 @@ def invalidate_surveys():
     def _clear():
         invalidate_cache_keys("dashboard:agri_metrics")
         bump_cache_version("dashboard:barangay_metrics:version")
+        bump_cache_version("maps:survey:version")
 
     transaction.on_commit(_clear)
 

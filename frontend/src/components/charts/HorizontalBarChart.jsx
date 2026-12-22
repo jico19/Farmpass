@@ -26,23 +26,33 @@ const HorizontalBarChart = ({
     labelKey = 'name',
     valueKey = 'count',
     height = 250,
+    minHeight,
     barColor = '#15803d',
     multiColor = false,
     yAxisWidth = 135,
+    tickFontSize = 10,
+    maxBarSize = 26,
+    tooltipContent,
+    valueLabel,
 }) => {
     const isLoading = useContentLoading();
     const motion = useChartMotion(600);
+    const fillAvailable = height === '100%';
+    const numericFallbackHeight = typeof minHeight === 'number' ? minHeight : (typeof height === 'number' ? height : 250);
+    const containerStyle = fillAvailable
+        ? { height: '100%', minHeight: numericFallbackHeight }
+        : { height };
 
     if (isLoading) {
         return (
-            <div className="w-full min-w-0" style={{ height }} aria-hidden="true">
-                <Skeleton height={height} containerClassName="block w-full leading-none" />
+            <div className="w-full min-w-0 flex-1" style={containerStyle} aria-hidden="true">
+                <Skeleton height={numericFallbackHeight} containerClassName="block w-full leading-none" />
             </div>
         );
     }
 
     if (!data || data.length === 0) {
-        return <ChartEmptyState height={height} />;
+        return <ChartEmptyState height={numericFallbackHeight} />;
     }
 
     const truncateLabel = (val) => {
@@ -51,19 +61,19 @@ const HorizontalBarChart = ({
     };
 
     return (
-        <div className="w-full min-w-0" style={{ height }}>
+        <div className={`w-full min-w-0${fillAvailable ? ' flex-1' : ''}`} style={containerStyle}>
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                     data={data}
                     layout="vertical"
-                    margin={{ top: 4, right: 16, left: 4, bottom: 0 }}
+                    margin={{ top: 6, right: 18, left: 4, bottom: 2 }}
                 >
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e7e5e4" />
                     <XAxis
                         type="number"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fontSize: 10, fill: '#78716c', fontWeight: 600 }}
+                        tick={{ fontSize: tickFontSize, fill: '#78716c', fontWeight: 600 }}
                         tickFormatter={formatCompactNumber}
                     />
                     <YAxis
@@ -72,18 +82,19 @@ const HorizontalBarChart = ({
                         axisLine={false}
                         tickLine={false}
                         width={yAxisWidth}
-                        tick={{ fontSize: 10, fill: '#44403c', fontWeight: 600 }}
+                        tick={{ fontSize: tickFontSize, fill: '#44403c', fontWeight: 600 }}
                         tickFormatter={truncateLabel}
                     />
                     <Tooltip
                         cursor={{ fill: 'rgba(120, 113, 108, 0.08)', radius: 4 }}
-                        content={<ChartTooltip />}
+                        content={tooltipContent || <ChartTooltip />}
                     />
                     <Bar
                         dataKey={valueKey}
+                        name={valueLabel || valueKey}
                         fill={barColor}
                         radius={[0, 4, 4, 0]}
-                        maxBarSize={26}
+                        maxBarSize={maxBarSize}
                         isAnimationActive={motion.isAnimationActive}
                         animationDuration={motion.animationDuration}
                         animationEasing={motion.animationEasing}

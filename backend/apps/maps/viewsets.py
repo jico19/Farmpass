@@ -33,14 +33,20 @@ class BarangayViewSet(viewsets.ReadOnlyModelViewSet):
         based on active/released permits.
         """
         year = request.query_params.get("year")
-        quarter = request.query_params.get("quarter")
+        quarter_raw = request.query_params.get("quarter")
         try:
             year = int(year) if year not in [None, ""] else None
-            quarter = int(quarter) if quarter not in [None, ""] else None
-            if (year is None) != (quarter is None):
-                raise ValueError
-            if year is not None and (not 1 <= year <= 9999 or not 1 <= quarter <= 4):
-                raise ValueError
+            is_all_quarter = str(quarter_raw or "").strip().lower() == "all"
+            if is_all_quarter:
+                if year is None or not 1 <= year <= 9999:
+                    raise ValueError
+                quarter = "all"
+            else:
+                quarter = int(quarter_raw) if quarter_raw not in [None, ""] else None
+                if (year is None) != (quarter is None):
+                    raise ValueError
+                if year is not None and (not 1 <= year <= 9999 or not 1 <= quarter <= 4):
+                    raise ValueError
         except (TypeError, ValueError):
             raise ValidationError("Provide a valid census year and quarter together.") from None
         volume_payload = HogSurveyService.calculate_transport_volume(year, quarter)
@@ -65,14 +71,20 @@ class BarangayViewSet(viewsets.ReadOnlyModelViewSet):
             raise PermissionDenied("You can only view the directory for your assigned barangay.")
 
         year = request.query_params.get("year")
-        quarter = request.query_params.get("quarter")
+        quarter_raw = request.query_params.get("quarter")
         try:
             year = int(year) if year not in [None, ""] else None
-            quarter = int(quarter) if quarter not in [None, ""] else None
-            if (year is None) != (quarter is None):
-                raise ValueError
-            if year is not None and (not 1 <= year <= 9999 or not 1 <= quarter <= 4):
-                raise ValueError
+            is_all_quarter = str(quarter_raw or "").strip().lower() == "all"
+            if is_all_quarter:
+                if year is None or not 1 <= year <= 9999:
+                    raise ValueError
+                quarter = "all"
+            else:
+                quarter = int(quarter_raw) if quarter_raw not in [None, ""] else None
+                if (year is None) != (quarter is None):
+                    raise ValueError
+                if year is not None and (not 1 <= year <= 9999 or not 1 <= quarter <= 4):
+                    raise ValueError
         except (TypeError, ValueError):
             raise ValidationError("Provide a valid census year and quarter together.") from None
 
@@ -104,8 +116,10 @@ class BarangayViewSet(viewsets.ReadOnlyModelViewSet):
                 barangay=barangay,
                 survey_date__isnull=False,
                 survey_date__year=p_year,
-                survey_date__quarter=p_quarter,
-            ).order_by("survey_date", "pk")
+            )
+            if p_quarter != "all":
+                observations = observations.filter(survey_date__quarter=p_quarter)
+            observations = observations.order_by("survey_date", "pk")
             latest_by_raiser = {}
             for s in observations:
                 identity = normalize(s.farmer_name) or ("unnamed", s.pk)
@@ -149,10 +163,9 @@ class BarangayViewSet(viewsets.ReadOnlyModelViewSet):
         ).select_related("application").order_by("-application__transport_date", "-id")
         if period:
             p_year, p_quarter = period
-            origins_qs = origins_qs.filter(
-                application__transport_date__year=p_year,
-                application__transport_date__quarter=p_quarter,
-            )
+            origins_qs = origins_qs.filter(application__transport_date__year=p_year)
+            if p_quarter != "all":
+                origins_qs = origins_qs.filter(application__transport_date__quarter=p_quarter)
 
         permits_by_app = {}
         for origin in origins_qs:
@@ -515,6 +528,35 @@ class HogSurveyViewSet(BaseModelViewSet):
             target_season=target_season, target_year=target_year,
             target_quarter=target_quarter,
             compare_year=request.query_params.get("compare_year"),
+            barangay_ids=barangay_ids,
+        )
+        return Response(payload)
+
+    @action(detail=False, methods=["get"])
+    def compare(self, request):
+        """
+        API Endpoint: GET /hog-survey/compare/?baseline_year=YYYY&target_year=YYYY
+        Server-side full-year comparison across all 3 map layers:
+        Population (density), True density (spatial_density), and Permit outflows (transport).
+        """
+        base_raw = request.query_params.get("baseline_year")
+        target_raw = request.query_params.get("target_year")
+        try:
+            baseline_year = int(base_raw)
+            target_year = int(target_raw)
+            if not (1 <= baseline_year <= 9999 and 1 <= target_year <= 9999):
+                raise ValueError
+            if baseline_year == target_year:
+                raise ValidationError("Baseline year and target year must be different.")
+        except ValidationError:
+            raise
+        except (TypeError, ValueError):
+            raise ValidationError("Provide valid baseline_year and target_year integers.") from None
+
+        barangay_ids = [request.user.barangay_id] if request.user.role == "Barangay" else None
+        payload = HogSurveyService.compare_years(
+            baseline_year=baseline_year,
+            target_year=target_year,
             barangay_ids=barangay_ids,
         )
         return Response(payload)
